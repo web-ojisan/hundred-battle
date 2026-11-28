@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>スライディングばくだん</title>
+<title>伏せろ！爆発！</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <style>
@@ -96,7 +96,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 <button id="pauseTrigger" type="button" aria-label="いちじていし">⏸</button>
 <div id="title">
   <div class="hero">
-    <h1 class="logo"><span class="l1">スライディング</span><span class="l2">ばくだん<span class="bombicon" aria-hidden="true"></span></span></h1>
+    <h1 class="logo"><span class="l1">伏せろ！</span><span class="l2">爆発！<span class="bombicon" aria-hidden="true"></span></span></h1>
     <p class="sub">すべって ふせて、ばくふうを くぐりぬけよう</p>
     <div class="btns">
       <button id="startBtn" class="big" type="button">スタート</button>
@@ -124,6 +124,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
     <h3>ステージ</h3>
     <div><label for="sEnemies">てきの数 <output id="oEnemies"></output></label>
       <input id="sEnemies" type="range" min="1" max="12" step="1" value="6"></div>
+    <div><label for="sLives">のこり人数 <output id="oLives"></output></label>
+      <input id="sLives" type="range" min="1" max="5" step="1" value="2">
+      <p class="note">ぜんぶ やられると ゲームオーバー</p></div>
     <div><label for="sSound">ばくはつの音 <input id="sSound" type="checkbox" checked></label></div>
   </div>
 </div>
@@ -132,11 +135,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 "use strict";
 const C=25,R=13,EMPTY=0,HARD=1,SOFT=2;
 const DX=[0,1,0,-1],DY=[-1,0,1,0];
-const cfg={enemies:6,walk:5,slideN:3,duck:0.5,rise:0.8,blueT:0.4,slideSpd:13,fuse:2.4,base:4,spread:2,maxBombs:2,safeDist:3,enemySpd:1.6};
+const cfg={enemies:6,lives:2,walk:5,slideN:3,duck:0.5,rise:0.8,blueT:0.4,slideSpd:13,fuse:2.4,base:4,spread:2,maxBombs:2,safeDist:3,enemySpd:1.6};
 
 const cv=document.getElementById('cv'),g=cv.getContext('2d'),stage=document.getElementById('stage');
 let T=40,dpr=1,W=600,H=360,VW=15,VH=9,camX=0,camY=0,helpT=8;
-let grid,flame,bombs,enemies,pl,state,qSlide=null,held=null,moveId=null,usedInput=false;
+let grid,flame,bombs,enemies,pl,state,lives=2,qSlide=null,held=null,moveId=null,usedInput=false;
 let uiPaused=false;   // 共通ポーズUI（⏸）を開いている間だけ true
 const pts=new Map(),keys=[];
 
@@ -318,6 +321,7 @@ function newGame(){
       grid[y].push(t);flame[y].push(null);
     }}
   bombs=[];enemies=[];parts=[];rings=[];shake=0;flash=0;clearT=0;
+  lives=cfg.lives;
   scorch=grid.map(r=>r.map(()=>0));
   const cand=[];
   for(let y=1;y<R-1;y++)for(let x=1;x<C-1;x++)
@@ -395,13 +399,19 @@ function slide(d){
   if(pl.moving&&pl.dir===d){pl.mode='slide';pl.left=cfg.slideN-1}
   else qSlide=d;
 }
-function kill(){ if(pl.mode==='dead'||pl.inv>0)return; const q=pos(pl);popFx(q[0],q[1],'#3fa7ff'); pl.mode='dead';pl.t=1.1;qSlide=null }
+function kill(){
+  if(pl.mode==='dead'||pl.inv>0)return;
+  const q=pos(pl);popFx(q[0],q[1],'#3fa7ff');
+  lives--;
+  spawn({type:'text',text:lives>0?'あと '+lives+' かい':'ゲームオーバー',x:q[0]+.5,y:q[1]+.1,vx:0,vy:-1.1,life:1.1,size:lives>0?.5:.62});
+  pl.mode='dead';pl.t=1.1;qSlide=null;
+}
 function respawn(){ pl={tx:1,ty:1,fx:1,fy:1,prog:0,moving:false,dir:2,mode:'walk',t:0,left:0,inv:2} }
 function startStep(o,d){o.fx=o.tx;o.fy=o.ty;o.tx+=DX[d];o.ty+=DY[d];o.prog=0;o.moving=true;o.dir=d}
 
 function updPlayer(dt){
   const p=pl;
-  if(p.mode==='dead'){p.t-=dt;if(p.t<=0)respawn();return}
+  if(p.mode==='dead'){p.t-=dt;if(p.t<=0){if(lives>0)respawn();else state='over'}return}
   if(p.inv>0)p.inv-=dt;
   if(p.mode==='prone'){p.t-=dt;if(p.t<=0){p.mode='rise';p.t=cfg.rise}return}   // ふせ中: 青い炎をくぐれる
   if(p.mode==='rise'){p.t-=dt;if(p.t<=0)p.mode='walk';return}                   // 起き上がり中: 動けず、くぐれない
@@ -469,7 +479,7 @@ function update(dt){
     if(Math.hypot(x-px,y-py)<0.6)kill();
     return true;
   });
-  if(!enemies.length){clearT+=dt;if(clearT>1.3)state='clear'}
+  if(!enemies.length&&pl.mode!=='dead'){clearT+=dt;if(clearT>1.3)state='clear'}
 }
 
 /* ---------- 描画 ---------- */
@@ -584,7 +594,13 @@ function draw(now){
   g.textBaseline='middle';g.textAlign='left';g.font='800 '+fs+'px '+FONT;
   let tx=fs*.8;const ty=fs;
   const s1='てき のこり '+enemies.length;
-  g.fillStyle='#f6f1e4';g.fillText(s1,tx,ty);tx+=g.measureText(s1).width+fs*1.4;
+  g.fillStyle='#f6f1e4';g.fillText(s1,tx,ty);tx+=g.measureText(s1).width+fs*1.2;
+  for(let i=0;i<cfg.lives;i++){            // のこり人数（ハート）
+    g.globalAlpha=i<lives?1:.28;g.fillStyle='#ff6b81';
+    g.font='800 '+fs*1.15+'px '+FONT;g.fillText('♥',tx,ty);
+    tx+=fs*1.15;
+  }
+  g.globalAlpha=1;g.font='800 '+fs+'px '+FONT;tx+=fs*.4;
   g.fillStyle='#ff5a38';rr(tx,ty-fs*.55,fs*1.1,fs*1.1,fs*.25);tx+=fs*1.5;
   g.fillStyle='#f6f1e4';g.fillText('あぶない',tx,ty);tx+=g.measureText('あぶない').width+fs*1.2;
   g.fillStyle='#50b4ff';rr(tx,ty-fs*.55,fs*1.1,fs*1.1,fs*.25);tx+=fs*1.5;
@@ -596,11 +612,12 @@ function draw(now){
     g.fillText('ひだり：スワイプであるく・はじいてスライディング　　みぎ：タップでばくだん',W/2,H-fs,W-16);
     g.globalAlpha=1;
   }
-  if(state==='clear'){
-    g.fillStyle='rgba(22,32,44,.72)';g.fillRect(0,0,W,H);
-    g.textAlign='center';g.fillStyle='#ffb52e';
-    g.font='800 '+T*1.1+'px '+FONT;
-    g.fillText('クリア！',W/2,H*0.42);
+  if(state==='clear'||state==='over'){
+    const win=state==='clear';
+    g.fillStyle=win?'rgba(22,32,44,.72)':'rgba(40,16,16,.76)';g.fillRect(0,0,W,H);
+    g.textAlign='center';g.fillStyle=win?'#ffb52e':'#ff7a5c';
+    g.font='800 '+T*(win?1.1:0.9)+'px '+FONT;
+    g.fillText(win?'クリア！':'ゲームオーバー',W/2,H*0.42);
     g.fillStyle='#f6f1e4';
     g.font='800 '+T*0.45+'px '+FONT;
     g.fillText('タップで タイトルへ',W/2,H*0.62);
@@ -619,7 +636,7 @@ function joy(p,x,y){
 }
 stage.addEventListener('pointerdown',e=>{
   e.preventDefault();audioInit();usedInput=true;
-  if(state==='clear'){showTitle(false);return}
+  if(state==='clear'||state==='over'){showTitle(false);return}
   if(state!=='play')return;
   if(e.clientX>=window.innerWidth/2){      // 右半分: タップでばくだん
     placeBomb();
@@ -678,7 +695,7 @@ window.addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT'||uiPaused)return;
   audioInit();
   if(state==='title'||state==='pause'){if(e.key==='Enter'){e.preventDefault();startGame(state==='pause')}return}
-  if(state==='clear'&&(e.key===' '||e.key==='Enter')){showTitle(false);return}
+  if((state==='clear'||state==='over')&&(e.key===' '||e.key==='Enter')){showTitle(false);return}
   if(e.key==='Escape'){showTitle(true);return}
   if(e.key in KEYMAP){e.preventDefault();const d=KEYMAP[e.key];if(!keys.includes(d))keys.push(d)}
   else if(e.key===' '){e.preventDefault();placeBomb()}
@@ -715,6 +732,7 @@ bind('sDuck','oDuck','duck',v=>v.toFixed(1)+' 秒');
 bind('sRise','oRise','rise',v=>v.toFixed(1)+' 秒');
 bind('sBlue','oBlue','blueT',v=>v.toFixed(2)+' 秒');
 bind('sEnemies','oEnemies','enemies',v=>v+' たい');
+bind('sLives','oLives','lives',v=>v+' 人');
 document.getElementById('sSound').addEventListener('change',e=>{soundOn=e.target.checked;if(soundOn)audioInit();save()});
 document.getElementById('reset').addEventListener('click',()=>{
   for(const s of sliders){s.el.value=s.def;s.f()}
