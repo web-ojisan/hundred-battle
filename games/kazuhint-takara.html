@@ -244,6 +244,26 @@ body{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.cell.found .gem.super,.sp,.chip.sup .gem:not(.gone),.cell.xnew::after,.cell.justdug,.cell.justdug .num,.cell.justdug .gem,.gem.dropin,.cell.ring,.chip b.bump{animation:none}}
 a.small{text-decoration:none;display:inline-block}
 .homebar{display:flex;justify-content:flex-end}
+/* 勝負がついたときの モーダル: 1位の色で ぬりつぶし、ラベルだけ ゆっくり 1回転させて
+   どの席からでも 「いちばん！」が 読めるようにする */
+.winmodal{position:fixed;inset:0;z-index:30;overflow:hidden;color:var(--dark);
+  display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;gap:12px;padding:18px;animation:winin .35s both}
+@keyframes winin{from{opacity:0}to{opacity:1}}
+.winspin{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;animation:winspin 12s linear infinite}
+@keyframes winspin{to{transform:rotate(360deg)}}
+@keyframes winpop{0%{transform:scale(.3) rotate(-25deg);opacity:0}60%{transform:scale(1.08) rotate(4deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+.winfit{transform-origin:50% 50%}
+.winlabel{display:flex;flex-direction:column;align-items:center;gap:.08em;text-align:center;white-space:nowrap;
+  animation:winpop .6s cubic-bezier(.2,1.6,.4,1) both}
+.wingems{display:flex;gap:.2em;justify-content:center}
+.wingems .gem{width:clamp(34px,9vmin,84px);animation:twinkle 1.6s infinite alternate ease-in-out}
+.winbig{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(40px,14vmin,150px);line-height:1.05;color:#fff;
+  -webkit-text-stroke:.1em var(--dark);paint-order:stroke fill;text-shadow:0 .07em 0 var(--dark)}
+.winwho{display:flex;flex-direction:column;align-items:center;gap:.25em;font-size:clamp(16px,4.4vmin,30px)}
+.winwho p{margin:0;background:rgba(255,255,255,.82);border-radius:99px;padding:.15em .9em}
+.winbtns{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.winbtns .small{border-color:var(--dark);color:var(--dark)}
+@media (prefers-reduced-motion:reduce){.winspin,.winlabel,.wingems .gem{animation:none}}
 </style>
 </head>
 <body>
@@ -581,6 +601,8 @@ function dig(i){
     wait+=1500;
   }
   if(S.phase==='play'&&pass)showTurn(S.cur,Math.max(wait,bad?1150:800));
+  /* さいごの たからを ほった演出が おわってから、けっかの モーダルを 出す */
+  if(S.phase==='end')setTimeout(showWin,reduce?400:({hit:1200,bonus:1800,super:3500,own:1000}[fx.kind]||800));
 }
 function showTurn(p,delay){
   document.querySelectorAll('.turnfx').forEach(e=>e.remove());
@@ -589,6 +611,70 @@ function showTurn(p,delay){
   rot.append(fx);
   setTimeout(()=>{beep([440,587,784]);face(p);},delay);
   setTimeout(()=>fx.remove(),delay+1350);
+}
+
+/* 勝負がついたとき: 1位の色で ぬりつぶした モーダルを 出す。
+   ラベルは 12秒で 1回転するので、どの席からでも 読める */
+let winTimer=0;
+function topScorers(){
+  const max=Math.max.apply(null,S.score),w=[];
+  S.score.forEach((s,p)=>{if(s===max)w.push(p);});
+  return {w:w,max:max};
+}
+/* ひきわけのときは、同点の 人の 色を ななめに ならべる */
+function winBg(w){
+  if(w.length===1)return P[w[0]].c;
+  const st=[];
+  w.forEach((p,j)=>st.push(P[p].c+' '+(j*100/w.length).toFixed(2)+'% '+((j+1)*100/w.length).toFixed(2)+'%'));
+  return 'linear-gradient(135deg,'+st.join(',')+')';
+}
+function showWin(){
+  if(document.getElementById('winmodal'))return;
+  const t=topScorers(),w=t.w,tie=w.length>1;
+  const m=el('div',{id:'winmodal',class:'winmodal',role:'dialog','aria-label':'けっか','aria-live':'polite',style:'background:'+winBg(w)},
+    el('div',{class:'fx winfx'}),
+    el('div',{class:'winspin'},el('div',{class:'winfit'},el('div',{class:'winlabel'},
+      el('div',{class:'wingems'},w.map(p=>gem(p))),
+      el('p',{class:'winbig'},tie?'ひきわけ！':'いちばん！'),
+      el('div',{class:'winwho'},
+        w.map(p=>el('p',null,P[p].name+' さん')),
+        el('p',null,t.max+'てん'+(tie?' ずつ':'')))))),
+    el('div',{class:'winbtns'},
+      el('button',{class:'btn',type:'button',id:'winclose',on:()=>{closeWin();beep([784,1047]);}},'けっかを みる'),
+      el('a',{class:'small',href:'../index.html'},'← ゲームせんたくにもどる')));
+  document.body.append(m);
+  fitWin();addEventListener('resize',fitWin);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitWin); /* フォントが あとから 来ても はかりなおす */
+  beep([784,988,1175,1568,1319,1568,2093]);
+  if(!reduce){
+    const fx=m.querySelector('.winfx');
+    const burst=()=>{
+      const l=el('div',{class:'fx'},confetti(40).concat(twinkles(22)));
+      fx.append(l);setTimeout(()=>l.remove(),3200);
+    };
+    burst();
+    winTimer=setInterval(burst,2800);
+  }
+}
+/* まわっても 画面から はみ出さず、ボタンにも かぶらないように ラベルを ちぢめる。
+   まんなかを 中心に まわるので、ラベルの 対角線が おさまる 円に あわせる */
+function fitWin(){
+  const m=document.getElementById('winmodal');if(!m)return;
+  const fit=m.querySelector('.winfit'),lab=m.querySelector('.winlabel'),bt=m.querySelector('.winbtns');
+  fit.style.transform='';
+  /* 出てくるアニメ中でも はかれるように、transform の かからない offset サイズで はかる */
+  const w=lab.offsetWidth,h=lab.offsetHeight,need=Math.sqrt(w*w+h*h)/2;
+  const cx=innerWidth/2,cy=innerHeight/2,b=bt.getBoundingClientRect();
+  const dx=Math.max(b.left-cx,cx-b.right,0),dy=Math.max(b.top-cy,cy-b.bottom,0),d=Math.sqrt(dx*dx+dy*dy);
+  let max=Math.min(innerWidth,innerHeight)/2-10;
+  if(d>60)max=Math.min(max,d-10);
+  if(need>0&&max<need)fit.style.transform='scale('+(max/need).toFixed(3)+')';
+}
+function closeWin(){
+  removeEventListener('resize',fitWin);
+  if(winTimer){clearInterval(winTimer);winTimer=0;}
+  const m=document.getElementById('winmodal');
+  if(m)m.remove();
 }
 
 /* views */
@@ -721,7 +807,7 @@ function render(){
       head,
       el('div',{class:'row'},
         el('p',{class:'hint'},end?'たからが ぜんぶ みつかったよ':S.msg),
-        end?el('button',{class:'btn',type:'button',id:'again',on:()=>{S=fresh(S.n);render();}},'もういちど あそぶ'):null),
+        end?el('button',{class:'btn',type:'button',id:'again',on:()=>{closeWin();S=fresh(S.n);render();}},'もういちど あそぶ'):null),
       board(end?'end':'play'));
   }
   fxDig=null;fxPick=-1;fxUnpick=-1; // エフェクトは1回の描画で使い切る
