@@ -3,7 +3,7 @@
 //
 // キャッシュの中身を変えたとき（画像やゲームの追加/更新）は、
 // CACHE_VERSION の値を書き換えてデプロイすること（古いキャッシュを破棄して新しいものに切り替わる）。
-const CACHE_VERSION = 'v76';
+const CACHE_VERSION = 'v77';
 const CACHE_NAME = `oyako-arcade-${CACHE_VERSION}`;
 const FONT_CACHE_NAME = 'oyako-arcade-fonts';
 
@@ -78,9 +78,11 @@ self.addEventListener('activate', (event) => {
 });
 
 // HTML と JS は「ネットワーク優先」。デプロイした内容がその場で反映される。
-// 遅い/圏外のときは NET_TIMEOUT でキャッシュに切り替わるので、オフラインでも待たされない。
+// ただし圏外のときはネットワークを一切試さず、すぐキャッシュを返す（タブレットは
+// オフラインで使うことが多いので、ここで待たせない）。電波が悪いだけのときは
+// NET_TIMEOUT で打ち切ってキャッシュに切り替える。
 // 画像・音声・フォントは中身が変わらないので「キャッシュ優先」のまま（表示が速い）。
-const NET_TIMEOUT = 3000;
+const NET_TIMEOUT = 2500;
 function isFreshFirst(req, url) {
   if (req.mode === 'navigate') return true;
   return /\.(html|js|json)$/i.test(url.pathname) || url.pathname.endsWith('/');
@@ -100,13 +102,16 @@ self.addEventListener('fetch', (event) => {
     (async () => {
       const cacheName = isGoogleFonts ? FONT_CACHE_NAME : CACHE_NAME;
       const cache = await caches.open(cacheName);
+      const offlineNow = self.navigator.onLine === false;
 
-      const networkFetch = fetch(req)
-        .then((res) => {
-          if (res && res.ok) cache.put(req, res.clone());
-          return res;
-        })
-        .catch(() => null);
+      // 取ってきたものは req をキーにしてキャッシュへ入れておく
+      const pull = (request) =>
+        fetch(request)
+          .then((res) => {
+            if (res && res.ok) cache.put(req, res.clone());
+            return res;
+          })
+          .catch(() => null);
 
       const offline = async () => {
         // ページ遷移でキャッシュにも無ければ、トップページを代わりに返す
@@ -122,23 +127,32 @@ self.addEventListener('fetch', (event) => {
       };
 
       if (isSameOrigin && isFreshFirst(req, url)) {
-        const timeout = new Promise((resolve) => setTimeout(() => resolve(null), NET_TIMEOUT));
-        const res = await Promise.race([networkFetch, timeout]);
-        if (res && res.ok) return res;
-        event.waitUntil(networkFetch); // 間に合わなかった分は裏で取り込んでおく
+        if (!offlineNow) {
+          // cache:'no-cache' でブラウザのHTTPキャッシュを素通りさせ、必ずサーバーに確認する。
+          // 変わっていなければ 304 で返るだけなので通信量はほぼ増えない。
+          const nf = pull(new Request(url.href, { cache: 'no-cache', credentials: 'same-origin' }));
+          const timeout = new Promise((resolve) => setTimeout(() => resolve(null), NET_TIMEOUT));
+          const res = await Promise.race([nf, timeout]);
+          if (res && res.ok) return res;
+          event.waitUntil(nf); // 間に合わなかった分は裏で取り込んでおく
+          const cached = await cache.match(req);
+          if (cached) return cached;
+          const late = await nf;
+          if (late) return late;
+          return offline();
+        }
         const cached = await cache.match(req);
         if (cached) return cached;
-        const late = await networkFetch;
-        if (late) return late;
         return offline();
       }
 
       const cached = await cache.match(req);
       if (cached) {
-        event.waitUntil(networkFetch);
+        if (!offlineNow) event.waitUntil(pull(req));
         return cached;
       }
-      const fresh = await networkFetch;
+      if (offlineNow) return offline();
+      const fresh = await pull(req);
       if (fresh) return fresh;
       return offline();
     })()
