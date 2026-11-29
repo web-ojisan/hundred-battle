@@ -3,7 +3,7 @@
 //
 // キャッシュの中身を変えたとき（画像やゲームの追加/更新）は、
 // CACHE_VERSION の値を書き換えてデプロイすること（古いキャッシュを破棄して新しいものに切り替わる）。
-const CACHE_VERSION = 'v75';
+const CACHE_VERSION = 'v76';
 const CACHE_NAME = `oyako-arcade-${CACHE_VERSION}`;
 const FONT_CACHE_NAME = 'oyako-arcade-fonts';
 
@@ -77,6 +77,15 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// HTML と JS は「ネットワーク優先」。デプロイした内容がその場で反映される。
+// 遅い/圏外のときは NET_TIMEOUT でキャッシュに切り替わるので、オフラインでも待たされない。
+// 画像・音声・フォントは中身が変わらないので「キャッシュ優先」のまま（表示が速い）。
+const NET_TIMEOUT = 3000;
+function isFreshFirst(req, url) {
+  if (req.mode === 'navigate') return true;
+  return /\.(html|js|json)$/i.test(url.pathname) || url.pathname.endsWith('/');
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -91,10 +100,7 @@ self.addEventListener('fetch', (event) => {
     (async () => {
       const cacheName = isGoogleFonts ? FONT_CACHE_NAME : CACHE_NAME;
       const cache = await caches.open(cacheName);
-      const cached = await cache.match(req);
 
-      // 表示は基本キャッシュ優先（オフラインでも即座に開ける）。
-      // 裏側でネットワークから最新版を取りに行き、次回アクセス用に更新しておく。
       const networkFetch = fetch(req)
         .then((res) => {
           if (res && res.ok) cache.put(req, res.clone());
@@ -102,24 +108,39 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => null);
 
+      const offline = async () => {
+        // ページ遷移でキャッシュにも無ければ、トップページを代わりに返す
+        if (req.mode === 'navigate') {
+          const fallback = await cache.match('./index.html');
+          if (fallback) return fallback;
+        }
+        return new Response('オフラインのため表示できません。', {
+          status: 503,
+          statusText: 'Offline',
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      };
+
+      if (isSameOrigin && isFreshFirst(req, url)) {
+        const timeout = new Promise((resolve) => setTimeout(() => resolve(null), NET_TIMEOUT));
+        const res = await Promise.race([networkFetch, timeout]);
+        if (res && res.ok) return res;
+        event.waitUntil(networkFetch); // 間に合わなかった分は裏で取り込んでおく
+        const cached = await cache.match(req);
+        if (cached) return cached;
+        const late = await networkFetch;
+        if (late) return late;
+        return offline();
+      }
+
+      const cached = await cache.match(req);
       if (cached) {
         event.waitUntil(networkFetch);
         return cached;
       }
-
       const fresh = await networkFetch;
       if (fresh) return fresh;
-
-      // オフラインかつキャッシュにも無い場合、ページ遷移ならトップページを代わりに返す
-      if (req.mode === 'navigate') {
-        const fallback = await cache.match('./index.html');
-        if (fallback) return fallback;
-      }
-      return new Response('オフラインのため表示できません。', {
-        status: 503,
-        statusText: 'Offline',
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-      });
+      return offline();
     })()
   );
 });

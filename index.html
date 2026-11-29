@@ -267,7 +267,13 @@
 // オフラインで遊べるようにキャッシュを準備するService Workerを登録
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch((err) => {
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      // デプロイ直後でも早く新しいSWに気づけるように、起動時と復帰時に更新を確認する
+      reg.update();
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) reg.update();
+      });
+    }).catch((err) => {
       console.warn('[sw] register failed:', err);
     });
   });
