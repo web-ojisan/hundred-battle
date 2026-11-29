@@ -236,14 +236,67 @@ const inTray=p=>p.x>TRAY.x-10&&p.x<TRAY.x+TRAY.w+10&&p.y>TRAY.y-10&&p.y<TRAY.y+T
 /* ---------- state ---------- */
 let S,A=null,tool='gel';
 function mkFrag(x,y,a){return{x:x,y:y,ox:x,oy:y,a:a,u:{x:Math.cos(a),y:Math.sin(a)},pull:0,state:'in'};}
-const CASES={0:{name:'臨床実習',limit:0,phase:'摘出'},1:{name:'硝子の雨',limit:180,phase:'摘出'},2:{name:'泳ぐ影',limit:240,phase:'駆除'},3:{name:'野戦病院',limit:0,phase:'摘出'}};
+const CASES={0:{name:'臨床実習',limit:0,phase:'摘出'},1:{name:'硝子の雨',limit:180,phase:'摘出'},2:{name:'泳ぐ影',limit:240,phase:'駆除'},3:{name:'野戦病院',limit:0,phase:'摘出'},4:{name:'眠る石',limit:270,phase:'摘出'}};
 const DIFF={
-  rookie:{label:'新人',drain:1,cutTol:42,perpTol:34,guides:true,frags:3,bugSp:1,bite:1},
-  vet:{label:'ベテラン',drain:1.4,cutTol:30,perpTol:24,guides:false,frags:5,bugSp:1.25,bite:.7},
-  tut:{label:'実習',drain:0,cutTol:48,perpTol:40,guides:true,frags:1,bugSp:.6,bite:1e6},
-  field:{label:'戦場',drain:1,cutTol:42,perpTol:34,guides:true,frags:0,bugSp:1,bite:1.3}
+  rookie:{label:'新人',drain:1,cutTol:42,perpTol:34,guides:true,frags:3,tumors:1,bugSp:1,bite:1},
+  vet:{label:'ベテラン',drain:1.4,cutTol:30,perpTol:24,guides:false,frags:5,tumors:2,bugSp:1.25,bite:.7},
+  tut:{label:'実習',drain:0,cutTol:48,perpTol:40,guides:true,frags:1,tumors:1,bugSp:.6,bite:1e6},
+  field:{label:'戦場',drain:1,cutTol:42,perpTol:34,guides:true,frags:0,tumors:0,bugSp:1,bite:1.3}
 };
 const FRAGS=[[290,235,-2.2],[505,325,0.4],[355,430,2.6],[420,190,-1.0],[580,440,0.9]];
+/* ---------- 腫瘍 (CASE 03): 刻む → 焼く → 消毒 → 摘出 ---------- */
+const TUMORS=[[366,300,102,70,4],[566,440,66,50,17]];
+function tumorNodes(x,y,rx,ry,sd){
+  const out=[];let k=0;
+  for(let gy=-2;gy<=2;gy++)for(let gx=-3;gx<=3;gx++){
+    k++;
+    const ux=(gx+(rnd(sd*3+k*1.7)-.5)*.6)/3.35,uy=(gy+(rnd(sd*5+k*2.3)-.5)*.6)/2.55;
+    if(ux*ux+uy*uy>.94)continue;
+    out.push({x:x+ux*rx,y:y+uy*ry,st:0,h:0,a:rnd(k*7.1)*3.14});
+  }
+  return out;
+}
+function mkTumor(a){
+  return{x:a[0],y:a[1],ox:a[0],oy:a[1],rx:a[2],ry:a[3],sd:a[4],k:1,state:'alive',ph:'cut',
+    nodes:tumorNodes(a[0],a[1],a[2]*.82,a[3]*.82,a[4]),lift:0,stray:0,miss:0};
+}
+function onTumor(tu,p){const dx=(p.x-tu.x)/(tu.rx*tu.k),dy=(p.y-tu.y)/(tu.ry*tu.k);return dx*dx+dy*dy<=1.05;}
+function tumorAt(p){for(let i=0;i<S.tumors.length;i++){const t=S.tumors[i];if(t.state!=='done'&&onTumor(t,p))return t;}return null;}
+function tumorCur(){for(let i=0;i<S.tumors.length;i++)if(S.tumors[i].state!=='done')return S.tumors[i];return null;}
+function tumorNeeds(ph){for(let i=0;i<S.tumors.length;i++){const t=S.tumors[i];if(t.state!=='done'&&t.ph===ph)return true;}return false;}
+function tumorStep(tu){
+  const n=tu.nodes,top={x:tu.x,y:tu.y-tu.ry-14};
+  if(tu.ph==='cut'&&n.every(o=>o.st>=1)){
+    tu.ph='burn';rate(tu.lift===0&&tu.stray===0?'COOL':'GOOD',top);hint('切れ目が入りました。レーザーで焼いてください。');
+  }else if(tu.ph==='burn'&&n.every(o=>o.st>=2)){
+    tu.ph='gel';rate(tu.miss<.7?'COOL':'GOOD',top);hint('焼き跡を消毒ジェルで冷やしてください。');
+  }else if(tu.ph==='gel'&&n.every(o=>o.st>=3)){
+    tu.ph='loose';tu.state='loose';rate(tu.stray===0&&tu.miss<.7?'COOL':'GOOD',top);sfx.done();
+    hint('腫瘍が剥がれました。ピンセットでトレイへ運んでください。');
+  }
+}
+function updTumors(dt){
+  S.tumors.forEach(tu=>{if(tu.state==='loose'&&tu.k>.62)tu.k=Math.max(.62,tu.k-dt*.9);});
+  if(!(A&&A.type==='laser'&&S.ptr&&S.ptr.down))return;
+  const tu=tumorAt(S.ptr);let any=false;
+  if(tu&&tu.ph==='burn'){
+    tu.nodes.forEach(o=>{
+      if(o.st!==1)return;const d=dist(o,S.ptr);if(d>32)return;
+      any=true;o.h+=dt*(d<17?1.35:.85);
+      if(o.h>=.5){o.st=2;tone(900,.04,'square',.02);}
+    });
+    if(any)tumorStep(tu);
+  }
+  S.lz+=dt;if(S.lz>.09){S.lz=0;tone(any?1400:300,.05,'sawtooth',.025);}
+  if(any)return;
+  if(!S.tut)S.vit-=(tu?1.2:3)*dt;
+  if(tu)tu.miss+=dt;
+  else{
+    const l=S.scorch[S.scorch.length-1];
+    if(!l||dist(l,S.ptr)>10){S.scorch.push({x:S.ptr.x,y:S.ptr.y});if(S.scorch.length>80)S.scorch.shift();}
+    if(!S.hintT)hint('組織が焼けています。レーザーは腫瘍の切れ目に当ててください。');
+  }
+}
 const LESSONS=[
   {id:'equip',name:'機材の確認'},
   {id:'gel',name:'消毒ジェル',tool:'gel',desc:'消毒ジェルは切開の前後に患部へ塗ります。',todo:'点線を指でなぞって塗ってください。'},
@@ -251,10 +304,12 @@ const LESSONS=[
   {id:'forceps',name:'ピンセット',tool:'forceps',desc:'ピンセットは異物をつかんで運びます。',todo:'ガラス片を矢印の向きにまっすぐ引き抜き、トレイへ。'},
   {id:'suture',name:'縫合糸',tool:'suture',desc:'縫合糸は傷を縫って出血を止めます。',todo:'傷をまたぐようにジグザグに4回以上往復してください。'},
   {id:'laser',name:'レーザー',tool:'laser',desc:'レーザーは動く病原体を焼きます。',todo:'遊走体に当て続けてください。'},
+  {id:'tumor',name:'腫瘍の処置',tool:'scalpel',desc:'腫瘍は、刻んで焼いて消毒してから摘出します。',todo:'メスで切れ目を入れ、レーザーで焼き、ジェルで冷やし、ピンセットでトレイへ運んでください。'},
   {id:'syringe',name:'安定剤',tool:'syringe',desc:'安定剤はバイタルを回復します。',todo:'ボタンをそのまま長押しすると薬を吸います。次に患部を長押しで注射。80以上まで繰り返してください。'},
   {id:'bandage',name:'包帯',tool:'bandage',desc:'包帯は縫合と消毒のあと、最後に貼ります。',todo:'縫合部の左端から右端までなぞってください。'}
 ];
 let caseId=1,diff='rookie',tutFrom=0;
+const ER_CASES=[1,2,4],CASENO={1:'01',2:'02',4:'03'},NEXTCASE={1:2,2:4};
 function D(){return S&&S.tut?DIFF.tut:S&&S.field?DIFF.field:DIFF[diff];}
 function bugMode(){return caseId===2||!!S.field||!!(S.tut&&LESSONS[S.tut.i].id==='laser');}
 function mkBug(x,y,big){return{x:x,y:y,ang:Math.random()*6.28,w:0,wt:0,r:big?32:20,big:big,hp:big?1.8:.9,max:big?1.8:.9,state:'alive',biteT:(6+Math.random()*5)*D().bite,hitT:0,ph:Math.random()*6};}
@@ -263,7 +318,8 @@ function reset(){
   S={mode:'brief',step:'gel1',view:'skin',vit:75,time:CASES[caseId].limit,score:0,counts:{COOL:0,GOOD:0,BAD:0},
     gel:new Array(N).fill(false),dabs:[],cutIdx:0,
     frags:caseId===1?FRAGS.slice(0,DIFF[diff].frags).map(a=>mkFrag(a[0],a[1],a[2])):[],
-    bugs:caseId===2?[mkBug(260,250,false),mkBug(540,400,false),mkBug(400,320,true)].concat(diff==='vet'?[mkBug(330,430,false)]:[]):[],tut:null,field:null,cur:null,scorch:[],misfire:0,lz:0,wounds:[],
+    bugs:caseId===2?[mkBug(260,250,false),mkBug(540,400,false),mkBug(400,320,true)].concat(diff==='vet'?[mkBug(330,430,false)]:[]):[],tumors:caseId===4?TUMORS.slice(0,DIFF[diff].tumors).map(a=>mkTumor(a)):[],
+    tut:null,field:null,cur:null,scorch:[],misfire:0,lz:0,wounds:[],
     inc:{poly:LINE,need:6,span:true,closed:false,stitches:[]},
     syr:0,chain:0,pc:0,maxScore:0,pops:[],fade:0,shake:0,bandX:0,bandDone:false,hint:'',hintT:0,ptr:null,endT:0,t:0};
   A=null;
@@ -328,7 +384,7 @@ function applyGel(p){
 function enterInside(){S.fade=1;S.view='inside';S.step='inside';}
 function checkInside(){
   if(S.tut){tutCheck();return;}
-  const cleared=S.frags.every(f=>f.state==='done')&&S.bugs.every(b=>b.state==='done');
+  const cleared=S.frags.every(f=>f.state==='done')&&S.bugs.every(b=>b.state==='done')&&S.tumors.every(t=>t.state==='done');
   if(cleared&&S.wounds.every(w=>w.closed)){S.fade=1;S.view='skin';S.step='close';sfx.GOOD();}
 }
 function addWound(x,y,vx,vy,arr){
@@ -371,8 +427,17 @@ function updBugs(dt){
   born.forEach(n=>S.bugs.push(n));
 }
 function expected(){
-  if(S.tut){const L=LESSONS[S.tut.i];return L.id==='laser'?['laser','forceps']:[L.tool];}
-  switch(S.step){case'gel1':case'gel2':return['gel'];case'cut':return['scalpel'];case'inside':return bugMode()?['laser','forceps','suture']:['forceps','suture'];case'close':return['suture'];case'bandage':return['bandage'];}
+  if(S.tut){const L=LESSONS[S.tut.i];return L.id==='laser'?['laser','forceps']:L.id==='tumor'?['scalpel','laser','gel','forceps']:[L.tool];}
+  switch(S.step){case'gel1':case'gel2':return['gel'];case'cut':return['scalpel'];case'inside':
+      if(S.tumors.length){
+        const t=[];
+        if(tumorNeeds('cut'))t.push('scalpel');
+        if(tumorNeeds('burn'))t.push('laser');
+        if(tumorNeeds('gel'))t.push('gel');
+        if(tumorNeeds('loose'))t.push('forceps');
+        t.push('suture');return t;
+      }
+      return bugMode()?['laser','forceps','suture']:['forceps','suture'];case'close':return['suture'];case'bandage':return['bandage'];}
   return[];
 }
 function onDown(p){
@@ -381,10 +446,24 @@ function onDown(p){
     const ph=S.tut.ph;
     if(ph==='eq0'){if(inTray(p)){S.tut.ph='eq2';pop('OK',p);sfx.GOOD();}return;}
     if(ph==='eq2'||ph==='ok')return;
-    if(ph==='tap'){hint('先に「'+LESSONS[S.tut.i].name+'」をタップして持ち替えてください。');return;}
+    if(ph==='tap'){const L=LESSONS[S.tut.i];hint('先に「'+(TOOL_NAME[L.tool]||L.name)+'」をタップして持ち替えてください。');return;}
   }
   if(S.field){if(fieldTap(p))return;if(!S.cur)return;}
   if(tool==='syringe'){A={type:'syr'};if(S.syr<=0)hint('先に「安定剤」ボタンを長押しして、薬を吸ってください。');return;}
+  if(S.step==='inside'&&S.tumors.length&&(tool==='scalpel'||tool==='gel')){
+    const tu=tumorAt(p);
+    if(!tu){
+      if(tool==='scalpel'){damage(5,p,'MISS');hint('メスは腫瘍の上で使ってください。');}
+      else hint('消毒ジェルは腫瘍の焼き跡に塗ります。');
+      return;
+    }
+    if(tool==='scalpel'){
+      if(tu.ph==='cut'){A={type:'tcut',tu:tu,n:0};return;}
+      hint(tu.ph==='burn'?'切れ目は入りました。レーザーに持ち替えてください。':'この腫瘍にメスはもう要りません。');return;
+    }
+    if(tu.ph==='gel'){A={type:'tgel',tu:tu};return;}
+    hint(tu.ph==='loose'?'ピンセットでトレイへ運んでください。':'消毒ジェルは、レーザーで焼いたあとに使います。');return;
+  }
   if(tool==='scalpel'&&S.step!=='cut'){
     if(S.step==='gel1')hint('切開の前に、まず消毒ジェルを。');
     else{damage(5,p,'MISS');hint('そこはメスを入れる場所ではありません。');}
@@ -399,9 +478,10 @@ function onDown(p){
   else if(S.step==='inside'&&tool==='laser'){A={type:'laser'};}
   else if(S.step==='inside'&&tool==='forceps'){
     let best=null,bd=46,kind='';
+    S.tumors.forEach(t=>{if(t.state!=='loose')return;if(onTumor(t,p)){bd=0;best=t;kind='tumor';}});
     S.bugs.forEach(b=>{if(b.state!=='dead')return;const d=dist(b,p);if(d<bd){bd=d;best=b;kind='bug';}});
     S.frags.forEach(f=>{if(f.state==='done')return;const c=f.state==='in'?{x:f.ox+f.u.x*14,y:f.oy+f.u.y*14}:f;const d=dist(c,p);if(d<bd){bd=d;best=f;kind='frag';}});
-    if(kind==='bug')A={type:'carry',o:best};
+    if(kind==='bug'||kind==='tumor')A={type:'carry',o:best};
     else if(kind==='frag')A={type:'grab',f:best,sx:p.x,sy:p.y,maxPerp:0};
     else if(S.bugs.some(b=>b.state==='alive')&&!S.frags.some(f=>f.state!=='done'))hint('動いている遊走体はつかめません。先にレーザーで焼いてください。');
   }
@@ -434,6 +514,22 @@ function onMove(p){
       if(along>=60){f.state='free';f.pull=0;f.x=p.x;f.y=p.y;spawnWound(f);rate(A.maxPerp<12?'COOL':'GOOD',{x:f.ox,y:f.oy-30});}
     }else{f.x=p.x;f.y=p.y;}
   }
+  else if(A.type==='tcut'){
+    const tu=A.tu;
+    if(!onTumor(tu,p)){
+      A=null;tu.stray++;
+      if(tu.stray>1)damage(3,p,'MISS');else{S.chain=0;sfx.BAD();}
+      hint('腫瘍からはみ出しました。切るのは腫瘍の上だけで動かしてください。');return;
+    }
+    let got=0;tu.nodes.forEach(o=>{if(o.st===0&&dist(o,p)<27){o.st=1;got++;}});
+    if(got){A.n+=got;if(A.n%2===1)sfx.tick();tumorStep(tu);}
+  }
+  else if(A.type==='tgel'){
+    const tu=A.tu;
+    if(!onTumor(tu,p))return;
+    let got=0;tu.nodes.forEach(o=>{if(o.st===2&&dist(o,p)<30){o.st=3;got++;}});
+    if(got){sfx.tick();tumorStep(tu);}
+  }
   else if(A.type==='carry'){A.o.x=p.x;A.o.y=p.y;}
   else if(A.type==='suture'){
     const last=A.pts[A.pts.length-1];if(dist(last,p)>3)A.pts.push(p);
@@ -457,12 +553,20 @@ function onUp(p){
   const a=A;A=null;
   if(S.mode!=='play')return;
   if(a.type==='cut'){S.cutIdx=0;hint('途中で離さず、一息で切ってください。');}
+  else if(a.type==='tcut'){if(a.tu.ph==='cut'){a.tu.lift++;hint('まだ切れ目が足りません。残りの面も、離さずなぞってください。');}}
+  else if(a.type==='tgel'){}
   else if(a.type==='grab'){
     const f=a.f;
     if(f.state==='in')f.pull=0;
     else if(inTray(f)){f.state='done';sfx.GOOD();if(S.field){TS.frags++;saveTrophies();}checkInside();}
   }
-  else if(a.type==='carry'){if(inTray(a.o)){a.o.state='done';sfx.GOOD();checkInside();}}
+  else if(a.type==='carry'){if(inTray(a.o)){a.o.state='done';sfx.GOOD();
+    if(a.o.nodes&&!S.tut){
+      addWound(a.o.ox,a.o.oy,1,0);
+      const w=S.wounds[S.wounds.length-1];w.bed=true;w.need=3;
+      hint('摘出できました。腫瘍のあとを縫合してください。');
+    }
+    checkInside();}}
   else if(a.type==='suture'){
     let ok=false,tried=false;
     a.tr.forEach(tr=>{
@@ -512,12 +616,17 @@ function update(dt){
     if(S.field)fieldUpdate(dt);else S.time-=dt;
     if(S.mode!=='play')return;
     let drain=0;
-    if(S.step==='inside')drain=(caseId===2||S.field?.5:.7)+.9*S.wounds.filter(w=>!w.closed).length;
+    if(S.step==='inside'){
+      drain=caseId===2||caseId===4||S.field?.5:.7;
+      S.wounds.forEach(w=>{if(!w.closed)drain+=w.bed?.5:.9;});
+      S.tumors.forEach(t=>{if(t.state==='alive')drain+=t.ph==='burn'?.28:.16;});
+    }
     else if(S.step==='close'||S.step==='gel2'||S.step==='bandage')drain=.5;
     S.vit-=drain*D().drain*dt;
   }
   S.wounds.forEach(w=>{if(!w.closed)w.r=Math.min(40,w.r+dt*5);else w.r=Math.max(0,w.r-dt*14);});
   if(S.step==='inside'&&bugMode()&&S.fade<.4)updBugs(dt);
+  if(S.step==='inside'&&S.tumors.length&&S.fade<.4)updTumors(dt);
   if(fill.on&&S.syr<1){
     if(S.field&&!fill.paid){
       if(S.field.stock>0){S.field.stock--;S.field.usedStab=true;S.field.stabUsed++;if(S.cur)S.cur.st.stab++;fill.paid=true;}
@@ -891,6 +1000,107 @@ function drawShard(c){
   c.fillStyle='rgba(206,240,246,.88)';c.fill();c.strokeStyle='#f7ffff';c.lineWidth=1.5;c.stroke();
   c.beginPath();c.moveTo(0,-27);c.lineTo(-2,16);c.strokeStyle='rgba(255,255,255,.6)';c.stroke();
 }
+/* ---- tumour: body is pre-rendered, the surface marks are live ---- */
+function tumorPath(c,tu,k,cx,cy){
+  const n=46;c.beginPath();
+  for(let j=0;j<=n;j++){
+    const a=j/n*6.2832;
+    const w=1+.10*Math.sin(a*2+tu.sd)+.06*Math.sin(a*3+tu.sd*2.1)+.03*Math.sin(a*5+tu.sd*1.3);
+    const x=cx+Math.cos(a)*tu.rx*w*k,y=cy+Math.sin(a)*tu.ry*w*k;
+    if(j)c.lineTo(x,y);else c.moveTo(x,y);
+  }
+  c.closePath();
+}
+function buildTumor(tu){
+  const sc=layerScale(),w=Math.ceil((tu.rx*1.25+16)*2),h=Math.ceil((tu.ry*1.25+16)*2);
+  tu.iw=w;tu.ih=h;tu.at=scale;
+  tu.img=offc(Math.round(w*sc),Math.round(h*sc),g=>{
+    g.scale(sc,sc);g.translate(w/2,h/2);
+    g.save();g.translate(3,5);tumorPath(g,tu,1,0,0);g.fillStyle='rgba(24,2,10,.42)';g.fill();g.restore();
+    tumorPath(g,tu,1,0,0);
+    const bg=g.createRadialGradient(-tu.rx*.32,-tu.ry*.42,3,0,0,tu.rx*1.15);
+    bg.addColorStop(0,'#b093b2');bg.addColorStop(.5,'#7c5c7b');bg.addColorStop(1,'#3a2338');
+    g.fillStyle=bg;g.fill();
+    g.save();tumorPath(g,tu,1,0,0);g.clip();
+    for(let j=0;j<10;j++){
+      const a=rnd(tu.sd*2+j*3.1)*6.283,r=.28+rnd(tu.sd+j*5.7)*.62;
+      const lx=Math.cos(a)*tu.rx*r,ly=Math.sin(a)*tu.ry*r,lr=10+rnd(j*2.7+tu.sd)*16;
+      const lg=g.createRadialGradient(lx-lr*.3,ly-lr*.35,1,lx,ly,lr);
+      lg.addColorStop(0,'rgba(212,188,212,.34)');lg.addColorStop(1,'rgba(44,22,46,.16)');
+      g.fillStyle=lg;g.beginPath();g.arc(lx,ly,lr,0,7);g.fill();
+    }
+    g.lineCap='round';
+    for(let j=0;j<3;j++){
+      const a=tu.sd*.5+j*2.1;
+      g.strokeStyle='rgba(128,18,48,.4)';
+      vessel(g,-Math.cos(a)*tu.rx*.5,-Math.sin(a)*tu.ry*.5,a,tu.rx*.36,4.6,tu.sd+j*5,0);
+      g.strokeStyle='rgba(206,140,160,.22)';
+      vessel(g,-Math.cos(a)*tu.rx*.5+1,-Math.sin(a)*tu.ry*.5,a+.06,tu.rx*.34,2,tu.sd+j*5,0);
+    }
+    for(let j=0;j<5;j++){g.strokeStyle='rgba(30,8,28,.13)';g.lineWidth=32-j*6;tumorPath(g,tu,1,0,0);g.stroke();}
+    const hg=g.createRadialGradient(-tu.rx*.3,-tu.ry*.42,2,-tu.rx*.3,-tu.ry*.42,tu.rx*.6);
+    hg.addColorStop(0,'rgba(255,238,248,.2)');hg.addColorStop(1,'rgba(255,238,248,0)');
+    g.fillStyle=hg;g.fillRect(-w/2,-h/2,w,h);
+    g.restore();
+    g.strokeStyle='rgba(24,8,24,.7)';g.lineWidth=2.5;tumorPath(g,tu,1,0,0);g.stroke();
+  });
+}
+function drawTumors(c){
+  S.tumors.forEach((tu,i)=>{
+    if(!tu.img||tu.at!==scale)buildTumor(tu);
+    const done=tu.state==='done',alive=tu.state==='alive';
+    const cx=done?TRAY.x+56+i*62:tu.x,cy=done?TRAY.y+72:tu.y;
+    const k=(done?.3:tu.k)*((alive&&!reduce)?1+.02*Math.sin(S.t*2.3+tu.sd):1);
+    c.save();c.translate(cx,cy);c.scale(k,k);c.translate(-tu.x,-tu.y);
+    c.drawImage(tu.img,tu.x-tu.iw/2,tu.y-tu.ih/2,tu.iw,tu.ih);
+    if(alive)tu.nodes.forEach(o=>{
+      const dx=Math.cos(o.a),dy=Math.sin(o.a);
+      if(o.st===0){
+        c.fillStyle='rgba(48,24,48,.22)';c.beginPath();c.arc(o.x+1.5,o.y+2.5,8.5,0,7);c.fill();
+        c.fillStyle='rgba(186,158,188,.3)';c.beginPath();c.arc(o.x,o.y,8.5,0,7);c.fill();
+        return;
+      }
+      c.lineCap='round';
+      c.strokeStyle='rgba(14,2,8,.82)';c.lineWidth=7;
+      c.beginPath();c.moveTo(o.x-dx*11,o.y-dy*11);c.lineTo(o.x+dx*11,o.y+dy*11);c.stroke();
+      c.strokeStyle='rgba(188,56,74,.7)';c.lineWidth=2.6;
+      c.beginPath();c.moveTo(o.x-dx*10,o.y-dy*10);c.lineTo(o.x+dx*10,o.y+dy*10);c.stroke();
+      if(o.st===1&&o.h>0){
+        c.strokeStyle='rgba(255,172,60,'+Math.min(.95,.3+o.h*1.4)+')';c.lineWidth=3;
+        c.beginPath();c.arc(o.x,o.y,11,-1.57,-1.57+6.283*Math.min(1,o.h/.5));c.stroke();
+      }
+      if(o.st>=2){
+        c.fillStyle='rgba(60,34,22,.45)';c.beginPath();c.arc(o.x,o.y,13,0,7);c.fill();
+        c.fillStyle='rgba(14,7,9,.88)';c.beginPath();c.arc(o.x,o.y,9.5,0,7);c.fill();
+        c.fillStyle='rgba(126,92,66,.3)';c.beginPath();c.arc(o.x-2.5,o.y-2.5,3.6,0,7);c.fill();
+      }
+      if(o.st===3){
+        c.fillStyle='rgba(127,230,196,.42)';c.beginPath();c.arc(o.x,o.y,12.5,0,7);c.fill();
+        c.strokeStyle='rgba(214,255,240,.6)';c.lineWidth=1.6;c.beginPath();c.arc(o.x,o.y,12.5,0,7);c.stroke();
+      }
+    });
+    c.restore();
+    if(done||S.mode!=='play'||S.step!=='inside')return;
+    if(tu.state==='loose'){
+      if(A&&A.type==='carry'&&A.o===tu)return;
+      const ph=(S.t*1.4)%1;
+      c.strokeStyle='rgba(255,178,36,'+(.9-ph*.7)+')';c.lineWidth=3.5;c.lineCap='round';
+      for(let j=0;j<2;j++){const y=cy-tu.ry*k-20-j*14-ph*10;c.beginPath();c.moveTo(cx-8,y+8);c.lineTo(cx,y);c.lineTo(cx+8,y+8);c.stroke();}
+      return;
+    }
+    if(tu.ph==='cut'&&D().guides){
+      c.save();c.setLineDash([9,8]);c.strokeStyle='rgba(255,178,36,'+(.3+.3*(.5+.5*Math.sin(S.t*3)))+')';c.lineWidth=2.5;
+      tumorPath(c,tu,k*1.1,cx,cy);c.stroke();c.restore();
+    }
+    const need=tu.ph==='cut'?1:tu.ph==='burn'?2:3;
+    let dn=0;tu.nodes.forEach(o=>{if(o.st>=need)dn++;});
+    const bw=Math.min(128,tu.rx*1.35),bx=cx-bw/2,by=cy-tu.ry*k-25;
+    rr(c,bx,by,bw,10,5);c.fillStyle='rgba(6,25,27,.6)';c.fill();
+    c.strokeStyle='rgba(226,240,238,.45)';c.lineWidth=1.4;rr(c,bx,by,bw,10,5);c.stroke();
+    rr(c,bx+2,by+2,Math.max(0,(bw-4)*dn/tu.nodes.length),6,3);
+    c.fillStyle=tu.ph==='cut'?'#ff8a7a':tu.ph==='burn'?'#ffb224':'#7fe6c4';c.fill();
+  });
+}
 function drawBug(c,b){
   const r=b.r,dead=b.state!=='alive';
   c.save();c.translate(b.x,b.y);c.rotate(b.ang);
@@ -962,7 +1172,7 @@ function drawEcg(){
 function draw(){
   const c=ctx;c.setTransform(scale,0,0,scale,0,0);c.save();
   if(S.shake>0&&!reduce)c.translate((Math.random()-.5)*36*S.shake,(Math.random()-.5)*36*S.shake);
-  if(S.view==='idle')drawIdle(c);else if(S.view==='skin')drawSkin(c);else{drawInside(c);drawBugs(c);}
+  if(S.view==='idle')drawIdle(c);else if(S.view==='skin')drawSkin(c);else{drawInside(c);drawTumors(c);drawBugs(c);}
   drawField(c);drawTutMarks(c);drawAction(c);drawPops(c);c.restore();
   if(S.fade>0){c.fillStyle='rgba(4,18,20,'+S.fade+')';c.fillRect(0,0,W,H);}
   drawEcg();
@@ -979,6 +1189,12 @@ const MSG={
   husk:'残骸をピンセットでつかみ、トレイへ運んでください。',
   gel2:'縫合部を消毒ジェルでなぞってください。',
   bandage:'最後です。包帯を左端から右端まで貼ってください。'
+};
+const TMSG={
+  cut:'メスで腫瘍の表面に、まんべんなく切れ目を入れてください。指は離さずに。',
+  burn:'レーザーを切れ目に当て続けて焼いてください。腫瘍から外すと組織が焼けます。',
+  gel:'消毒ジェルで、焼き跡をぜんぶ冷やしてください。',
+  loose:'腫瘍が剥がれました。ピンセットでつかんで、トレイへ運んでください。'
 };
 const PHASE={gel1:0,cut:1,inside:2,close:3,gel2:3,bandage:3};
 let lastSay='',lastHud='',lastPulse='',lastAlert=false,alertT=0,lastG=-1,lastSk=null,lastWho='',lastFace='';
@@ -1009,6 +1225,7 @@ function hud(){
   else if(S.field)m=fieldMsg();
   else if(S.step==='inside'&&S.wounds.some(w=>!w.closed))m=MSG.bleed;
   else if(S.step==='inside'&&caseId===2)m=S.bugs.some(b=>b.state==='dead')?MSG.husk:MSG.laser;
+  else if(S.step==='inside'&&S.tumors.length){const tu=tumorCur();m=tu?TMSG[tu.ph]:MSG.inside;}
   else m=MSG[S.step];
   const who=caseId===0?'指導医':caseId===3?'看護師':'助手';if(who!==lastWho){lastWho=who;$('who').textContent=who;}
   if(m!==lastSay){lastSay=m;elSay.textContent=m;elSayBox.classList.toggle('warn',warn);}
@@ -1025,6 +1242,7 @@ function hud(){
     const L=LESSONS[S.tut.i],ph=S.tut.ph;
     if(ph==='tap')pt=L.tool;else if(ph==='eq2')pt='VITAL';
     else if(L.id==='laser'&&ph==='do'){const husk=S.bugs.some(b=>b.state==='dead');pt=husk?(tool!=='forceps'?'forceps':''):(tool!=='laser'?'laser':'');}
+    else if(L.id==='tumor'&&ph==='do'){const tu=tumorCur(),want=tu?{cut:'scalpel',burn:'laser',gel:'gel',loose:'forceps'}[tu.ph]:'';pt=(want&&tool!==want)?want:'';}
   }
   if(pt!==lastPulse){lastPulse=pt;toolBtns.forEach(b=>b.classList.toggle('pulse',b.dataset.tool===pt));elVitBox.classList.toggle('pulse',pt==='VITAL');}
 }
@@ -1041,11 +1259,15 @@ const BRIEF={
  2:{p:()=>'患者は41歳の潜水士。深海調査から戻った後、腹腔内に未知の遊走体が見つかりました。組織を噛み裂きながら泳ぎ回っています。',
     ol:['消毒して切開','レーザーを当て続けて遊走体を焼く','残骸をピンセットでトレイへ。裂傷は縫合','閉創して包帯'],
     note:'レーザーを外すと組織が焼けてバイタルが下がります。大型の母体は倒すと分裂します。',
-    vet:'ベテラン:遊走体が1体多く、速く、よく噛みます。バイタルも下がりやすく、切開の判定も厳しくなります。'}
+    vet:'ベテラン:遊走体が1体多く、速く、よく噛みます。バイタルも下がりやすく、切開の判定も厳しくなります。'},
+ 4:{p:n=>'患者は34歳の時計職人。みぞおちの奥に腫瘍が'+n+'つ見つかりました。周りの組織を傷つけずに取り除きます。',
+    ol:['消毒して切開','メスで腫瘍の表面に切れ目を入れる','レーザーで切れ目を焼く','焼き跡を消毒ジェルで冷やす','剥がれた腫瘍をピンセットでトレイへ','摘出あとを縫合し、閉創して包帯'],
+    note:'メスもレーザーも、腫瘍からはみ出すと組織を傷つけます。腫瘍の上だけで動かしてください。',
+    vet:'ベテラン:腫瘍が2つ。バイタルが下がりやすく、切開の判定も厳しく、腫瘍の目安線が出ません。'}
 };
-const caseLabel=()=>'CASE 0'+caseId+' '+CASES[caseId].name+' ・ '+DIFF[diff].label;
+const caseLabel=()=>'CASE '+(CASENO[caseId]||('0'+caseId))+' '+CASES[caseId].name+' ・ '+DIFF[diff].label;
 let menu='top',erCase=1,troView=false; // troView: 野戦病院のトロフィー一覧を開いているか
-function loadPref(){try{const p=JSON.parse(localStorage.getItem('shittou-menu')||'null');if(p){if(p.c===1||p.c===2){caseId=p.c;erCase=p.c;}if(p.d==='rookie'||p.d==='vet')diff=p.d;}}catch(e){}}
+function loadPref(){try{const p=JSON.parse(localStorage.getItem('shittou-menu')||'null');if(p){if(ER_CASES.indexOf(p.c)>=0){caseId=p.c;erCase=p.c;}if(p.d==='rookie'||p.d==='vet')diff=p.d;}}catch(e){}}
 function savePref(){try{localStorage.setItem('shittou-menu',JSON.stringify({c:erCase,d:diff}));}catch(e){}}
 function bestFor(id,d){try{return JSON.parse(localStorage.getItem('shittou0'+id+'-best'+(d==='vet'?'-vet':''))||'null');}catch(e){return null;}}
 function tile(key,name,desc,meta){return '<button type="button" class="tile" data-menu="'+key+'"><b>'+name+'</b><span>'+desc+'</span><small>'+meta+'</small></button>';}
@@ -1056,7 +1278,7 @@ function showBrief(){
     const fb=fieldBest();
     h='<div class="mhead"><p class="eyebrow">外科手術アクション</p><h1>お医者さんごっこ</h1></div><div class="mbody">'+
       tile('tut','臨床実習','器具と機材を1つずつ練習します。','全'+LESSONS.length+'項目 ・ 時間制限なし')+
-      tile('er','救急病院','症例を選んで執刀します。','症例 2 ・ 新人 / ベテラン')+
+      tile('er','救急病院','症例を選んで執刀します。','症例 '+ER_CASES.length+' ・ 新人 / ベテラン')+
       tile('field','野戦病院','次々に運ばれる負傷者を救います。',(fb?'ベスト 救命 '+fb.saved+'人':'ベスト —')+' ・ トロフィー '+TS.ids.length+' / '+TROPHIES.length)+'</div>'+HOME;
   }else{
     let body='',setRow='',go='';
@@ -1066,8 +1288,8 @@ function showBrief(){
       setRow='<span>時間制限なし ・ 失敗してもやり直せます</span>';go='最初から通しで始める';
     }else if(menu==='er'){
       const B=BRIEF[caseId],lim=CASES[caseId].limit,b=best();
-      body=[1,2].map(id=>{const bb=bestFor(id,diff);return '<button type="button" class="caserow" data-case="'+id+'" aria-pressed="'+(caseId===id)+'"><span class="no">CASE 0'+id+'</span><span class="nm">'+CASES[id].name+'</span><span class="bs">'+(bb?bb.rank+' ・ '+bb.score:'—')+'</span></button>';}).join('')+
-        '<p class="eyebrow">CASE 0'+caseId+' ・ 制限時間 '+Math.floor(lim/60)+':00</p><p>'+B.p(DIFF[diff].frags)+'</p>'+
+      body=ER_CASES.map(id=>{const bb=bestFor(id,diff);return '<button type="button" class="caserow" data-case="'+id+'" aria-pressed="'+(caseId===id)+'"><span class="no">CASE '+CASENO[id]+'</span><span class="nm">'+CASES[id].name+'</span><span class="bs">'+(bb?bb.rank+' ・ '+bb.score:'—')+'</span></button>';}).join('')+
+        '<p class="eyebrow">CASE '+CASENO[caseId]+' ・ 制限時間 '+Math.floor(lim/60)+':00</p><p>'+B.p(caseId===4?DIFF[diff].tumors:DIFF[diff].frags)+'</p>'+
         '<ol>'+B.ol.map(x=>'<li>'+x+'</li>').join('')+'</ol><p class="note">'+(diff==='vet'?B.vet:B.note)+'</p>'+
         '<p class="note">'+(diff==='vet'?'COOLは150点。連続すると倍率が上がり、最大2倍になります。':'COOLを連続すると倍率が上がり、最大1.5倍になります。')+'</p>';
       setRow='<div class="seg" role="group" aria-label="難易度">'+['rookie','vet'].map(d=>'<button type="button" data-diff="'+d+'" aria-pressed="'+(diff===d)+'">'+DIFF[d].label+'</button>').join('')+'</div>'+
@@ -1099,7 +1321,7 @@ function showBrief(){
 }
 function menuBtn(toCase){
   const m=$('menu');if(!m)return;
-  m.addEventListener('click',()=>{if(toCase!=null){caseId=toCase;if(toCase===1||toCase===2){erCase=toCase;savePref();}}if(menu==='top')menu='er';reset();showBrief();});
+  m.addEventListener('click',()=>{if(toCase!=null){caseId=toCase;if(ER_CASES.indexOf(toCase)>=0){erCase=toCase;savePref();}}if(menu==='top')menu='er';reset();showBrief();});
 }
 function showResult(){
   S.mode='result';
@@ -1108,7 +1330,7 @@ function showResult(){
   const rank=pct>=85&&S.counts.BAD===0?'S':pct>=65?'A':pct>=45?'B':'C';
   const b=best();let rec=false;
   if(!b||total>b.score){rec=true;try{localStorage.setItem(bestKey(),JSON.stringify({rank:rank,score:total}));}catch(e){}}
-  const next=caseId===1;
+  const next=NEXTCASE[caseId]||0;
   card.className='card';card.innerHTML='<p class="eyebrow">'+caseLabel()+' ・ 手術成功</p>'+
    '<div class="rankrow"><h1>執刀評価</h1><span class="rank">'+rank+'</span></div>'+
    '<table><tr><td>COOL / GOOD / BAD</td><td>'+S.counts.COOL+' / '+S.counts.GOOD+' / '+S.counts.BAD+'</td></tr>'+
@@ -1119,7 +1341,7 @@ function showResult(){
    '<tr><td>達成率(S は85%以上かつ BAD なし)</td><td>'+pct+'%</td></tr></table>'+
    (next?'<button class="go" id="menu" type="button">次の症例へ</button><button class="go alt" id="start" type="button">もう一度執刀する</button>'
         :'<button class="go" id="start" type="button">もう一度執刀する</button><button class="go alt" id="menu" type="button">症例選択へ</button>');
-  overlay.hidden=false;$('start').addEventListener('click',start);menuBtn(next?2:null);cardFace(rank==='C'?'normal':'praise');
+  overlay.hidden=false;$('start').addEventListener('click',start);menuBtn(next||null);cardFace(rank==='C'?'normal':'praise');
 }
 function fail(reason){
   S.mode='fail';A=null;sfx.BAD();
@@ -1132,7 +1354,7 @@ function fail(reason){
 function setupLesson(i){
   const L=LESSONS[i];
   S.tut={i:i,ph:L.id==='equip'?'eq0':'tap',okT:0};
-  A=null;S.fade=.8;S.vit=75;S.syr=0;S.wounds=[];S.frags=[];S.bugs=[];S.scorch=[];S.dabs=[];S.gel.fill(false);
+  A=null;S.fade=.8;S.vit=75;S.syr=0;S.wounds=[];S.frags=[];S.bugs=[];S.tumors=[];S.scorch=[];S.dabs=[];S.gel.fill(false);
   S.cutIdx=0;S.bandX=0;S.bandDone=false;S.inc.closed=false;S.inc.stitches=[];S.hint='';S.hintT=0;S.misfire=0;
   setTool('');
   S.view='inside';S.step='inside';
@@ -1141,6 +1363,7 @@ function setupLesson(i){
   else if(L.id==='forceps')S.frags=[mkFrag(400,330,-1.9)];
   else if(L.id==='suture')addWound(400,320,1,0);
   else if(L.id==='laser')S.bugs=[mkBug(400,320,false)];
+  else if(L.id==='tumor')S.tumors=[mkTumor([400,316,98,68,4])];
   else if(L.id==='syringe')S.vit=40;
   else if(L.id==='bandage'){S.view='skin';S.step='bandage';S.inc.closed=true;S.inc.stitches=[4,9,14,19,24,29,34,38];}
 }
@@ -1150,15 +1373,17 @@ function tutCheck(){
   if(id==='forceps'&&S.frags.every(f=>f.state==='done'))tutDone();
   else if(id==='suture'&&S.wounds.every(w=>w.closed))tutDone();
   else if(id==='laser'&&S.bugs.every(b=>b.state==='done'))tutDone();
+  else if(id==='tumor'&&S.tumors.every(t=>t.state==='done'))tutDone();
 }
 function tutMsg(){
   const L=LESSONS[S.tut.i],ph=S.tut.ph;
   if(S.hint)return S.hint;
   if(ph==='eq0')return '機材の確認です。右上の「トレイ」をタップしてください。摘出した異物はここに置きます。';
   if(ph==='eq2')return '画面上の「VITAL」をタップしてください。患者の体力で、0になると手術失敗です。';
-  if(ph==='tap')return '「'+L.name+'」をタップして持ち替えてください。';
+  if(ph==='tap')return '「'+(TOOL_NAME[L.tool]||L.name)+'」をタップして持ち替えてください。';
   if(ph==='ok')return 'その調子です。';
   if(L.id==='laser'&&S.bugs.some(b=>b.state==='dead'))return '焼けました。「ピンセット」に持ち替えて、残骸をトレイへ運んでください。';
+  if(L.id==='tumor'){const tu=tumorCur();if(tu)return TMSG[tu.ph];}
   return L.desc+L.todo;
 }
 function showTutEnd(){
@@ -1326,7 +1551,7 @@ function trophyHtml(){
 }
 
 /* ---------- field hospital ---------- */
-const PKEYS=['step','view','vit','frags','wounds','bugs','scorch','inc','misfire'];
+const PKEYS=['step','view','vit','frags','wounds','bugs','tumors','scorch','inc','misfire'];
 function fieldBest(){try{return JSON.parse(localStorage.getItem('shittou-field-best')||'null');}catch(e){return null;}}
 function spots(n){const out=[];let tries=0;while(out.length<n&&tries++<400){const q={x:180+Math.random()*450,y:200+Math.random()*260};if(out.every(o=>dist(o,q)>105))out.push(q);}return out;}
 function genPatient(){
@@ -1336,7 +1561,7 @@ function genPatient(){
   const nf=type==='glass'?Math.min(5,2+Math.floor(lv/3)+(Math.random()<.5?1:0)):type==='mix'?2:0;
   const nb=type==='bug'?Math.min(4,2+Math.floor(lv/4)):type==='mix'?1:0;
   const nw=type==='lac'?Math.min(6,3+Math.floor(lv/3)):0;
-  const d={step:'inside',view:'inside',vit:urgent?55+Math.random()*10:72+Math.random()*13,frags:[],wounds:[],bugs:[],scorch:[],
+  const d={step:'inside',view:'inside',vit:urgent?55+Math.random()*10:72+Math.random()*13,frags:[],wounds:[],bugs:[],tumors:[],scorch:[],
     inc:{poly:LINE,need:6,span:true,closed:false,stitches:[]},misfire:0};
   const sp=spots(nf+nb+nw);let k=0;
   for(let i=0;i<nf&&k<sp.length;i++,k++)d.frags.push(mkFrag(sp[k].x,sp[k].y,Math.random()*6.28));
@@ -1349,7 +1574,7 @@ function genPatient(){
 }
 function loadPatient(p){PKEYS.forEach(k=>{S[k]=p.d[k];});S.cur=p;A=null;S.fade=.8;if(p.st.pickVit==null)p.st.pickVit=p.d.vit;}
 function stashPatient(){const p=S.cur;PKEYS.forEach(k=>{p.d[k]=S[k];});return p;}
-function clearTable(){S.cur=null;A=null;S.step='idle';S.view='idle';S.vit=75;S.frags=[];S.wounds=[];S.bugs=[];S.scorch=[];}
+function clearTable(){S.cur=null;A=null;S.step='idle';S.view='idle';S.vit=75;S.frags=[];S.wounds=[];S.bugs=[];S.tumors=[];S.scorch=[];}
 function startField(){
   S.field={queue:[],held:null,saved:0,lost:0,stock:3,arrive:8,elapsed:0,nextId:1,spawned:0,usedStab:false,swapStage:0,duo:false,newT:[],nurse:0,said:0,swap:0,chat:null,
     /* ここから下はトロフィー判定用の記録 */
