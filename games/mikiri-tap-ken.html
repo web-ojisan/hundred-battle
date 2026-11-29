@@ -34,41 +34,37 @@ const backEl=document.getElementById('back');
 
 /* ---- 調整用の数値 ---- */
 let EASY=false;     // やさしいモード
-// 輪の印の許容幅(ms)：輪が重なる瞬間より「手前」だけ有効。1msでも過ぎたら失敗
-// perf=会心になる手前の幅、good=成功になる手前の幅
-const win=()=>EASY?{perf:100,good:220}:{perf:70,good:150};
-// 相手のタイプ：quick=星の印(早押し)の割合、feint=輪の印が途中で動く確率
-const TYPES=[{name:'レスラー',quick:0.2,feint:0.15},
-             {name:'キックボクサー',quick:0.8,feint:0.1},
-             {name:'達人',quick:0.5,feint:0.35}];
+// このゲームは「打撃の速さ」だけで決まる。印が出たら、その場所をできるだけ速くタップ。
+// 難易度は相手の反応速度＝タップの猶予(ms)で調整する。強い相手ほど猶予が短い。
+// rm=反応速度のばいりつ（小さいほど相手の反応が速い＝むずかしい）
+const RIVALS=[{name:'柔道家',rm:1.2},{name:'ボクサー',rm:1.05},
+              {name:'レスラー',rm:1.15},{name:'キックボクサー',rm:0.95},{name:'達人',rm:0.85}];
+// 会心になる速さ：猶予のこの割合より速くタップできたら会心
+const perfRate=()=>EASY?0.6:0.5;
 const FXN={ranbu:'乱舞',dan:'気功弾',nage:'竜巻投げ'};
-const STYLE={grab:'つかみ技',strike:'打撃'};
 const MAX_HP=5;
 const ZONES=['上段','中段','下段'];
 const FOES=['#c8553d','#3d8bc8','#6aa84f','#a05cc8','#c89b3d','#c83d7a'];
 const FONT='"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif';
 
 const S={mode:'title',modeAt:0,stage:1,php:MAX_HP,ehp:0,ehpMax:0,cue:null,next:0,
-         msg:null,shake:0,pAnim:null,eAnim:null,combo:0,best:1,pstreak:0,pending:null,rush:null,fx:null,sparks:[],style:'grab',mount:null};
-try{S.best=parseInt(localStorage.getItem('mikiri-best')||'1',10)||1;
-    if(localStorage.getItem('mikiri-style')==='strike')S.style='strike';}catch(e){}
+         msg:null,shake:0,pAnim:null,eAnim:null,combo:0,best:1,pstreak:0,pending:null,rush:null,fx:null,sparks:[]};
+try{S.best=parseInt(localStorage.getItem('mikiri-best')||'1',10)||1;}catch(e){}
 
 function foe(){
   const s=S.stage;
-  if(s===1)return{name:'柔道家',quick:0,feint:0};
-  if(s===2)return{name:'ボクサー',quick:1,feint:0};
-  return TYPES[(s-3)%3];
+  return s<=2?RIVALS[s-1]:RIVALS[2+((s-3)%3)];
 }
 function params(){
-  const s=S.stage,f=foe(),m=EASY?1.35:1;
+  const s=S.stage,f=foe(),m=EASY?1.4:1;
+  // 相手の反応速度。これがそのままタップの猶予になる（短いほどむずかしい）
+  const react=Math.max(520,1150-s*70)*f.rm*m;
   return{
-    dur:Math.max(520,1150-s*90)*m,            // 輪が閉じるまでの時間
-    qdur:Math.max(480,950-s*50)*m,            // 星の印の制限時間
+    react:react,                              // 攻の印：ガードされるまでの時間
+    gdur:react*1.15,                          // 守の印：相手の打撃が当たるまでの時間
     gapMin:Math.max(250,650-s*50),            // 次の印までの最短間隔
     gapVar:600,
-    feint:f.feint,
-    quick:f.quick,                            // 相手の攻撃が打撃(星)になる割合
-    defRate:Math.min(0.55,0.35+s*0.03)        // 防御の印が出る割合
+    defRate:Math.min(0.55,0.35+s*0.03)        // 守の印が出る割合
   };
 }
 
@@ -81,13 +77,7 @@ function geo(){
          zy:[ground-h*0.88,ground-h*0.52,ground-h*0.14]};
 }
 
-// マウント中の印の場所（倒れた相手の 顔・胴・足）
-function mountZones(G){
-  const cx=W/2,h=G.h,gr=G.ground;
-  return[{x:cx+h*0.46,y:gr-h*0.09,name:'顔'},{x:cx+h*0.08,y:gr-h*0.1,name:'胴'},{x:cx-h*0.4,y:gr-h*0.07,name:'足'}];
-}
 function cuePos(G,c){
-  if(c.side==='m')return mountZones(G)[c.zone];
   return{x:c.side==='p'?G.px:G.ex,y:G.zy[c.zone]};
 }
 // 画面端のタップボタン：左右に 2列×3行。外側の列＝守、内側の列＝攻
@@ -120,27 +110,14 @@ function beep(f,len){
 function say(text,ms,col){S.msg={text,until:now()+ms,col:col||'#fff'};}
 
 function startStage(){
-  S.ehpMax=S.ehp=8+S.stage*3;
-  S.cue=null;S.pAnim=S.eAnim=null;S.combo=0;S.rush=S.fx=null;S.sparks=[];S.mount=null;
+  S.ehpMax=S.ehp=7+S.stage*2;
+  S.cue=null;S.pAnim=S.eAnim=null;S.combo=0;S.rush=S.fx=null;S.sparks=[];
   S.next=now()+1300;S.mode='fight';
-  say('第'+S.stage+'戦　'+foe().name,1100);
+  say('第'+S.stage+'戦　'+foe().name+'　猶予'+(params().react/1000).toFixed(2)+'秒',1400);
 }
 
 function spawn(t){
   const p=params();
-  if(S.mount){
-    const M=S.mount;
-    if(M.n>=3){
-      // 4回目：相手の脱出。輪のタイミングで抑え込めば継続。続くほど速くなる
-      S.cue={kind:'wait',side:'m',zone:1,esc:true,t0:t,
-             dur:Math.max(380,p.dur*Math.pow(0.85,M.round)),feintAt:0,feinted:false};
-      beep(300,0.15);return;
-    }
-    const q=Math.random()<0.5; // 打撃(速さ)か締め(タイミング)
-    S.cue={kind:q?'quick':'wait',side:'m',zone:q?Math.floor(Math.random()*2):(Math.random()<0.5?0:2),
-           esc:false,t0:t,dur:q?p.qdur:p.dur,feintAt:0,feinted:false};
-    return;
-  }
   if(S.pending==='rush'){
     S.pending=null;
     S.rush={t0:t+800,dur:EASY?3500:3000,count:0};
@@ -148,92 +125,59 @@ function spawn(t){
   }
   if(S.pending==='super'){
     S.pending=null;
-    const q=S.style==='strike'; // 奥義の入力も自分のスタイルに合わせる
-    S.cue={kind:q?'quick':'wait',sup:Math.random()<0.34?'dan':(q?'ranbu':'nage'),side:'e',zone:Math.floor(Math.random()*3),
-           t0:t,dur:(q?p.qdur:p.dur)*1.15,feintAt:0,feinted:false};
+    S.cue={sup:['dan','ranbu','nage'][Math.floor(Math.random()*3)],side:'e',
+           zone:Math.floor(Math.random()*3),t0:t,dur:p.react*1.3};
     beep(1046,0.25);return;
   }
   const side=Math.random()<p.defRate?'p':'e';
-  const quick=side==='e'?S.style==='strike':Math.random()<p.quick;
-  const c={kind:quick?'quick':'wait',side:side,
-           zone:Math.floor(Math.random()*3),
-           t0:t,dur:quick?p.qdur:p.dur,feintAt:0,feinted:false};
-  if(!quick&&Math.random()<p.feint)c.feintAt=p.dur*0.45;
-  // つかみ技スタイルは、ときどき下段にタックルの印が出る
-  if(side==='e'&&S.style==='grab'&&Math.random()<0.3){c.tackle=true;c.zone=2;c.feintAt=0;}
-  S.cue=c;
-  if(c.side==='p')S.eAnim={type:'wind',t0:t};
+  S.cue={side:side,zone:Math.floor(Math.random()*3),t0:t,dur:side==='p'?p.gdur:p.react};
+  if(side==='p')S.eAnim={type:'wind',t0:t};
 }
 
-function resolve(c,res,t,d){
+function resolve(c,res,t,el){
   S.cue=null;
   const p=params();
   S.next=t+p.gapMin+Math.random()*p.gapVar;
   const ok=res==='perfect'||res==='good';
+  const pf=res==='perfect';
   if(c.sup){
     if(ok){
-      const pf=res==='perfect';
       S.fx={type:c.sup,t0:t,dur:c.sup==='dan'?1250:1300,imp:c.sup==='nage'?800:650,dmg:pf?8:6,tk:-1,hit:false};
       S.pAnim=S.eAnim=null;S.msg=null;beep(1318,0.3);
     }else{say('奥義 不発…',700,'#9a938c');beep(180);}
     return;
   }
-  if(c.side==='m'){
-    const M=S.mount,z=mountZones(geo())[c.zone];
-    if(c.esc){
-      if(ok){M.n=0;M.round++;say('抑え込んだ！ マウント継続',800,'#ffd34d');beep(880);}
-      else{
-        S.mount=null;S.pAnim=S.eAnim=null;S.combo=0;S.next=t+1000;
-        say(res==='late'?'オーバー！ 逃げられた':res==='early'?'早い！ 逃げられた':'逃げられた',900,'#ff7a66');
-        beep(180);
-      }
-    }else{
-      M.n++;
-      if(ok){
-        const big=c.kind==='wait',pf=res==='perfect';
-        S.ehp-=big?(pf?3:2):(pf?2:1);S.combo++;S.shake=pf?10:5;
-        M.hitAt=t;M.hitZ=c.zone;M.hitKind=c.kind;
-        S.sparks.push({x:z.x,y:z.y,t0:t});
-        say(big?(pf?'会心の締め！':'締め'):(pf?'速攻パウンド！':'パウンド'),520,pf?'#ffd34d':'#fff');
-        beep(pf?880:660);
-      }else{
-        S.combo=0;
-        say(res==='early'?'早い！':res==='wrong'?'そこじゃない':c.kind==='quick'?'遅い！':'オーバー！',520,'#9a938c');
-        beep(180);
-      }
-    }
-  }else if(c.side==='e'){
+  if(c.side==='e'){
     if(ok){
-      const big=c.kind==='wait',pf=res==='perfect';
-      S.ehp-=big?(pf?3:2):(pf?2:1);S.combo++;
+      S.ehp-=pf?2:1;S.combo++;
       S.pAnim={type:'atk',t0:t,zone:c.zone};S.eAnim={type:'hit',t0:t};
-      S.shake=res==='perfect'?10:5;
-      say(big?(pf?'会心の大技！':'大技ヒット'):(pf?'速攻！':'ヒット'),520,pf?'#ffd34d':'#fff');
-      beep(res==='perfect'?880:660);
-      if(c.tackle){
-        S.mount={n:0,round:0,t0:t,hitAt:0,hitZ:0,hitKind:''};S.shake=14;
-        say('タックル成功！ マウント',900,'#7dffb0');
-      }
+      S.shake=pf?10:5;
+      const G=geo();S.sparks.push({x:G.ex,y:G.zy[c.zone],t0:t});
+      say(pf?'会心の一撃！':'ヒット',520,pf?'#ffd34d':'#fff');
+      beep(pf?880:660);
     }else{
-      S.combo=0;S.eAnim=null;
-      say(res==='early'?'早い！':res==='wrong'?'そこじゃない':c.kind==='quick'?'遅い！':'オーバー！',520,'#9a938c');
+      S.combo=0;
+      // 間に合わないと、相手が反応してガードする
+      S.eAnim=res==='late'?{type:'guard',t0:t,zone:c.zone}:null;
+      say(res==='wrong'?'そこじゃない！':'ガードされた！',520,'#9a938c');
       beep(180);
     }
   }else{
     S.eAnim={type:'atk',t0:t,zone:c.zone};
     if(ok){
       S.pAnim={type:'guard',t0:t,zone:c.zone};
-      if(res==='perfect'){S.ehp-=1;S.combo++;say('見切った！ 反撃',620,'#7fe0ff');beep(990);}
+      if(pf){S.ehp-=1;S.combo++;say('見切った！ 反撃',620,'#7fe0ff');beep(990);}
       else{say('ガード',520,'#fff');beep(520);}
     }else{
       S.php--;S.combo=0;S.shake=12;
       S.pAnim={type:'hit',t0:t};
-      say(res==='early'?'早すぎた！':res==='wrong'?'読み違い！':c.kind==='wait'?'オーバー！ くらった':'くらった！',620,'#ff7a66');
+      say(res==='wrong'?'読み違い！':'くらった！',620,'#ff7a66');
       beep(110,0.2);
     }
   }
-  if(d!=null&&S.msg)S.msg.text+='　'+(d>0?'+':'')+Math.round(d)+'ms';
-  // 会心・速攻・見切りを続けると、奥義かラッシュのチャンス
+  // タップの速さをそのまま見せる
+  if(el!=null&&S.msg)S.msg.text+='　'+Math.round(el)+'ms';
+  // 会心を続けると、奥義かラッシュのチャンス
   if(res==='perfect')S.pstreak++;else if(!ok)S.pstreak=0;
   if(S.pstreak>=need()&&!S.pending){S.pstreak=0;S.pending=Math.random()<0.5?'super':'rush';}
   checkEnd(t);
@@ -277,14 +221,8 @@ function update(t){
   }
   const c=S.cue;
   if(!c){if(t>=S.next)spawn(t);return;}
-  const el=t-c.t0;
-  if(c.feintAt&&!c.feinted&&el>=c.feintAt){
-    c.feinted=true;
-    c.zone=(c.zone+1+Math.floor(Math.random()*2))%3;
-    beep(330,0.05);
-  }
-  // 輪の印は重なった瞬間に失敗確定。+200msまでは「何ms過ぎたか」を見せるために待つ
-  if(el>(c.kind==='quick'?c.dur:c.dur+200))resolve(c,'late',t);
+  // 猶予（相手の反応速度）を過ぎたら失敗。攻＝ガードされる／守＝くらう
+  if(t-c.t0>c.dur)resolve(c,'late',t);
 }
 
 cv.addEventListener('pointerdown',function(e){
@@ -295,12 +233,7 @@ cv.addEventListener('pointerdown',function(e){
   if(S.mode==='title'){
     for(const b of titleButtons()){
       if(x<b.x||x>b.x+b.w||y<b.y||y>b.y+b.h)continue;
-      if(b.style){
-        S.style=b.style;beep(520,0.06);
-        try{localStorage.setItem('mikiri-style',S.style);}catch(e){}
-      }else{
-        EASY=b.easy;beep(660);S.stage=1;S.php=MAX_HP;S.pstreak=0;S.pending=null;startStage();
-      }
+      EASY=b.easy;beep(660);S.stage=1;S.php=MAX_HP;S.pstreak=0;S.pending=null;startStage();
     }
     return;
   }
@@ -326,18 +259,11 @@ cv.addEventListener('pointerdown',function(e){
     if(x>=b.x-b.e&&x<=b.x+b.w+b.e&&y>=b.y-b.e&&y<=b.y+b.h+b.e){hit=b;break;}
   }
   if(!hit)return;
-  if(S.mount&&hit.col==='p')return;          // マウント中は守の列を使わない
   pressAt[hit.id]=t;
   const c=S.cue;if(!c)return;
-  const side=S.mount?'m':hit.col;
-  if(side!==c.side||hit.z!==c.zone){resolve(c,'wrong',t);return;}
-  const el=t-c.t0;
-  if(c.kind==='quick'){resolve(c,el<=c.dur*0.5?'perfect':'good',t);return;}
-  const d=el-c.dur,w=win();
-  if(d>0)resolve(c,'late',t,d);            // 1msでも過ぎたら失敗
-  else if(d<-w.good)resolve(c,'early',t,d);
-  else if(d>=-w.perf)resolve(c,'perfect',t,d);
-  else resolve(c,'good',t,d);
+  if(hit.col!==c.side||hit.z!==c.zone){resolve(c,'wrong',t);return;}
+  const el=t-c.t0;                           // 印が出てからタップまでの時間
+  resolve(c,el<=c.dur*perfRate()?'perfect':'good',t,el);
 },{passive:false});
 
 /* ---- 描画 ---- */
@@ -398,32 +324,24 @@ function star(x,y,R,rot){
 }
 
 function cueRGB(c){
-  return c.sup?'255,79,216':c.tackle?'125,255,176':c.esc?'255,110,90':c.side!=='p'?'255,176,0':'76,201,240';
+  return c.sup?'255,79,216':c.side==='e'?'255,176,0':'76,201,240';
 }
 function drawCue(G,t){
   const c=S.cue;if(!c)return;
   const pos=cuePos(G,c),x=pos.x,y=pos.y,el=t-c.t0;
-  const atk=c.side!=='p',mt=c.side==='m';
-  const rgb=cueRGB(c);
-  const lab=c.sup?'奥':c.tackle?'組':c.esc?'抑':mt?(c.kind==='quick'?'打':'締'):atk?'攻':'守';
-  const col='rgb('+rgb+')',r0=c.sup?G.r*1.2:G.r;
-  if(c.kind==='quick'){
-    // 星の印：出たらすぐタップ。残り時間で少しずつ縮む
-    const left=Math.max(0,1-el/c.dur);
-    star(x,y,r0*1.3*(1+0.08*Math.sin(t/40))*(0.72+0.28*left),t/600);
-    g.fillStyle='rgba('+rgb+',0.9)';g.fill();
-    g.lineWidth=3;g.strokeStyle='#ffffff';g.stroke();
-    text(lab,x,y+1,r0*0.9,'#14110f');
-    return;
+  const rgb=cueRGB(c),r0=c.sup?G.r*1.2:G.r;
+  const lab=c.sup?'奥':c.side==='e'?'攻':'守';
+  // のこり時間＝相手が反応するまでの余裕。星が縮んでいくうちにタップする
+  const left=Math.max(0,1-el/c.dur),perf=left>1-perfRate();
+  // 会心のうちは金のリングが光る
+  if(perf){
+    g.beginPath();g.arc(x,y,r0*1.75,0,Math.PI*2);
+    g.lineWidth=r0*0.12;g.strokeStyle='rgba(255,211,77,'+(0.3+0.35*Math.sin(t/80)).toFixed(3)+')';g.stroke();
   }
-  // 輪の印：輪が重なる瞬間にタップ
-  const over=el>c.dur,inWin=!over&&el>=c.dur-win().good;
-  g.beginPath();g.arc(x,y,r0,0,Math.PI*2);
-  g.fillStyle='rgba('+rgb+',0.3)';g.fill();
-  g.lineWidth=3;g.strokeStyle=col;g.stroke();
-  text(lab,x,y+1,r0*0.9,'#fff');
-  g.beginPath();g.arc(x,y,Math.max(r0*0.35,r0*(3-2*el/c.dur)),0,Math.PI*2);
-  g.lineWidth=inWin||over?6:4;g.strokeStyle=over?'#ff3b30':inWin?'#ffffff':col;g.stroke();
+  star(x,y,r0*1.3*(1+0.08*Math.sin(t/40))*(0.6+0.4*left),t/600);
+  g.fillStyle='rgba('+rgb+',0.9)';g.fill();
+  g.lineWidth=3;g.strokeStyle=perf?'#ffd34d':'#ffffff';g.stroke();
+  text(lab,x,y+1,r0*0.9,'#14110f');
 }
 
 function drawFx(G,fx,k,t){
@@ -473,45 +391,6 @@ function drawFx(G,fx,k,t){
   }
 }
 
-function drawMount(G,t){
-  const M=S.mount,h=G.h,gr=G.ground,cx=W/2,PI2=Math.PI*2;
-  const hitK=M.hitAt?t-M.hitAt:9999;
-  const esc=!!(S.cue&&S.cue.esc);
-  const wig=esc?Math.sin(t/35)*h*0.014:0;       // 脱出を狙ってもがく
-  const ey=gr-h*0.06+wig;
-  g.lineCap='round';g.lineJoin='round';
-  // 倒れた相手（頭が右）
-  const ec=hitK<90?'#ffffff':FOES[(S.stage-1)%FOES.length];
-  g.strokeStyle=ec;g.fillStyle=ec;
-  g.lineWidth=h*0.13;line(cx-h*0.08,ey,cx+h*0.28,ey);
-  g.lineWidth=h*0.075;
-  const kneeY=ey-h*0.11-Math.abs(wig)*3;
-  line(cx-h*0.08,ey,cx-h*0.27,kneeY);line(cx-h*0.27,kneeY,cx-h*0.45,gr-h*0.035);
-  line(cx-h*0.08,ey,cx-h*0.42,gr-h*0.035);
-  g.lineWidth=h*0.06;
-  line(cx+h*0.26,ey,cx+h*0.37,ey-h*0.14+wig*3);
-  line(cx+h*0.26,ey,cx+h*0.15,gr-h*0.02);
-  g.beginPath();g.arc(cx+h*0.42,gr-h*0.085+wig,h*0.085,0,PI2);g.fill();
-  // 上に乗った自分
-  const pc='#f2efe9';g.strokeStyle=pc;g.fillStyle=pc;
-  const bob=Math.sin(t/260)*h*0.01;
-  const punch=hitK<200&&M.hitKind==='quick',choke=hitK<380&&M.hitKind==='wait';
-  const hip={x:cx+h*0.06,y:ey-h*0.12};
-  const neck={x:hip.x+h*(0.08+(punch?0.06:0)+(choke?0.1:0)),y:hip.y-h*(0.32-(choke?0.1:0))+bob};
-  g.lineWidth=h*0.075;
-  line(hip.x,hip.y,hip.x+h*0.14,gr-h*0.03);line(hip.x+h*0.14,gr-h*0.03,hip.x-h*0.12,gr-h*0.03);
-  g.lineWidth=h*0.13;line(hip.x,hip.y,neck.x,neck.y);
-  g.lineWidth=h*0.06;
-  const sh={x:neck.x,y:neck.y+h*0.04};
-  let hx=sh.x+h*0.1,hy=sh.y-h*0.1;               // 振りかぶった拳
-  if(punch||choke){const z=mountZones(G)[M.hitZ];hx=z.x;hy=z.y;}
-  line(sh.x,sh.y,hx,hy);
-  line(sh.x,sh.y,sh.x+h*0.12,ey-h*0.06);
-  g.beginPath();g.arc(neck.x+h*0.02,neck.y-h*0.11,h*0.085,0,PI2);g.fill();
-  g.strokeStyle='#14110f';g.lineWidth=h*0.022;
-  line(hip.x-h*0.05,hip.y-h*0.05,hip.x+h*0.07,hip.y-h*0.03);
-}
-
 function drawSparks(G,t){
   S.sparks=S.sparks.filter(s=>t-s.t0<220);
   for(const sp of S.sparks){
@@ -540,31 +419,26 @@ function rr(x,y,w,h,r){
   g.closePath();
 }
 function drawPads(t){
-  const c=S.cue,mt=!!S.mount,busy=!!(S.fx||S.rush);
-  const names=mt?['顔','胴','足']:ZONES;
+  const c=S.cue,busy=!!(S.fx||S.rush);
   for(const b of pads()){
-    const off=mt&&b.col==='p';
     const base=b.col==='p'?'76,201,240':'255,176,0';
-    const on=!busy&&!off&&!!c&&(mt?'m':b.col)===c.side&&b.z===c.zone;
-    const rgb=on?cueRGB(c):base,a=off?0.25:busy?0.4:1;
+    const on=!busy&&!!c&&b.col===c.side&&b.z===c.zone;
+    const rgb=on?cueRGB(c):base,a=busy?0.4:1;
     const cx=b.x+b.w/2,cy=b.y+b.h/2,pk=t-(pressAt[b.id]||-1e9);
     rr(b.x,b.y,b.w,b.h,b.w*0.16);
     g.fillStyle='rgba('+rgb+','+((on?0.4:0.1)*a).toFixed(3)+')';g.fill();
     if(pk<140){g.fillStyle='rgba(255,255,255,'+(0.4*(1-pk/140)).toFixed(3)+')';g.fill();}
     g.lineWidth=on?4:2;g.strokeStyle='rgba('+rgb+','+((on?1:0.5)*a).toFixed(3)+')';g.stroke();
-    if(off)continue;
-    text(names[b.z],cx,cy-b.h*0.09,b.h*0.3,'rgba(255,255,255,'+((on?1:0.75)*a).toFixed(3)+')');
+    text(ZONES[b.z],cx,cy-b.h*0.09,b.h*0.3,'rgba(255,255,255,'+((on?1:0.75)*a).toFixed(3)+')');
     text(b.col==='p'?'守':'攻',cx,cy+b.h*0.27,b.h*0.18,'rgba('+base+','+(0.95*a).toFixed(3)+')','center',600);
   }
 }
 
 function titleButtons(){
   const u=Math.max(15,Math.min(W,H)*0.04);
-  const bw=Math.min(W*0.4,u*10),gap=u;
-  const row=(y,bh,a,b)=>[Object.assign({x:W/2-gap/2-bw,y:y-bh/2,w:bw,h:bh},a),
-                         Object.assign({x:W/2+gap/2,y:y-bh/2,w:bw,h:bh},b)];
-  return row(H*0.64,u*2.4,{style:'grab',label:'つかみ技',sub:'タイミング／マウントあり'},{style:'strike',label:'打撃',sub:'速さ'})
-    .concat(row(H*0.84,u*2.6,{easy:false,label:'ふつうで開始'},{easy:true,label:'やさしいで開始'}));
+  const bw=Math.min(W*0.4,u*10),gap=u,bh=u*2.6,y=H*0.75;
+  return[{x:W/2-gap/2-bw,y:y-bh/2,w:bw,h:bh,easy:false,label:'ふつうで開始'},
+         {x:W/2+gap/2,y:y-bh/2,w:bw,h:bh,easy:true,label:'やさしいで開始'}];
 }
 
 function hud(G,t){
@@ -574,7 +448,7 @@ function hud(G,t){
     if(i<S.php){g.fillStyle='#f2efe9';g.fill();}
     else{g.lineWidth=2;g.strokeStyle='#5a534c';g.stroke();}
   }
-  text('あなた（'+STYLE[S.style]+'）',pad,pad+u*0.4,u*0.8,'#b8b0a6','left',500);
+  text('あなた',pad,pad+u*0.4,u*0.8,'#b8b0a6','left',500);
   // 気ゲージ：会心を続けると溜まる
   const n=need();
   for(let i=0;i<n;i++){
@@ -612,39 +486,28 @@ function draw(t){
     g.fillStyle='rgba(20,17,15,0.78)';g.fillRect(0,0,W,H);
     const u=Math.max(15,Math.min(W,H)*0.04);
     text('見切りタップ拳',W/2,H*0.1,u*2.2,'#f2efe9','center',800);
-    const ls=[['印は体に出る。タップは画面端のボタン（外＝守／内＝攻）','#f2efe9'],
-              ['輪の印（つかみ技）→ 輪が重なる直前にタップ。過ぎたら失敗','#ffb000'],
-              ['星の印（打撃）→ 出たらすぐタップ。速いほど強い','#4cc9f0'],
-              ['攻撃は自分のスタイル、防御は相手のタイプで印が決まる','#f2efe9'],
-              ['会心や速攻を続けて決めると、奥義かラッシュのチャンス','#ff4fd8']];
-    ls.forEach((l,i)=>text(l[0],W/2,H*0.21+i*u*1.7,u*0.95,l[1],'center',600));
-    text('自分のスタイル',W/2,H*0.64-u*2.0,u*0.85,'#b8b0a6','center',500);
+    const ls=[['勝負は打撃の速さだけ。印が出たら、その場所をすぐタップ','#f2efe9'],
+              ['印は体に出る。タップは画面端のボタン（外＝守／内＝攻）','#f2efe9'],
+              ['だいだいの「攻」→ 相手がガードする前にタップ＝こちらの攻撃','#ffb000'],
+              ['青の「守」→ 相手の打撃が当たる前にタップ＝ガード','#4cc9f0'],
+              ['金のリングが光っているうちにタップできたら「会心」','#ffd34d'],
+              ['会心を続けると、奥義かラッシュのチャンス','#ff4fd8'],
+              ['強い相手は反応が速い。勝ち進むほど猶予が短くなる','#b8b0a6']];
+    ls.forEach((l,i)=>text(l[0],W/2,H*0.2+i*u*1.55,u*0.88,l[1],'center',600));
     for(const b of titleButtons()){
-      const on=b.style&&b.style===S.style;
-      g.fillStyle=b.style?(on?'#f2efe9':'#2a2521'):(b.easy?'#2f5d73':'#8a4a1c');
+      g.fillStyle=b.easy?'#2f5d73':'#8a4a1c';
       g.fillRect(b.x,b.y,b.w,b.h);
-      g.lineWidth=2;g.strokeStyle=on||!b.style?'#f2efe9':'#5a534c';g.strokeRect(b.x,b.y,b.w,b.h);
-      const fc=b.style?(on?'#14110f':'#b8b0a6'):'#fff';
-      if(b.sub){
-        text((on?'● ':'')+b.label,b.x+b.w/2,b.y+b.h*0.36,u*1.1,fc);
-        text(b.sub,b.x+b.w/2,b.y+b.h*0.74,u*0.75,fc,'center',500);
-      }else text(b.label,b.x+b.w/2,b.y+b.h/2+1,u*1.1,fc);
+      g.lineWidth=2;g.strokeStyle='#f2efe9';g.strokeRect(b.x,b.y,b.w,b.h);
+      text(b.label,b.x+b.w/2,b.y+b.h/2+1,u*1.1,'#fff');
     }
-    if(S.best>1)text('最高到達：第'+S.best+'戦',W/2,H*0.95,u*0.8,'#b8b0a6','center',500);
+    if(S.best>1)text('最高到達：第'+S.best+'戦',W/2,H*0.9,u*0.9,'#b8b0a6','center',500);
     return;
   }
 
   // 目印（6か所）
   g.lineWidth=1.5;g.strokeStyle='rgba(255,255,255,0.13)';
-  if(S.mount){
-    for(const z of mountZones(G)){
-      g.beginPath();g.arc(z.x,z.y,G.r,0,Math.PI*2);g.stroke();
-      text(z.name,z.x,z.y+G.r*1.45,Math.max(11,G.h*0.045),'rgba(255,255,255,0.3)','center',500);
-    }
-  }else{
-    for(const x of[G.px,G.ex])for(let z=0;z<3;z++){g.beginPath();g.arc(x,G.zy[z],G.r,0,Math.PI*2);g.stroke();}
-    for(let z=0;z<3;z++)text(ZONES[z],W/2,G.zy[z],Math.max(11,G.h*0.045),'rgba(255,255,255,0.22)','center',500);
-  }
+  for(const x of[G.px,G.ex])for(let z=0;z<3;z++){g.beginPath();g.arc(x,G.zy[z],G.r,0,Math.PI*2);g.stroke();}
+  for(let z=0;z<3;z++)text(ZONES[z],W/2,G.zy[z],Math.max(11,G.h*0.045),'rgba(255,255,255,0.22)','center',500);
 
   const fx=S.fx,fk=fx?t-fx.t0:0;
   let pxx=G.px,pA=S.pAnim,eA=S.mode==='win'?{type:'hit',t0:t-200}:S.eAnim;
@@ -670,7 +533,6 @@ function draw(t){
       eA=fk>fx.imp?{type:'hit',t0:fx.t0+fx.imp}:null;
     }
   }
-  if(S.mount&&!fx)drawMount(G,t);else{
   fighter(G,pxx,1,'#f2efe9',pA,t);
   if(fx&&fx.type==='nage'&&fk<fx.imp){
     // 相手を回転させながら放り上げて落とす
@@ -680,7 +542,6 @@ function draw(t){
     fighter(G,G.ex,-1,FOES[(S.stage-1)%FOES.length],null,t);
     g.restore();
   }else fighter(G,G.ex,-1,FOES[(S.stage-1)%FOES.length],eA,t);
-  }
   if(fx)drawFx(G,fx,fk,t);
   drawSparks(G,t);
   drawCue(G,t);
@@ -688,11 +549,6 @@ function draw(t){
   hud(G,t);
   if(S.mode==='fight')drawPads(t);
   if(S.rush&&S.mode==='fight')drawRush(G,t);
-  if(S.mount&&S.mode==='fight'){
-    const mu=Math.max(15,Math.min(W,H)*0.04),esc=S.cue&&S.cue.esc;
-    text(esc?'相手が脱出を狙っている！ 輪で抑え込め':'マウント中　攻撃 あと'+Math.max(0,3-S.mount.n)+'回',
-         W/2,G.ground-G.h*0.72,mu*1.0,esc?'#ff7a66':'#7dffb0','center',700);
-  }
   if(fx){
     if(fx.type!=='ranbu'&&fk>fx.imp&&fk<fx.imp+120){g.fillStyle='rgba(255,255,255,0.6)';g.fillRect(0,0,W,H);}
     text('奥義・'+FXN[fx.type],W/2,G.zy[0]-G.r*2.1,Math.max(15,Math.min(W,H)*0.04)*1.9,'#ffd34d','center',800);
