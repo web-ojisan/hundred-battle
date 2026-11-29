@@ -54,9 +54,22 @@
     min-height:130px;position:relative;overflow:hidden;
     text-decoration:none;color:inherit;
   }
-  .card.play{border-color:var(--gold);cursor:pointer;}
+  /* 人数でカードの色を変える（金=みんなで／青=ひとり専用／緑=どちらでも）。
+     --accent を1か所変えると枠・見出し・人数バッジがまとめて切り替わる。 */
+  .card.play{--accent:var(--gold);--accent-ink:#000;border-color:var(--accent);cursor:pointer;}
+  .card.play h2{color:var(--accent);}
+  .card.play.solo{--accent:#58A8FF;--accent-ink:#06142e;background:#101A33;}
+  .card.play.duo{--accent:#3FD98B;--accent-ink:#052a18;background:#0E2318;}
+
+  .cardTop{display:flex;align-items:center;gap:10px;}
   .card .icon{font-size:38px;line-height:1;}
   .card h2{font-family:"DotGothic16";font-size:20px;color:var(--gold);letter-spacing:.05em;}
+  /* 人数バッジ … 離れて見てもわかるように大きく・影つきで出す */
+  .players{
+    margin-left:auto;font-size:15px;font-weight:800;letter-spacing:.04em;white-space:nowrap;
+    background:var(--accent);color:var(--accent-ink);
+    padding:4px 12px;border-radius:99px;border:2px solid #000;box-shadow:2px 2px 0 #000;
+  }
   .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;}
   .tag{
     font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;
@@ -79,6 +92,16 @@
     background:#20263f;border:3px solid #2b3252;border-radius:12px;padding:12px;
   }
 
+  /* ヘッダー下の色の凡例 */
+  .legend{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:2px;}
+  .legend span{
+    font-size:11px;font-weight:800;padding:3px 10px;border-radius:99px;
+    border:2px solid #000;box-shadow:1.5px 1.5px 0 #000;
+  }
+  .legend .lSolo{background:#58A8FF;color:#06142e;}
+  .legend .lDuo{background:#3FD98B;color:#052a18;}
+  .legend .lMulti{background:var(--gold);color:#000;}
+
   footer{font-size:11px;opacity:.5;text-align:center;line-height:1.8;}
 </style>
 </head>
@@ -88,60 +111,83 @@
   <div class="marquee">★ INSERT COIN FREE ★</div>
   <h1>Party Kids</h1>
   <p>タブレット1台で あそべる ミニゲームしゅう</p>
+  <div class="legend">
+    <span class="lSolo">👤 ひとり専用</span>
+    <span class="lDuo">👥 1〜2人</span>
+    <span class="lMulti">👥 みんなで</span>
+  </div>
 </header>
 
 <main>
   <!-- ① 半分半分（プレイ可能） -->
   <a class="card play" href="games/hanbun-hanbun.html">
-    <div class="icon">🔢</div>
+    <div class="cardTop">
+      <div class="icon">🔢</div>
+      <div class="players">👥 2人</div>
+    </div>
     <h2>100マス計算バトル</h2>
     <div class="tags">
-      <span class="tag">👥 2人対戦</span><span class="tag">➕ 計算</span><span class="tag">⏱ 1〜5分</span>
+      <span class="tag">⚔️ 対戦</span><span class="tag">➕ 計算</span><span class="tag">⏱ 1〜5分</span>
     </div>
   </a>
 
   <!-- ② Unison 7 spells（詠唱セブン！）（プレイ可能） -->
   <a class="card play" href="games/choitashi-simon.html">
-    <div class="icon">✨</div>
+    <div class="cardTop">
+      <div class="icon">✨</div>
+      <div class="players">👥 2〜4人</div>
+    </div>
     <h2>Unison 7 spells（詠唱セブン！）</h2>
     <div class="tags">
-      <span class="tag">👥 2〜4人対戦</span><span class="tag">🧠 記憶</span><span class="tag">✨ 協力魔法</span>
+      <span class="tag">⚔️ 対戦</span><span class="tag">🧠 記憶</span><span class="tag">✨ 協力魔法</span>
     </div>
   </a>
 
   <!-- ③ Make 10!（プレイ可能） -->
-  <a class="card play" href="games/make10.html">
-    <div class="icon">🔟</div>
+  <a class="card play solo" href="games/make10.html">
+    <div class="cardTop">
+      <div class="icon">🔟</div>
+      <div class="players">👤 ひとり</div>
+    </div>
     <h2>Make 10! スピードリンク</h2>
     <div class="tags">
-      <span class="tag">👤 1人プレイ</span><span class="tag">➕ 計算</span><span class="tag">⚡ スピード</span>
+      <span class="tag">➕ 計算</span><span class="tag">⚡ スピード</span>
     </div>
   </a>
 
   <!-- ④ ぶっとばす！（プレイ可能） -->
   <a class="card play" href="games/reaction-duel.html">
-    <div class="icon">⚡</div>
+    <div class="cardTop">
+      <div class="icon">⚡</div>
+      <div class="players">👥 3〜5人</div>
+    </div>
     <h2>ぶっとばす！</h2>
     <div class="tags">
-      <span class="tag">👥 3〜5人対戦</span><span class="tag">⚡ 反射神経</span><span class="tag">⏱ 短期決戦</span>
+      <span class="tag">⚔️ 対戦</span><span class="tag">⚡ 反射神経</span><span class="tag">⏱ 短期決戦</span>
     </div>
   </a>
 
   <!-- ⑥ ナナナナ＋1（プレイ可能） -->
   <a class="card play" href="games/friends-masu.html">
-    <div class="icon">🔢</div>
+    <div class="cardTop">
+      <div class="icon">🔢</div>
+      <div class="players">👥 2〜4人</div>
+    </div>
     <h2>ナナナナ＋1</h2>
     <div class="tags">
-      <span class="tag">👥 2〜4人対戦</span><span class="tag">➕ 計算</span><span class="tag">⏱ 1〜5分</span>
+      <span class="tag">⚔️ 対戦</span><span class="tag">➕ 計算</span><span class="tag">⏱ 1〜5分</span>
     </div>
   </a>
 
   <!-- ⑤ 7.77秒でぶっとばす！（プレイ可能） -->
   <a class="card play" href="games/timing-duel.html">
-    <div class="icon">⏱</div>
+    <div class="cardTop">
+      <div class="icon">⏱</div>
+      <div class="players">👥 3〜5人</div>
+    </div>
     <h2>7.77秒でぶっとばす！</h2>
     <div class="tags">
-      <span class="tag">👥 3〜5人対戦</span><span class="tag">⏱ タイミング</span><span class="tag">🎯 度胸</span>
+      <span class="tag">⚔️ 対戦</span><span class="tag">⏱ タイミング</span><span class="tag">🎯 度胸</span>
     </div>
   </a>
 
@@ -167,98 +213,134 @@
 
   <!-- ⑨ おばけやしきの宝石あつめ（プレイ可能） -->
   <a class="card play" href="games/obake_mansion.html">
-    <div class="icon">👻</div>
+    <div class="cardTop">
+      <div class="icon">👻</div>
+      <div class="players">👥 2〜4人</div>
+    </div>
     <h2>おばけやしきの宝石あつめ</h2>
     <div class="tags">
-      <span class="tag">👥 2〜4人対戦</span><span class="tag">🎡 ルーレット</span><span class="tag">💎 宝石</span>
+      <span class="tag">⚔️ 対戦</span><span class="tag">🎡 ルーレット</span><span class="tag">💎 宝石</span>
     </div>
   </a>
   <!-- ⑩ マイクラ算（プレイ可能） -->
-  <a class="card play" href="games/minecraft_san.html">
-    <div class="icon">⛏️</div>
+  <a class="card play solo" href="games/minecraft_san.html">
+    <div class="cardTop">
+      <div class="icon">⛏️</div>
+      <div class="players">👤 ひとり</div>
+    </div>
     <h2>マイクラ算</h2>
     <div class="tags">
-      <span class="tag">👤 1人プレイ</span><span class="tag">➕ 計算</span><span class="tag">💎 つるかめ算</span>
+      <span class="tag">➕ 計算</span><span class="tag">💎 つるかめ算</span>
     </div>
   </a>
   <!-- ⑪ お宝ハンター（旧: かずヒント たからさがし。プレイ可能） -->
   <a class="card play" href="games/kazuhint-takara.html">
-    <div class="icon">💎</div>
+    <div class="cardTop">
+      <div class="icon">💎</div>
+      <div class="players">👥 2〜5人</div>
+    </div>
     <h2>お宝ハンター</h2>
     <div class="tags">
-      <span class="tag">👥 2〜5人対戦</span><span class="tag">🔢 すいり</span><span class="tag">⏱ 10分</span>
+      <span class="tag">⚔️ 対戦</span><span class="tag">🔢 すいり</span><span class="tag">⏱ 10分</span>
     </div>
   </a>
   <!-- ⑫ カチカチばくだん（プレイ可能） -->
   <a class="card play" href="games/kachikachi-bakudan.html">
-    <div class="icon">💣</div>
+    <div class="cardTop">
+      <div class="icon">💣</div>
+      <div class="players">👥 3〜5人</div>
+    </div>
     <h2>カチカチばくだん</h2>
     <div class="tags">
-      <span class="tag">👥 3〜5人対戦</span><span class="tag">🧠 かけひき</span><span class="tag">⏱ 5分</span>
+      <span class="tag">⚔️ 対戦</span><span class="tag">🧠 かけひき</span><span class="tag">⏱ 5分</span>
     </div>
   </a>
   <!-- ⑬ せーのでドン！（プレイ可能） -->
   <a class="card play" href="games/seeno-don.html">
-    <div class="icon">🥁</div>
+    <div class="cardTop">
+      <div class="icon">🥁</div>
+      <div class="players">👥 2〜6人</div>
+    </div>
     <h2>せーのでドン！</h2>
     <div class="tags">
-      <span class="tag">👥 2〜6人協力</span><span class="tag">🤝 いきあわせ</span><span class="tag">⏱ 5分</span>
+      <span class="tag">🤝 協力</span><span class="tag">🎯 いきあわせ</span><span class="tag">⏱ 5分</span>
     </div>
   </a>
   <!-- ⑭ お医者さんごっこ（旧: 執刀ファイル。プレイ可能） -->
-  <a class="card play" href="games/shittou-file.html">
-    <div class="icon">🩺</div>
+  <a class="card play solo" href="games/shittou-file.html">
+    <div class="cardTop">
+      <div class="icon">🩺</div>
+      <div class="players">👤 ひとり</div>
+    </div>
     <h2>お医者さんごっこ</h2>
     <div class="tags">
-      <span class="tag">👤 1人プレイ</span><span class="tag">🩺 手術アクション</span><span class="tag">⏱ 3分〜</span>
+      <span class="tag">🩺 手術アクション</span><span class="tag">⏱ 3分〜</span>
     </div>
   </a>
   <!-- ⑮ 尋問ゲーム（旧: 尋問 月夜の番頭。入門3本 + 月夜の番頭。プレイ可能） -->
-  <a class="card play" href="games/jinmon-game.html">
-    <div class="icon">⚖️</div>
+  <a class="card play solo" href="games/jinmon-game.html">
+    <div class="cardTop">
+      <div class="icon">⚖️</div>
+      <div class="players">👤 ひとり</div>
+    </div>
     <h2>尋問ゲーム</h2>
     <div class="tags">
-      <span class="tag">👤 1人プレイ</span><span class="tag">🔍 推理アドベンチャー</span><span class="tag">⏱ 5〜10分</span>
+      <span class="tag">🔍 推理アドベンチャー</span><span class="tag">⏱ 5〜10分</span>
     </div>
   </a>
   <!-- ⑯ しかくいせかいの大ぼうけん（プレイ可能） -->
-  <a class="card play" href="games/shikakui-daibouken.html">
-    <div class="icon">🗺️</div>
+  <a class="card play solo" href="games/shikakui-daibouken.html">
+    <div class="cardTop">
+      <div class="icon">🗺️</div>
+      <div class="players">👤 ひとり</div>
+    </div>
     <h2>しかくいせかいの大ぼうけん</h2>
     <div class="tags">
-      <span class="tag">👤 1人プレイ</span><span class="tag">📖 かん字</span><span class="tag">⚔️ ぼうけん</span>
+      <span class="tag">📖 かん字</span><span class="tag">⚔️ ぼうけん</span>
     </div>
   </a>
   <!-- ⑰ あみだ魔法陣（プレイ可能） -->
-  <a class="card play" href="games/amida-mahoujin.html">
-    <div class="icon">🔮</div>
+  <a class="card play duo" href="games/amida-mahoujin.html">
+    <div class="cardTop">
+      <div class="icon">🔮</div>
+      <div class="players">👥 1〜2人</div>
+    </div>
     <h2>あみだ魔法陣</h2>
     <div class="tags">
-      <span class="tag">👥 1〜2人</span><span class="tag">✏️ おえかき</span><span class="tag">⏱ 3分〜</span>
+      <span class="tag">✏️ おえかき</span><span class="tag">⏱ 3分〜</span>
     </div>
   </a>
   <!-- ⑱ 見切りタップ拳（プレイ可能） -->
-  <a class="card play" href="games/mikiri-tap-ken.html">
-    <div class="icon">🥋</div>
+  <a class="card play solo" href="games/mikiri-tap-ken.html">
+    <div class="cardTop">
+      <div class="icon">🥋</div>
+      <div class="players">👤 ひとり</div>
+    </div>
     <h2>見切りタップ拳</h2>
     <div class="tags">
-      <span class="tag">👤 1人プレイ</span><span class="tag">🥊 はやおしかくとう</span><span class="tag">⏱ 3分〜</span>
+      <span class="tag">🥊 はやおしかくとう</span><span class="tag">⏱ 3分〜</span>
     </div>
   </a>
   <!-- ⑲ 伏せろ！爆発！（プレイ可能） -->
-  <a class="card play" href="games/sliding-bakudan.html">
-    <div class="icon">💥</div>
+  <a class="card play solo" href="games/sliding-bakudan.html">
+    <div class="cardTop">
+      <div class="icon">💥</div>
+      <div class="players">👤 ひとり</div>
+    </div>
     <h2>伏せろ！爆発！</h2>
     <div class="tags">
-      <span class="tag">👤 1人プレイ</span><span class="tag">💣 アクション</span><span class="tag">⏱ 3分〜</span>
+      <span class="tag">💣 アクション</span><span class="tag">⏱ 3分〜</span>
     </div>
   </a>
   <!-- ⑳ あさの こない むら（プレイ可能） -->
-  <a class="card play" href="games/asa-no-konai-mura.html">
-    <div class="icon">🌙</div>
+  <a class="card play solo" href="games/asa-no-konai-mura.html">
+    <div class="cardTop">
+      <div class="icon">🌙</div>
+      <div class="players">👤 ひとり</div>
+    </div>
     <h2>あさの こない むら</h2>
     <div class="tags">
-      <span class="tag">👤 1人プレイ</span><span class="tag">🔍 推理アドベンチャー</span><span class="tag">⏱ 10分〜</span>
+      <span class="tag">🔍 推理アドベンチャー</span><span class="tag">⏱ 10分〜</span>
     </div>
   </a>
 </main>
