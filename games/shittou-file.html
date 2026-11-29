@@ -411,7 +411,7 @@ const LESSONS=[
   {id:'echo',name:'エコー',tool:'echo',desc:'エコーは、組織の中にひそんでいるものを探します。',todo:'押し当てて動かし、音が速く高くなる所を探してください。見つけたらメスで切り裂き、レーザーで焼いて、ピンセットでトレイへ。'},
   {id:'syringe',name:'安定剤',tool:'syringe',desc:'安定剤はバイタルを回復します。',todo:'ボタンをそのまま長押しすると薬を吸います。次に患部を長押しで注射。80以上まで繰り返してください。'},
   {id:'bandage',name:'包帯',tool:'bandage',desc:'包帯は縫合と消毒のあと、最後に貼ります。',todo:'縫合部の左端から右端までなぞってください。'},
-  {id:'focus',name:'超集中',desc:'超集中を使うと、まわりの時間だけゆっくりになります。自分の手はいつもどおり動きます。',todo:'レールの下の「超集中」ボタンを押してください。'}
+  {id:'focus',name:'超集中',desc:'超集中を使うと、まわりの時間だけゆっくりになります。自分の手はいつもどおり動きます。',todo:'レールの下の「超集中」ボタンを押して、ゆっくりのあいだにレーザーで2匹とも焼いてください。'}
 ];
 let caseId=1,diff='rookie',tutFrom=0;
 const ER_CASES=[1,2,4,5],CASENO={1:'01',2:'02',4:'03',5:'04'},NEXTCASE={1:2,2:4,4:5};
@@ -571,7 +571,7 @@ function updBugs(dt,wdt){
   born.forEach(n=>S.bugs.push(n));
 }
 function expected(){
-  if(S.tut){const L=LESSONS[S.tut.i];return L.id==='laser'?['laser','forceps']:L.id==='tumor'?['scalpel','laser','gel','forceps']:L.id==='echo'?['echo','scalpel','laser','forceps']:[L.tool];}
+  if(S.tut){const L=LESSONS[S.tut.i];return L.id==='laser'?['laser','forceps']:L.id==='tumor'?['scalpel','laser','gel','forceps']:L.id==='echo'?['echo','scalpel','laser','forceps']:L.id==='focus'?['laser','forceps']:[L.tool];}
   switch(S.step){case'gel1':case'gel2':return['gel'];case'cut':return['scalpel'];case'inside':
       if(S.tumors.length){
         const t=[];
@@ -775,7 +775,10 @@ function update(dt){
     else if(LESSONS[S.tut.i].id==='syringe'&&S.tut.ph==='do'&&S.vit>=80)tutDone();
     else if(LESSONS[S.tut.i].id==='seal'&&S.tut.ph==='do'&&S.wounds.some(w=>w.sealT>0))tutDone();
     else if(LESSONS[S.tut.i].id==='drain'&&S.tut.ph==='do'&&!S.pools.length)tutDone();
-    else if(LESSONS[S.tut.i].id==='focus'&&S.tut.ph==='do'&&S.slow>0)tutDone();
+    else if(LESSONS[S.tut.i].id==='focus'&&S.tut.ph==='do'){
+      if(S.bugs.length&&S.bugs.every(b=>b.state!=='alive'))tutDone();
+      else if(S.slow<=0&&S.focus<1){S.focus=1;hint('もう一度「超集中」を押して、ためしてみましょう。');}
+    }
   }else{
     if(S.field)fieldUpdate(wdt);else S.time-=wdt;
     if(S.mode!=='play')return;
@@ -1535,6 +1538,7 @@ function hud(){
     if(ph==='tap')pt=L.tool;else if(ph==='eq2')pt='VITAL';
     else if(L.id==='laser'&&ph==='do'){const husk=S.bugs.some(b=>b.state==='dead');pt=husk?(tool!=='forceps'?'forceps':''):(tool!=='laser'?'laser':'');}
     else if(L.id==='tumor'&&ph==='do'){const tu=tumorCur(),want=tu?{cut:'scalpel',burn:'laser',gel:'gel',loose:'forceps'}[tu.ph]:'';pt=(want&&tool!==want)?want:'';}
+    else if(L.id==='focus'&&ph==='do'&&S.slow>0){pt=tool!=='laser'?'laser':'';}
     else if(L.id==='echo'&&ph==='do'){
       const want=S.bugs.some(b=>b.state==='dead')?'forceps':S.bugs.some(b=>b.state==='alive')?'laser':(S.hidden.length&&S.t-S.hidden[0].seen<2.6?'scalpel':'echo');
       pt=tool!==want?want:'';
@@ -1667,7 +1671,7 @@ function setupLesson(i){
   else if(L.id==='seal'){addWound(400,318,1,0);S.wounds[0].r=24;}
   else if(L.id==='drain')S.pools=[mkPool(400,318,44)];
   else if(L.id==='echo')S.hidden=[mkHidden(430,330)];
-  else if(L.id==='focus'){S.focus=1;S.bugs=[mkBug(320,270,false),mkBug(480,370,false)];}
+  else if(L.id==='focus'){S.focus=1;S.bugs=[mkBug(320,270,false),mkBug(480,370,false)];S.bugs.forEach(b=>{b.slowK=2.6;});}
   else if(L.id==='laser')S.bugs=[mkBug(400,320,false)];
   else if(L.id==='tumor')S.tumors=[mkTumor([400,316,98,68,4])];
   else if(L.id==='syringe')S.vit=40;
@@ -1692,6 +1696,7 @@ function tutMsg(){
   if(L.id==='laser'&&S.bugs.some(b=>b.state==='dead'))return '焼けました。「ピンセット」に持ち替えて、残骸をトレイへ運んでください。';
   if(L.id==='tumor'){const tu=tumorCur();if(tu)return TMSG[tu.ph];}
   if(L.id==='echo')return shadowMsg();
+  if(L.id==='focus'&&S.slow>0)return 'いまのうちです。レーザーを当てて、2匹とも焼いてください。';
   return L.desc+L.todo;
 }
 function showTutEnd(){
