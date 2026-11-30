@@ -70,6 +70,22 @@ main{display:grid;grid-template-columns:96px minmax(0,1fr) 96px;min-height:0}
 .fbtn.ready .gauge{background:none}
 .fbtn.on{background:#15618f;color:#fff;border-style:solid;border-color:#9fdcff}
 .fbtn.on .gauge{background:rgba(159,220,255,.45)}
+/* 超集中：使えるあいだは光る、溜まった瞬間はパッと広がる、押した瞬間ははじける */
+.fbtn::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.85) 48%,rgba(255,255,255,.85) 52%,transparent 70%);transform:translateX(-120%)}
+.fbtn.ready{animation:fglow 1.4s ease-in-out infinite}
+.fbtn.ready::after{opacity:1;animation:fsheen 2.4s ease-in-out infinite}
+@keyframes fglow{0%,100%{box-shadow:0 0 6px 1px rgba(255,190,60,.55),inset 0 0 6px rgba(255,255,255,.35)}50%{box-shadow:0 0 18px 6px rgba(255,200,80,.95),inset 0 0 14px rgba(255,255,255,.7)}}
+@keyframes fsheen{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+.fbtn.burst{animation:fburst .7s ease-out,fglow 1.4s ease-in-out .7s infinite}
+@keyframes fburst{0%{box-shadow:0 0 0 0 rgba(255,230,140,1);transform:scale(1)}30%{transform:scale(1.12)}100%{box-shadow:0 0 0 26px rgba(255,230,140,0);transform:scale(1)}}
+.fbtn.fire{animation:ffire .6s ease-out}
+@keyframes ffire{0%{box-shadow:0 0 0 0 rgba(200,240,255,1);background:#fff;transform:scale(.9)}40%{transform:scale(1.08)}100%{box-shadow:0 0 0 30px rgba(159,220,255,0);transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){
+  .fbtn.ready,.fbtn.burst,.fbtn.fire{animation:none}
+  .fbtn.ready{box-shadow:0 0 12px 4px rgba(255,200,80,.85)}
+  .fbtn.ready::after{animation:none;opacity:0}
+}
 #stage{position:relative;min-width:0;min-height:0;overflow:hidden;background:var(--drape-deep)}
 #field{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);touch-action:none;border-radius:6px;display:block}
 
@@ -197,7 +213,6 @@ body.norail .rail{visibility:hidden}
     <button class="tool" type="button" data-tool="scalpel" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 20l8-8"/><path d="M12 12l6-8c2 2.500 2 5.500 0 8l-3.500 2z"/></svg><span>メス</span></button>
     <button class="tool" type="button" data-tool="forceps" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 21L11 4h2l5 17"/><path d="M9.500 9h5"/></svg><span>ピンセット</span></button>
     <button class="tool" type="button" data-tool="suture" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 13a8 8 0 0 1 15-4"/><path d="M19 9l1-4M19 9l-4-1"/><path d="M4 13c0 5 4 7 7 5s2-5 0-4-1 4 2 5"/></svg><span>縫合糸</span></button>
-    <button class="fbtn" type="button" data-focus="1"><svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10"/><path d="M7 3c0 5 5 6 5 9s-5 4-5 9"/><path d="M17 3c0 5-5 6-5 9s5 4 5 9"/></svg><span>超集中</span><i class="gauge"></i></button>
   </nav>
   <div id="stage">
     <canvas id="field" aria-label="手術野"></canvas>
@@ -411,7 +426,7 @@ const LESSONS=[
   {id:'echo',name:'エコー',tool:'echo',desc:'エコーは、組織の中にひそんでいるものを探します。',todo:'押し当てて動かし、音が速く高くなる所を探してください。見つけたらメスで切り裂き、レーザーで焼いて、ピンセットでトレイへ。'},
   {id:'syringe',name:'安定剤',tool:'syringe',desc:'安定剤はバイタルを回復します。',todo:'ボタンをそのまま長押しすると薬を吸います。次に患部を長押しで注射。80以上まで繰り返してください。'},
   {id:'bandage',name:'包帯',tool:'bandage',desc:'包帯は縫合と消毒のあと、最後に貼ります。',todo:'縫合部の左端から右端までなぞってください。'},
-  {id:'focus',name:'超集中',desc:'超集中を使うと、まわりの時間だけゆっくりになります。自分の手はいつもどおり動きます。',todo:'レールの下の「超集中」ボタンを押して、ゆっくりのあいだにレーザーで2匹とも焼いてください。'}
+  {id:'focus',name:'超集中',desc:'超集中を使うと、まわりの時間だけゆっくりになります。自分の手はいつもどおり動きます。',todo:'右のレールのいちばん下にある「超集中」ボタンを押して、ゆっくりのあいだにレーザーで2匹とも焼いてください。'}
 ];
 let caseId=1,diff='rookie',tutFrom=0;
 const ER_CASES=[1,2,4,5],CASENO={1:'01',2:'02',4:'03',5:'04'},NEXTCASE={1:2,2:4,4:5};
@@ -423,7 +438,7 @@ function reset(){
   S={mode:'brief',step:'gel1',view:'skin',vit:75,time:CASES[caseId].limit,score:0,counts:{COOL:0,GOOD:0,BAD:0},
     gel:new Array(N).fill(false),dabs:[],cutIdx:0,
     frags:caseId===1?FRAGS.slice(0,DIFF[diff].frags).map(a=>mkFrag(a[0],a[1],a[2])):[],
-    bugs:caseId===2?[mkBug(260,250,false),mkBug(540,400,false),mkBug(400,320,true)].concat(diff==='vet'?[mkBug(330,430,false)]:[]):[],tumors:caseId===4?TUMORS.slice(0,DIFF[diff].tumors).map(a=>mkTumor(a)):[],pools:[],bleedT:2.6,gdabs:[],focus:0,slow:0,focusTold:false,hidden:[],echoT:0,
+    bugs:caseId===2?[mkBug(260,250,false),mkBug(540,400,false),mkBug(400,320,true)].concat(diff==='vet'?[mkBug(330,430,false)]:[]):[],tumors:caseId===4?TUMORS.slice(0,DIFF[diff].tumors).map(a=>mkTumor(a)):[],pools:[],bleedT:2.6,gdabs:[],focus:0,slow:0,freeze:0,focusTold:false,hidden:[],echoT:0,
     tut:null,field:null,cur:null,scorch:[],misfire:0,lz:0,wounds:[],
     inc:{poly:LINE,need:6,span:true,closed:false,stitches:[]},
     syr:0,chain:0,pc:0,maxScore:0,pops:[],fade:0,shake:0,bandX:0,bandDone:false,hint:'',hintT:0,ptr:null,endT:0,t:0};
@@ -492,17 +507,19 @@ function focusGain(label){
   }
   else if(label==='COOL')S.focus=Math.min(1,S.focus+.15);
   else if(label==='GOOD')S.focus=Math.min(1,S.focus+.06);
-  if(S.focus>=1&&!S.focusTold){S.focusTold=true;hint('超集中が使えます。レールの下のボタンでどうぞ。');tone(1046,.1,'triangle',.07);tone(1568,.22,'triangle',.07,.1);}
+  if(S.focus>=1&&!S.focusTold){S.focusTold=true;hint('超集中が使えます。右下の光っているボタンでどうぞ。');tone(1046,.1,'triangle',.07);tone(1568,.22,'triangle',.07,.1);}
 }
 function tryFocus(){
   if(S.mode!=='play')return;
   if(S.slow>0)return;
   if(S.field&&!S.cur){hint('先に患者を手術台へ運んでください。');return;}
   if(S.focus<1){hint('超集中はまだ溜まっていません。ていねいな処置で溜まります。');return;}
-  S.focus=0;S.slow=FOCUS_T;S.ring=0;
+  S.focus=0;S.slow=FOCUS_T;S.ring=0;S.freeze=FREEZE_T;
   hint('超集中。まわりの時間がゆっくりになります。');
-  tone(880,.18,'triangle',.07);tone(660,.22,'triangle',.07,.14);tone(440,.5,'triangle',.07,.3);
+  tone(1568,.08,'triangle',.08);tone(1175,.12,'triangle',.07,.05);tone(880,.18,'triangle',.07,.14);tone(660,.22,'triangle',.07,.3);tone(440,.6,'triangle',.07,.5);
+  focusBtns.forEach(b=>{b.classList.remove('fire','burst');void b.offsetWidth;b.classList.add('fire');setTimeout(()=>b.classList.remove('fire'),650);});
 }
+const FREEZE_T=1; /* 発動演出のあいだ、まわりの時間は完全に止まる（自分の手は動かせる） */
 function damage(n,p,label){S.chain=0;if(!S.tut)S.vit-=n;S.counts.BAD++;if(S.field&&S.cur)S.cur.st.bad++;pop(label||'BAD',p);S.shake=.3;sfx.BAD();}
 
 /* ---------- step logic ---------- */
@@ -763,8 +780,10 @@ function update(dt){
   if(S.fade>0)S.fade=Math.max(0,S.fade-dt*1.6);
   if(S.shake>0)S.shake=Math.max(0,S.shake-dt);
   if(S.hintT>0){S.hintT-=dt;if(S.hintT<=0){S.hintT=0;S.hint='';}}
-  if(S.slow>0){S.slow=Math.max(0,S.slow-dt);S.ring=(S.ring||0)+dt;if(S.slow<=0)tone(392,.3,'triangle',.05);}
-  const wdt=S.slow>0?dt*FOCUS_RATE:dt;
+  const frozen=S.freeze>0;
+  if(frozen){S.freeze=Math.max(0,S.freeze-dt);}
+  else if(S.slow>0){S.slow=Math.max(0,S.slow-dt);S.ring=(S.ring||0)+dt;if(S.slow<=0)tone(392,.3,'triangle',.05);}
+  const wdt=frozen?0:S.slow>0?dt*FOCUS_RATE:dt;
   const bpm=S.mode==='fail'?0:62+(99-Math.max(0,S.vit))*.75;
   beat+=wdt*bpm/60;if(beat>=1){beat-=1;if(S.mode==='play')tone(S.slow>0?560:880,.05,'square',.018);}
   ecgBuf.push(bpm?ecgVal(beat):0);ecgBuf.shift();
@@ -1447,6 +1466,34 @@ function drawFocus(c){
   c.fillStyle='#9fdcff';rr(c,bx+8,by+23,(bw-16)*Math.max(0,S.slow/FOCUS_T),5,2.5);c.fill();
   c.fillStyle='#eaf7ff';c.font='700 17px "Zen Kaku Gothic New",sans-serif';c.textAlign='center';
   c.fillText('超集中',W/2,by+19);
+  if(S.freeze>0)drawFreeze(c);
+}
+/* 発動の1秒：フラッシュ → 右下（ボタン側）から衝撃波 → 中央に大きく「超集中」 */
+function drawFreeze(c){
+  const k=1-S.freeze/FREEZE_T; /* 0→1 */
+  const fl=reduce?.18*(1-k):Math.max(0,1-k*3.2);
+  if(fl>0){c.fillStyle='rgba(225,245,255,'+fl.toFixed(3)+')';c.fillRect(0,0,W,H);}
+  if(!reduce){
+    const ox=W+30,oy=H*.78;
+    for(let i=0;i<2;i++){
+      const q=Math.min(1,Math.max(0,k*1.5-i*.18));if(q<=0||q>=1)continue;
+      const e=1-Math.pow(1-q,2.2);
+      c.strokeStyle='rgba(190,235,255,'+(.85*(1-q)).toFixed(3)+')';c.lineWidth=14*(1-q)+2;
+      c.beginPath();c.arc(ox,oy,40+e*1100,0,7);c.stroke();
+    }
+    c.save();c.globalAlpha=.35*(1-k);c.strokeStyle='#dff4ff';c.lineWidth=2;
+    for(let i=0;i<14;i++){const a=i/14*Math.PI*2+.2,r1=260+((k*900+i*53)%240),r2=r1+60;
+      c.beginPath();c.moveTo(W/2+Math.cos(a)*r1,H/2+Math.sin(a)*r1);c.lineTo(W/2+Math.cos(a)*r2,H/2+Math.sin(a)*r2);c.stroke();}
+    c.restore();
+  }
+  const a=k<.15?k/.15:k>.8?(1-k)/.2:1;
+  const s=reduce?1:k<.15?1.6-.6*(k/.15):1+.04*(k-.15);
+  c.save();c.globalAlpha=Math.max(0,a);c.translate(W/2,H/2);c.scale(s,s);
+  c.font='400 88px "Dela Gothic One",sans-serif';c.textAlign='center';c.textBaseline='middle';
+  c.lineJoin='round';c.lineWidth=12;c.strokeStyle='rgba(6,34,54,.9)';c.strokeText('超集中',0,0);
+  c.fillStyle='#eaf7ff';c.shadowColor='#9fdcff';c.shadowBlur=24;c.fillText('超集中',0,0);
+  c.shadowBlur=0;c.font='700 20px "Zen Kaku Gothic New",sans-serif';c.fillStyle='#bfe7ff';c.fillText('まわりの時間がゆっくりに',0,62);
+  c.restore();
 }
 function draw(){
   const c=ctx;c.setTransform(scale,0,0,scale,0,0);c.save();
@@ -1483,7 +1530,7 @@ function shadowMsg(){
   return MSG.inside;
 }
 const PHASE={gel1:0,cut:1,inside:2,close:3,gel2:3,bandage:3};
-let lastSay='',lastHud='',lastPulse='',lastAlert=false,alertT=0,lastG=-1,lastSk=null,lastWho='',lastFace='',lastFocus='';
+let lastSay='',lastHud='',lastPulse='',lastAlert=false,alertT=0,lastG=-1,lastSk=null,lastWho='',lastFace='',lastFocus='',lastRdy=false;
 const elProg=$('tutProg'),toolBtns=[...document.querySelectorAll('.tool')];
 function hud(){
   const v=Math.max(0,Math.ceil(S.vit)),t=Math.max(0,Math.ceil(S.time)),key=v+'|'+t+'|'+S.score+'|'+S.chain+'|'+S.step+'|'+S.mode+'|'+caseId+(S.tut?S.tut.i:'')+(S.field?S.field.saved+'/'+S.field.lost+(S.cur?'c':'i'):'');
@@ -1527,8 +1574,10 @@ function hud(){
   const on=S.slow>0,rdy=!on&&S.focus>=1&&S.mode==='play';
   const fv=(on?'on':rdy?'rdy':'')+Math.round((on?S.slow/FOCUS_T:S.focus)*100);
   if(fv!==lastFocus){lastFocus=fv;
+    const became=rdy&&!lastRdy;lastRdy=rdy;
     focusBtns.forEach(b=>{
-      b.classList.toggle('ready',rdy);b.classList.toggle('on',on);b.classList.toggle('pulse',rdy);
+      b.classList.toggle('ready',rdy);b.classList.toggle('on',on);
+      if(became){b.classList.remove('burst');void b.offsetWidth;b.classList.add('burst');setTimeout(()=>b.classList.remove('burst'),750);}
       b.querySelector('.gauge').style.height=Math.round((on?S.slow/FOCUS_T:S.focus)*100)+'%';
     });}
   const sk=S.field?'×'+S.field.stock:'';if(sk!==lastSk){lastSk=sk;elStock.textContent=sk;elStock.hidden=!sk;}
@@ -1596,7 +1645,7 @@ function showBrief(){
         '<p class="eyebrow">CASE '+CASENO[caseId]+' ・ 制限時間 '+Math.floor(lim/60)+':00</p><p>'+B.p(caseId===4?DIFF[diff].tumors:caseId===5?DIFF[diff].hidden:DIFF[diff].frags)+'</p>'+
         '<ol>'+B.ol.map(x=>'<li>'+x+'</li>').join('')+'</ol><p class="note">'+(diff==='vet'?B.vet:B.note)+'</p>'+
         '<p class="note">出血は消毒ジェルを大まかに塗ると3秒だけ止まります。たまった血だまりはドレーンで吸い取ってください。</p>'+
-        '<p class="note">'+(diff==='vet'?'COOLを連続させると「超集中」が溜まります。':'ていねいな処置で「超集中」が溜まります。')+'レールの下のボタンで、8秒だけまわりの時間がゆっくりになります（自分の手はそのまま）。</p>'+
+        '<p class="note">'+(diff==='vet'?'COOLを連続させると「超集中」が溜まります。':'ていねいな処置で「超集中」が溜まります。')+'右下のボタンで、8秒だけまわりの時間がゆっくりになります（自分の手はそのまま）。</p>'+
         '<p class="note">'+(diff==='vet'?'COOLは150点。連続すると倍率が上がり、最大2倍になります。':'COOLを連続すると倍率が上がり、最大1.5倍になります。')+'</p>';
       setRow='<div class="seg" role="group" aria-label="難易度">'+['rookie','vet'].map(d=>'<button type="button" data-diff="'+d+'" aria-pressed="'+(diff===d)+'">'+DIFF[d].label+'</button>').join('')+'</div>'+
         '<span>'+(b?'ベスト '+b.rank+' ・ '+b.score:'ベスト —')+'</span>';
@@ -1660,7 +1709,7 @@ function fail(reason){
 function setupLesson(i){
   const L=LESSONS[i];
   S.tut={i:i,ph:L.id==='equip'?'eq0':L.tool?'tap':'do',okT:0};
-  A=null;S.fade=.8;S.vit=75;S.syr=0;S.wounds=[];S.frags=[];S.bugs=[];S.tumors=[];S.pools=[];S.gdabs=[];S.scorch=[];S.dabs=[];S.hidden=[];S.focus=0;S.slow=0;S.gel.fill(false);
+  A=null;S.fade=.8;S.vit=75;S.syr=0;S.wounds=[];S.frags=[];S.bugs=[];S.tumors=[];S.pools=[];S.gdabs=[];S.scorch=[];S.dabs=[];S.hidden=[];S.focus=0;S.slow=0;S.freeze=0;S.gel.fill(false);
   S.cutIdx=0;S.bandX=0;S.bandDone=false;S.inc.closed=false;S.inc.stitches=[];S.hint='';S.hintT=0;S.misfire=0;
   setTool('');
   S.view='inside';S.step='inside';
