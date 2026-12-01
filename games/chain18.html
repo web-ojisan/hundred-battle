@@ -149,6 +149,14 @@ body.skill #board{box-shadow:0 0 0 2px var(--ink)}
 .gem.born .in{animation:born .45s}
 @keyframes born{0%{transform:scale(0) rotate(-90deg)}70%{transform:scale(1.25)}100%{transform:scale(1)}}
 
+/* skill message band: laid over the monsters' bodies, between the turn/weak row and the HP row (placed by placeMsg) */
+#skmsg{position:fixed;z-index:6;display:flex;align-items:center;justify-content:center;padding:0 12px;pointer-events:none;
+  background:rgba(13,27,38,.78);border-top:2px solid var(--mc,var(--ink));border-bottom:2px solid var(--mc,var(--ink));
+  font-weight:800;color:var(--mc,var(--ink));text-align:center;line-height:1.15;text-shadow:0 2px 0 rgba(0,0,0,.5);
+  opacity:0;transition:opacity .15s;overflow:hidden}
+#skmsg.show{opacity:1}
+#skmsg.pop{animation:skpop .3s ease-out}
+@keyframes skpop{0%{transform:scaleY(.4)}100%{transform:none}}
 #banner{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;pointer-events:none;
   font-family:var(--display);font-weight:800;font-size:clamp(34px,12vw,56px);color:var(--gold);text-align:center;line-height:1;
   text-shadow:0 4px 0 rgba(0,0,0,.45);opacity:0}
@@ -304,7 +312,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   </section>
 </main>
 <div id="vname" role="status"></div>
-<div id="fx" aria-hidden="true"></div><div id="fxflash" aria-hidden="true"></div>
+<div id="skmsg" aria-live="polite"></div><div id="fx" aria-hidden="true"></div><div id="fxflash" aria-hidden="true"></div>
 
 <script>
 (function(){
@@ -573,11 +581,6 @@ function showDmg(){
   $('dmgAll').textContent=st.rbN>0?'×全体':'';
 }
 function hintText(n){
-  if(skill==='rb') return '虹ジェムにする1個をタップ';
-  if(skill==='swap') return pick?'となりのジェムをタップ':'入れ替える1個目をタップ';
-  if(skill==='row') return 'ずらす段のジェムをタップ';
-  if(skill==='col') return 'ずらす列のジェムをタップ';
-  if(S.bar&&n>0) return 'バリア：'+(barColors(chain).length>1?'すべての色':'この色')+'の敵の攻撃を防ぐ';
   if(n>=2&&allRainbow(chain)){
     var lv=sumLv(chain);
     return '離すと合体　×'+gmult(lv).toFixed(1)+(lv>=MAXLV?'（上限）':'');
@@ -589,9 +592,47 @@ function hintText(n){
   if(n>=6) return '虹ジェム確定。あと'+(18-n)+'で18';
   if(n>=3) return 'あと'+(6-n)+'で虹ジェム';
   if(n>0) return '3つ以上つなげる';
-  if(S.bar) return 'バリア準備OK　消した色の敵の攻撃を次の1ターン防ぐ';
   if(S.fever>0) return 'FEVER Lv'+flvNow()+'　ダメージ×'+FMULT[flvNow()]+'　あと'+S.fever+'手';
   return '敵をタップでねらいを変える';
+}
+/* ---------- skill message band ---------- */
+var MSGC={rb:'var(--gold)',bar:'#7fd8ff',swap:'var(--ink)',row:'var(--ink)',col:'var(--ink)'};
+var msgOne=null, msgT=0, msgCur='';
+function skillMsg(){
+  if(skill==='rb') return {k:'rb',t:'虹ジェムにする1個をタップ'};
+  if(skill==='swap') return {k:'swap',t:pick?'となりのジェムをタップ':'入れ替える1個目をタップ'};
+  if(skill==='row') return {k:'row',t:'ずらす段のジェムをタップ'};
+  if(skill==='col') return {k:'col',t:'ずらす列のジェムをタップ'};
+  if(S.bar&&chain.length) return {k:'bar',t:'バリア：'+(barColors(chain).length>1?'すべての色':'この色')+'の攻撃を防ぐ'};
+  if(S.bar) return {k:'bar',t:'バリアON　消した色の攻撃を防ぐ'};
+  return null;
+}
+function placeMsg(){
+  var m=$('skmsg'), er=enemiesEl.getBoundingClientRect(), top=er.top+er.height*.25, bot=er.bottom-er.height*.25;
+  // fit between the lowest turn/weak row and the highest HP row so neither is ever covered
+  var tops=enemiesEl.querySelectorAll('.en .top'), infos=enemiesEl.querySelectorAll('.en .info');
+  if(tops.length&&infos.length){
+    top=0; bot=1e9;
+    tops.forEach(function(x){ top=Math.max(top,x.getBoundingClientRect().bottom+4); });
+    infos.forEach(function(x){ bot=Math.min(bot,x.getBoundingClientRect().top-4); });
+  }
+  var h=Math.max(28,Math.min(bot-top,110));
+  m.style.left=er.left+'px'; m.style.width=er.width+'px';
+  m.style.top=((top+bot)/2-h/2)+'px'; m.style.height=h+'px';
+  m.style.fontSize=Math.round(Math.max(14,Math.min(40,h*.42,er.width/16)))+'px';
+}
+function showMsg(){
+  var m=$('skmsg'), cur=msgOne||skillMsg();
+  if(!cur){ m.classList.remove('show','pop'); msgCur=''; return; }
+  placeMsg();
+  m.style.setProperty('--mc',MSGC[cur.k]||'var(--ink)');
+  m.textContent=cur.t;
+  if(msgCur!==cur.k+cur.t){ m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); }
+  msgCur=cur.k+cur.t; m.classList.add('show');
+}
+function oneMsg(k,t,ms){
+  msgOne={k:k,t:t}; clearTimeout(msgT); showMsg();
+  msgT=setTimeout(function(){ msgOne=null; showMsg(); },ms||1100);
 }
 function refresh(){
   var n=chain.length, last=chain[n-1];
@@ -608,6 +649,7 @@ function refresh(){
   for(var i=0;i<18;i++) kids[i].classList.toggle('on',i<lit);
   $('hint').textContent=hintText(n);
   showDmg();
+  showMsg();
   document.body.classList.toggle('skill',!!skill);
   document.body.classList.toggle('barrier',!!S.bar);
   $('sk-bar').classList.toggle('active',!!S.bar);
@@ -1074,7 +1116,7 @@ function enemyTurn(){
   if(blocked.length) sfx(function(t){ osc(sfxGain,'sine',1320,880,t,.1,.3); osc(sfxGain,'triangle',660,990,t+.04,.06,.25); });
   if(!atk.length){
     updEnemies();
-    $('hint').textContent='バリアで攻撃を防いだ！';
+    oneMsg('bar','バリアで攻撃を防いだ！');
     return wait(650);
   }
   S.hits+=atk.length;
@@ -1083,7 +1125,8 @@ function enemyTurn(){
   atk.forEach(function(i){ anim(i,'atk'); });
   thud();
   var hb=$('hitsbox'); hb.classList.remove('bump'); void hb.offsetWidth; hb.classList.add('bump');
-  $('hint').textContent='攻撃を受けた（被弾 +'+atk.length+'）'+(blocked.length?'　'+blocked.length+'体はバリアで防いだ':'');
+  $('hint').textContent='攻撃を受けた（被弾 +'+atk.length+'）';
+  if(blocked.length) oneMsg('bar',blocked.length+'体の攻撃をバリアで防いだ');
   return wait(650);
 }
 
@@ -1188,7 +1231,7 @@ $('mute').addEventListener('click',function(){
 $('reset').addEventListener('click',function(){ if(busy&&!S.over) return; startStage(S.stage); });
 $('prevSt').addEventListener('click',function(){ if(busy&&!S.over) return; if(S.stage>1) startStage(S.stage-1); });
 $('nextSt').addEventListener('click',function(){ if(busy&&!S.over) return; startStage(S.stage+1); });
-window.addEventListener('resize',layout);
+window.addEventListener('resize',function(){ layout(); if(msgCur) showMsg(); });
 
 /* ---------- boot (keeps the game across a republish) ---------- */
 function start(d){
