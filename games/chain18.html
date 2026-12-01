@@ -136,6 +136,14 @@ body.skill #board{box-shadow:0 0 0 2px var(--ink)}
   white-space:nowrap;font-variant-numeric:tabular-nums}
 .gem.sel .in{transform:scale(1.16);filter:drop-shadow(0 0 7px currentColor)}
 .gem.dim .in{opacity:.25;transform:scale(.86)}
+/* fever: the bottom row is shut under a lid; its gems (rainbow stock included) wait there untouched */
+.gem.lock .in{filter:grayscale(.75) brightness(.55);transform:scale(.86)}
+#lid{position:absolute;left:0;right:0;top:calc(var(--cell) * 7);height:var(--cell);z-index:3;pointer-events:none;
+  display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:700;color:var(--gold);
+  background:repeating-linear-gradient(135deg,rgba(255,226,122,.18) 0 12px,rgba(13,27,38,.6) 12px 24px);
+  border-top:2px solid var(--gold);text-shadow:0 1px 0 rgba(0,0,0,.6);
+  transform:translateY(105%);transition:transform .4s cubic-bezier(.3,1.3,.5,1)}
+#board.locked #lid{transform:none}
 .gem.pop .in{animation:pop .22s forwards}
 @keyframes pop{40%{transform:scale(1.4);opacity:1}100%{transform:scale(0);opacity:0}}
 .gem.born .in{animation:born .45s}
@@ -274,6 +282,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 
   <section class="boardwrap" id="wrap">
     <div id="board">
+      <div id="lid" aria-hidden="true">🔒 フィーバー中はふさがる</div>
       <svg id="path"><polyline id="poly" points=""/></svg>
       <div id="over"><h2 id="overT"></h2><p id="overP"></p><dl id="overD"></dl><div class="obtn"><button id="overR" type="button">もう一度</button><button id="overB" type="button">次のステージへ</button></div><a class="back" href="../index.html">← ゲームせんたくにもどる</a></div>
     </div>
@@ -355,6 +364,18 @@ function makeStage(n){
   return {nc:nc,waves:waves};
 }
 var FMULT=[1,2,2.5,3];
+function liveRows(){ return S.lock?ROWS-1:ROWS; }   // the bottom row is shut while fever runs
+function showLock(){
+  board.classList.toggle('locked',!!S.lock);
+  for(var c=0;c<COLS;c++){ var g=grid[ROWS-1]&&grid[ROWS-1][c]; if(g) g.el.classList.toggle('lock',!!S.lock); }
+}
+/* call only when the board is full (after fall): shut the bottom row when fever starts, open it when fever ends */
+function syncLock(){
+  var want=S.fever>0&&!S.over;
+  if(want===!!S.lock) return;
+  S.lock=want; showLock();
+  sfx(function(t){ osc(sfxGain,'triangle',want?220:330,want?110:660,t,.12,.25); noise(sfxGain,t,.08,.12,'lowpass',900); });
+}
 function flvNow(){ return S.fever>0&&!S.over?Math.max(1,S.flv||1):0; }
 function TH(){ return S.nc===3?10:8; }      // chain length that earns one rainbow-convert
 function canUse(k){ return k==='rb'?S.stock>=1:S.charge>=COST[k]; }
@@ -493,8 +514,8 @@ function chainColor(){
   return chain.length?COLVAR[RAINBOW]:'var(--muted)';
 }
 function hasMove(){
-  var seen={};
-  for(var r=0;r<ROWS;r++) for(var c=0;c<COLS;c++){
+  var seen={}, R=liveRows();
+  for(var r=0;r<R;r++) for(var c=0;c<COLS;c++){
     var g=grid[r][c]; if(!g) continue;
     if(g.color===RAINBOW) return true;
     var k=r*COLS+c; if(seen[k]) continue;
@@ -503,7 +524,7 @@ function hasMove(){
       var p=stack.pop(); n++;
       for(var dr=-1;dr<=1;dr++) for(var dc=-1;dc<=1;dc++){
         var rr=p[0]+dr, cc=p[1]+dc;
-        if(rr<0||cc<0||rr>=ROWS||cc>=COLS) continue;
+        if(rr<0||cc<0||rr>=R||cc>=COLS) continue;
         var kk=rr*COLS+cc; if(seen[kk]) continue;
         if(grid[rr][cc]&&grid[rr][cc].color===g.color){seen[kk]=1;stack.push([rr,cc])}
       }
@@ -515,7 +536,7 @@ function hasMove(){
 function ensureMoves(){
   var guard=0;
   while(!hasMove()&&guard++<30){
-    for(var r=0;r<ROWS;r++) for(var c=0;c<COLS;c++){
+    for(var r=0;r<liveRows();r++) for(var c=0;c<COLS;c++){
       var g=grid[r][c], col=rnd();
       g.color=col; g.lv=1; g.el.className='gem c'+col; g.el.firstChild.innerHTML=SHAPE[col];
     }
@@ -591,6 +612,7 @@ function hud(){
   $('chn').textContent=S.charge+'/'+MAXCH;
   $('stockN').textContent=S.stock+'/1';
   document.body.classList.toggle('fever',S.fever>0);
+  showLock();
   document.body.classList.toggle('f2',flvNow()>=2);
   document.body.classList.toggle('f3',flvNow()>=3);
   updEnemies();
@@ -892,8 +914,8 @@ function useSkill(g){
     spend('row'); return;
   }
   if(skill==='col'){
-    lastG=grid[ROWS-1][c];
-    for(i=ROWS-1;i>=1;i--){ grid[i][c]=grid[i-1][c]; place(grid[i][c],i,c); }
+    var bot=liveRows()-1; lastG=grid[bot][c];
+    for(i=bot;i>=1;i--){ grid[i][c]=grid[i-1][c]; place(grid[i][c],i,c); }
     grid[0][c]=lastG; place(lastG,-1,c,true); place(lastG,0,c);
     spend('col'); return;
   }
@@ -914,7 +936,7 @@ function cellAt(e,strict){
   var b=board.getBoundingClientRect();
   var x=e.clientX-b.left, y=e.clientY-b.top;
   var c=Math.floor(x/cell), r=Math.floor(y/cell);
-  if(r<0||c<0||r>=ROWS||c>=COLS) return null;
+  if(r<0||c<0||r>=liveRows()||c>=COLS) return null;
   if(strict){
     var dx=x-(c+.5)*cell, dy=y-(r+.5)*cell, lim=cell*.42;
     if(dx*dx+dy*dy>lim*lim) return null;
@@ -970,8 +992,8 @@ board.addEventListener('contextmenu',function(e){e.preventDefault()});
 /* ---------- gravity + refill from the previewed queue ---------- */
 function fall(){
   for(var c=0;c<COLS;c++){
-    var write=ROWS-1;
-    for(var r=ROWS-1;r>=0;r--){
+    var write=liveRows()-1;
+    for(var r=write;r>=0;r--){
       var g=grid[r][c]; if(!g) continue;
       if(r!==write){ grid[write][c]=g; grid[r][c]=null; place(g,write,c); }
       write--;
@@ -1079,8 +1101,8 @@ function resolve(){
     var wasFever=S.fever>0;
     if(wasFever) S.fever--;
     if(n>=18){
-      // another 18 chain while fever is running raises the level (max 3) and refills the 3 moves
-      S.c18++; S.flv=wasFever?Math.min(3,(S.flv||1)+1):1; S.fever=3;
+      // another 18 chain while fever is running raises the level (max 3) and stacks 3 more moves (2 left -> 1 + 3 = 4)
+      S.c18++; S.flv=wasFever?Math.min(3,(S.flv||1)+1):1; S.fever+=3;
       var ff=$('fxflash'); ff.classList.remove('go'); void ff.offsetWidth; ff.classList.add('go');
       feverSfx(S.flv);
       flash($('banner'),S.flv>=3?'MAX FEVER':S.flv===2?'FEVER ×2.5':'18 CHAIN');
@@ -1091,6 +1113,7 @@ function resolve(){
       var rg=mkGem(RAINBOW); grid[lr][lc]=rg; place(rg,lr,lc,true); rg.el.classList.add('born');
     }
     fall();
+    syncLock();
     hud();
     return wait(330);
   }).then(function(){
