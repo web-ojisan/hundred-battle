@@ -44,36 +44,47 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 
 .c0{color:var(--g0)}.c1{color:var(--g1)}.c2{color:var(--g2)}.c3{color:var(--g3)}.c4{color:var(--g4)}.c5{color:#fff}
 
-#enemies{display:flex;gap:6px}
-.en{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:6px 7px;border-radius:12px;text-align:left;position:relative;
-  font-weight:500;transition:opacity .3s,border-color .15s}
-.en.boss{flex:1.5}
-.en.target{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
-.en.dead{opacity:.25;pointer-events:none}
-.en .blob{width:30px;height:30px;flex-shrink:0}
-.en.boss .blob{width:38px;height:38px}
-.en svg{display:block;width:100%;height:100%;overflow:visible}
-.en .info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-.en .bar{display:block;height:6px;background:var(--bg);border-radius:3px;overflow:hidden}
-.en .bar i{display:block;height:100%;width:100%;background:var(--ink);border-radius:3px;transition:width .35s ease-out}
-.en .hp{font-size:9px;color:var(--muted);white-space:nowrap;line-height:1;font-variant-numeric:tabular-nums}
+/* enemy stage: monsters stand on a floor; sized from the stage box via container units */
+#enemies{display:flex;gap:4px;align-items:stretch;height:clamp(92px,40vh - 200px,260px);padding:4px 6px 6px;border-radius:14px;
+  background:linear-gradient(to top,rgba(255,255,255,.035) 0 34px,transparent 34px),radial-gradient(ellipse 80% 60% at 50% 100%,#1c3a50,transparent 75%)}
+.en{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;padding:0;
+  border:0;background:none;border-radius:12px;position:relative;container-type:size;font-weight:500;transition:opacity .3s;--s:min(78cqw,(100cqh - 48px)*.8,240px)}
+.en:active{background:none}
+.en.boss{flex:1.6;--s:min(92cqw,100cqh - 48px,320px)}
+.en.dead{opacity:.12;pointer-events:none}
+.en .top{display:flex;align-items:center;gap:6px;height:16px}
+.en .blob{flex:none;height:var(--s);width:100%;display:flex;align-items:flex-end;justify-content:center}
+.en .blob svg{display:block;overflow:visible;width:var(--s);height:var(--s);
+  transform-origin:50% 100%;animation:bob 2.6s ease-in-out infinite}
+.en.boss .blob svg{animation-duration:3.4s}
+.en:nth-child(2) .blob svg{animation-delay:-.9s}.en:nth-child(3) .blob svg{animation-delay:-1.7s}
+@keyframes bob{50%{transform:translateY(-3%) scaleY(.97)}}
+.en.soon .blob svg{animation:tremble .18s linear infinite}
+@keyframes tremble{25%{transform:translateX(-2%)}75%{transform:translateX(2%)}}
+.en .shadow{width:calc(var(--s)*.85);height:8px;margin-top:-5px;border-radius:50%;background:rgba(0,0,0,.35);transition:box-shadow .15s,background .15s}
+.en.boss .shadow{height:10px}
+.en.target .shadow{background:rgba(233,241,245,.14);box-shadow:0 0 0 2px var(--ink)}
+.en .info{width:88%;max-width:170px;display:flex;flex-direction:column;gap:2px}
+.en .hp{font-size:9px;color:var(--muted);white-space:nowrap;line-height:1;font-variant-numeric:tabular-nums;text-align:center}
 .en .hp b{font-family:var(--display);font-weight:800;font-size:13px;color:var(--ink);margin-right:1px}
 .en.boss .hp b{font-size:15px}
-.en .meta{display:flex;justify-content:space-between;align-items:center;gap:3px}
-.en .cd{font-size:9px;color:var(--muted);white-space:nowrap}
+.en .bar{display:block;height:6px;background:var(--panel);border-radius:3px;overflow:hidden}
+.en .bar i{display:block;height:100%;width:100%;background:var(--ink);border-radius:3px;transition:width .35s ease-out}
+.en .cd{font-size:9px;color:var(--muted);white-space:nowrap;background:var(--panel);border-radius:999px;padding:1px 7px}
 .en .cd b{font-family:var(--display);font-weight:800;font-size:12px;color:var(--ink);margin-left:2px}
-.en .cd.soon b{color:var(--g0)}
+.en.soon .cd{background:#4a1f2a}
+.en.soon .cd b{color:var(--g0)}
 .en .weak{display:flex;align-items:center;gap:2px;font-size:9px;white-space:nowrap}
 .en .weak svg{width:11px;height:11px}
 .en.enter{animation:enter .4s}
-@keyframes enter{0%{opacity:0;transform:translateY(-12px)}100%{opacity:1;transform:none}}
+@keyframes enter{0%{opacity:0;transform:translateY(-16px)}100%{opacity:1;transform:none}}
 .en.hit{animation:shake .3s}
-@keyframes shake{25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}}
+@keyframes shake{25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-2px)}}
 .en.atk{animation:lunge .45s}
-@keyframes lunge{35%{transform:translateY(10px) scale(1.08);border-color:var(--g0);background:#3a2030}100%{transform:none}}
-.fl{position:absolute;left:50%;top:-6px;font-family:var(--display);font-weight:800;font-size:12px;color:var(--gold);
+@keyframes lunge{35%{transform:translateY(14px) scale(1.12);filter:brightness(1.4) drop-shadow(0 0 8px var(--g0))}100%{transform:none}}
+.fl{position:absolute;left:50%;top:30%;font-family:var(--display);font-weight:800;font-size:16px;color:var(--gold);
   pointer-events:none;white-space:nowrap;z-index:3;animation:fl .9s forwards;text-shadow:0 2px 0 rgba(0,0,0,.5)}
-@keyframes fl{0%{opacity:0;transform:translate(-50%,10px)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-12px)}}
+@keyframes fl{0%{opacity:0;transform:translate(-50%,10px)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-14px)}}
 
 .waverow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);white-space:nowrap;min-height:18px}
 .waverow b{font-family:var(--display);font-weight:800;font-size:13px;color:var(--ink);margin:0 2px}
@@ -183,7 +194,15 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 #vfile{position:absolute;width:1px;height:1px;opacity:0}
 #vfile:focus-visible + span, .vfile:focus-within{outline:2px solid var(--gold)}
 #vname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (orientation:landscape) and (min-width:700px){
+  .app{max-width:1280px;display:grid;column-gap:24px;row-gap:8px;
+    grid-template-columns:minmax(300px,1fr) minmax(0,1.6fr);grid-template-rows:auto minmax(0,1fr) auto auto auto;
+    grid-template-areas:"h pv" "en bd" "wv bd" "ga bd" "sk bd"}
+  header{grid-area:h}#enemies{grid-area:en;height:auto;max-height:none;min-height:0}
+  .waverow{grid-area:wv}.gauge{grid-area:ga}.prevwrap{grid-area:pv}.boardwrap{grid-area:bd}.skills{grid-area:sk}
+}
 @media (prefers-reduced-motion:reduce){
+  .en .blob svg{animation:none}
   #fx::before,#fx::after,body.f3 #fx{animation:none}#fxflash.go{animation-duration:.2s}
   .rb{animation:none}.gem{transition-duration:.01s}#banner.go{animation-duration:.6s}
 }
@@ -333,10 +352,9 @@ function buildEnemies(enter){
   S.enemies.forEach(function(e,i){
     var w=WEAK[e.color];
     h+='<button type="button" class="en c'+e.color+(e.boss?' boss':'')+(enter?' enter':'')+'" data-i="'+i+'">'
-      +'<span class="blob">'+(e.boss?BOSS:BLOB)+'</span>'
-      +'<span class="info"><span class="hp"><b></b>/'+e.maxhp+'</span><span class="bar"><i></i></span>'
-      +'<span class="meta"><span class="cd">あと<b></b></span>'
-      +'<span class="weak c'+w+'">弱点'+SHAPE[w]+'</span></span></span></button>';
+      +'<span class="top"><span class="cd">あと<b></b></span><span class="weak c'+w+'">弱点'+SHAPE[w]+'</span></span>'
+      +'<span class="blob">'+(e.boss?BOSS:BLOB)+'</span><span class="shadow"></span>'
+      +'<span class="info"><span class="hp"><b></b>/'+e.maxhp+'</span><span class="bar"><i></i></span></span></button>';
   });
   enemiesEl.innerHTML=h;
   updEnemies(); updWave();
@@ -350,7 +368,7 @@ function updEnemies(){
     el.querySelector('.hp b').textContent=e.hp;
     el.querySelector('.bar i').style.width=(e.hp/e.maxhp*100)+'%';
     el.querySelector('.cd b').textContent=e.cd;
-    el.querySelector('.cd').classList.toggle('soon',e.cd<=1);
+    el.classList.toggle('soon',e.cd<=1&&e.hp>0);
   });
 }
 function anim(i,cls){
