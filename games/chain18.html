@@ -170,6 +170,11 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 #fxflash{position:fixed;inset:0;z-index:21;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 55%,rgba(255,255,255,.95),rgba(255,226,122,.7) 45%,rgba(255,226,122,0) 80%)}
 #fxflash.go{animation:fxflash .7s ease-out}
 @keyframes fxflash{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
+.vrow{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--muted);min-width:0}
+.vfile{border:1px dashed var(--line);border-radius:999px;padding:4px 10px;cursor:pointer;white-space:nowrap;color:var(--ink)}
+#vfile{position:absolute;width:1px;height:1px;opacity:0}
+#vfile:focus-visible + span, .vfile:focus-within{outline:2px solid var(--gold)}
+#vname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){
   #fx::before,#fx::after,body.f3 #fx{animation:none}#fxflash.go{animation-duration:.2s}
   .rb{animation:none}.gem{transition-duration:.01s}#banner.go{animation-duration:.6s}
@@ -224,6 +229,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
       <button class="sk" id="sk-col" type="button" data-skill="col">縦スライド<small>↓ 9</small></button>
       <button class="sk rbk" id="sk-rb" type="button" data-skill="rb">虹ジェム化<small id="stockN">0/1</small></button>
     </div>
+    <div class="vrow"><label class="vfile" for="vfile">ボーカル素材を重ねて試す</label><input type="file" id="vfile" accept="audio/*"><span id="vname"></span></div>
   </section>
 </main>
 <div id="fx" aria-hidden="true"></div><div id="fxflash" aria-hidden="true"></div>
@@ -525,7 +531,7 @@ function flash(el,text){
 
 /* ---------- sound: placeholder sfx + minimal backing track, all synthesized ---------- */
 var soundMode=0;                 // 0 = everything, 1 = sfx only, 2 = off
-var master=null, sfxGain=null, bgmGain=null, leadBus=null, noiseBuf=null;
+var master=null, sfxGain=null, bgmGain=null, leadBus=null, noiseBuf=null, mbus=null, bfilt=null, pump=null, vocalBus=null, vocalBuf=null, vocalClips=[];
 function setGains(){
   if(!master) return;
   sfxGain.gain.value=soundMode===2?0:1;
@@ -540,10 +546,14 @@ function audio(){
       master=ac.createGain(); master.gain.value=0.9; master.connect(ac.destination);
       sfxGain=ac.createGain(); sfxGain.connect(master);
       bgmGain=ac.createGain(); bgmGain.connect(master);
-      leadBus=ac.createGain(); leadBus.connect(bgmGain);
+      pump=ac.createGain(); pump.connect(bgmGain);
+      bfilt=ac.createBiquadFilter(); bfilt.type='lowpass'; bfilt.frequency.value=6000; bfilt.Q.value=0.5; bfilt.connect(pump);
+      mbus=ac.createGain(); mbus.connect(bfilt);
+      vocalBus=ac.createGain(); vocalBus.gain.value=0.8; vocalBus.connect(bgmGain);
+      leadBus=ac.createGain(); leadBus.connect(mbus);
       var dl=ac.createDelay(1), fb=ac.createGain(), wet=ac.createGain();
-      dl.delayTime.value=0.3; fb.gain.value=0.32; wet.gain.value=0.35;
-      leadBus.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(bgmGain);
+      dl.delayTime.value=0.369; fb.gain.value=0.32; wet.gain.value=0.35;
+      leadBus.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(mbus);
       noiseBuf=ac.createBuffer(1,Math.floor(ac.sampleRate*0.5),ac.sampleRate);
       var d=noiseBuf.getChannelData(0); for(var i=0;i<d.length;i++) d[i]=Math.random()*2-1;
       setGains();
@@ -579,64 +589,181 @@ var SCALE=[0,2,4,7,9];
 function tone(i,soft){
   var step=Math.max(0,i-1);
   var semis=SCALE[step%5]+12*Math.floor(step/5);
-  sfx(function(t){ osc(sfxGain,soft?'sine':'triangle',196*Math.pow(2,semis/12),0,t,soft?.07:.13,.3); });
+  var lv=flvNow(), f=196*Math.pow(2,semis/12);
+  sfx(function(t){
+    osc(sfxGain,soft?'sine':'triangle',f,0,t,soft?.07:.13,.3);
+    if(lv>=2&&!soft) osc(sfxGain,'square',f*2,0,t,.025,.16);
+    if(lv>=3&&!soft) osc(sfxGain,'sine',f*3,0,t+.02,.03,.22);
+  });
 }
 function hitSfx(weak,all){
   sfx(function(t){
     noise(sfxGain,t,.2,.09,'lowpass',2600);
     osc(sfxGain,'sawtooth',all?660:420,90,t,.11,.17);
     if(weak) osc(sfxGain,'sine',1320,1760,t+.03,.1,.2);
+    var lv=flvNow();
+    if(lv>=2) osc(sfxGain,'square',880,220,t,.05,.14);
+    if(lv>=3){ osc(sfxGain,'sine',90,35,t,.35,.4); noise(sfxGain,t+.02,.12,.45,'highpass',4500); }
   });
 }
 function koSfx(){ sfx(function(t){ osc(sfxGain,'triangle',720,170,t,.13,.28); noise(sfxGain,t,.1,.2,'highpass',3000); }); }
 function thud(){ sfx(function(t){ noise(sfxGain,t,.28,.18,'lowpass',600); osc(sfxGain,'sine',150,40,t,.32,.32); }); }
 function feverSfx(lv){ var m=Math.pow(2,((lv||1)-1)*4/12); sfx(function(t){ noise(sfxGain,t,.12,.6,'highpass',5000); osc(sfxGain,'sine',392*m,1568*m,t,.1,.5); if(lv>=2) osc(sfxGain,'triangle',784*m,0,t+.25,.09,.4); }); }
 
-/* backing track: 100 BPM, 16th-note steps, 2-bar loop in the same G pentatonic as the chain tones */
-var STEPDUR=0.15, nextT=0, stepI=0;
-var BASS={0:0,6:0,10:7,16:0,22:0,26:9};
-var MEL={0:7,2:9,4:12,7:9,8:7,12:4,14:7,16:12,18:14,20:16,23:14,24:12,28:9,30:7};   // semitones above G4
-// Lv3 lead: a second, higher melody that answers the Lv2 line (semitones above G4)
-var MEL3={0:19,1:16,2:19,4:21,6:19,8:16,10:14,11:16,12:19,14:24,16:21,17:19,18:21,20:24,22:21,24:19,26:16,28:14,30:16,31:19};
-function lead(t,f){
-  var d=[-6,6];
-  for(var k=0;k<2;k++){
-    var o=ac.createOscillator(), g=ac.createGain();
-    o.type='triangle'; o.frequency.value=f; o.detune.value=d[k];
-    env(g,t,.075,.32); o.connect(g); g.connect(leadBus); o.start(t); o.stop(t+.36);
-  }
-  osc(leadBus,'sine',f*2,0,t,.035,.14);     // bell-like attack
+/* backing track: house, 122 BPM, 16th-note steps, E minor (natural minor, so it does not read as pentatonic).
+   Waves build the track up (kick+hat -> bass+clap -> chord stabs -> hook); the last wave switches to the witch theme.
+   Fever stacks energy on top (filter opens, deeper sidechain pump, busier hats, doubled lead). Changes land on the bar line. */
+var STEPDUR=60/122/4, nextT=0, gstep=0;
+var E2=82.41, E3=164.81, E4=329.63;
+// wave loop, 2 bars: Em7 | Am7
+var WROOT=[0,5], WCH=[[3,7,10,12],[5,8,12,15]];          // chord tones from E3
+var WHOOK=[[0,7,2],[3,10,1],[4,12,3],[8,10,1],[10,7,2],[12,3,1],[14,5,2],
+           [16,8,3],[19,7,1],[20,5,2],[23,8,1],[24,12,3],[28,10,1],[30,7,2]];   // [step, semitones from E4, 16ths]
+// witch loop, 4 bars: Em9 | Cmaj7 | Am9 | Bm7
+var BROOT=[0,-4,5,-5], BCH=[[3,7,10,14],[3,7,8,12],[5,8,12,15,19],[7,10,14,17]];
+var BHOOK=[[0,7,2],[3,10,1],[4,12,2],[7,14,2],[10,12,2],[12,10,2],[14,7,2],
+           [16,8,2],[19,12,1],[20,15,3],[24,14,2],[26,12,2],[28,7,4],
+           [32,8,2],[35,7,1],[36,5,2],[39,7,2],[42,8,2],[44,12,4],
+           [48,10,2],[51,14,1],[52,17,2],[55,14,2],[58,10,2],[60,7,4]];
+function mapOf(a){ var m={}; a.forEach(function(n){ m[n[0]]=n; }); return m; }
+var WMAP=mapOf(WHOOK), BMAP=mapOf(BHOOK);
+var mus={p:-1,boss:false,brk:false,b0:0};
+function wantMusic(){
+  var W=S.waves.length, w=S.wave;
+  if(w===W-1) return {p:3,boss:true};
+  return {p:W<=3?[1,3][w]:w,boss:false};
 }
-function bgmStep(i,t){
-  var lv=flvNow();
-  // base loop
-  if(i%8===0||i===26||(lv>=3&&i%4===0)) osc(bgmGain,'sine',120,45,t,.5,.14);            // kick (four on the floor at Lv3)
-  if(i%4===2||(lv>=1&&i%2===0)) noise(bgmGain,t,.07,lv>=3&&i%4===2?.14:.04,'highpass',7000); // hat (open on offbeats at Lv3)
-  if(BASS[i]!==undefined) osc(bgmGain,'triangle',98*Math.pow(2,BASS[i]/12),0,t,.2,.24);
-  if(i===12||i===28){ osc(bgmGain,'sine',392,0,t,.035,.5); osc(bgmGain,'sine',587.33,0,t,.03,.5); }
-  // Lv1: arpeggio
-  if(lv>=1&&lv<3) osc(bgmGain,'sine',784*Math.pow(2,SCALE[(i*2)%5]/12),0,t,.04,.11);
-  // Lv2: melody line + backbeat clap (the line drops back a little once the Lv3 lead comes in)
-  if(lv>=2){
-    if(MEL[i]!==undefined){
-      var mf=392*Math.pow(2,MEL[i]/12);
-      osc(bgmGain,'triangle',mf,0,t,lv>=3?.07:.11,.26); osc(bgmGain,'square',mf,0,t,lv>=3?.015:.025,.2);
-    }
-    if(i%8===4) noise(bgmGain,t,.13,.09,'bandpass',1600);
+function semi(base,n){ return base*Math.pow(2,n/12); }
+// house pluck: two detuned saws through a closing low-pass
+function pluck(t,f,dur,vol,bright){
+  var flt=ac.createBiquadFilter(), g=ac.createGain();
+  flt.type='lowpass'; flt.Q.value=3;
+  flt.frequency.setValueAtTime(bright||2800,t); flt.frequency.exponentialRampToValueAtTime(500,t+Math.max(.12,dur));
+  g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(vol,t+.005);
+  g.gain.setValueAtTime(vol,t+Math.max(.02,dur-.03)); g.gain.exponentialRampToValueAtTime(.0001,t+dur+.12);
+  flt.connect(g); g.connect(leadBus);
+  [-9,9].forEach(function(d){
+    var o=ac.createOscillator(); o.type='sawtooth'; o.frequency.value=f; o.detune.value=d;
+    o.connect(flt); o.start(t); o.stop(t+dur+.15);
+  });
+}
+// organ-ish chord stab
+function stab(t,freqs,vol,len){
+  var flt=ac.createBiquadFilter(), g=ac.createGain();
+  flt.type='lowpass'; flt.frequency.value=2200; flt.Q.value=1;
+  env(g,t,vol,len); flt.connect(g); g.connect(mbus);
+  freqs.forEach(function(f){
+    ['square','sine'].forEach(function(ty){
+      var o=ac.createOscillator(); o.type=ty; o.frequency.value=ty==='sine'?f*2:f;
+      o.connect(flt); o.start(t); o.stop(t+len+.03);
+    });
+  });
+}
+function kick(t,big){ osc(mbus,'sine',150,42,t,.7,.2); if(big) osc(mbus,'sine',52,0,t,.25,.35); }
+function clap(t,vol){ noise(mbus,t,vol,.1,'bandpass',1500); noise(mbus,t+.012,vol*.7,.08,'bandpass',2200); }
+function hat(t,open,vol){ noise(mbus,t,vol,open?.16:.035,'highpass',open?6500:8500); }
+function bassNote(t,f,len){ osc(mbus,'triangle',f,0,t,.26,len); osc(mbus,'square',f,0,t,.04,len*.8); }
+function riser(t,len){
+  var src=ac.createBufferSource(), f=ac.createBiquadFilter(), g=ac.createGain();
+  src.buffer=noiseBuf; src.loop=true; f.type='bandpass'; f.Q.value=4;
+  f.frequency.setValueAtTime(300,t); f.frequency.exponentialRampToValueAtTime(7000,t+len);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(.16,t+len*.95); g.gain.linearRampToValueAtTime(0.0001,t+len);
+  src.connect(f); f.connect(g); g.connect(bgmGain); src.start(t); src.stop(t+len+.05);
+}
+function playVocal(t){
+  if(!vocalBuf) return;
+  var len=Math.min(vocalBuf.duration,STEPDUR*64), src=ac.createBufferSource(), g=ac.createGain();
+  src.buffer=vocalBuf;
+  g.gain.setValueAtTime(1,t); g.gain.setValueAtTime(1,t+len-.12); g.gain.linearRampToValueAtTime(0.0001,t+len);
+  src.connect(g); g.connect(vocalBus); src.start(t); src.stop(t+len+.02);
+}
+function bgmStep(g,t){
+  var lv=S.over?0:flvNow(), st=g&15;
+  // apply wave changes on the bar line; one bar of riser before the witch walks in
+  if(st===0){
+    var w=wantMusic();
+    if(mus.brk){ mus.brk=false; mus.boss=true; mus.p=3; mus.b0=g; }
+    else if(w.boss&&!mus.boss&&mus.p>=0){ mus.brk=true; riser(t,STEPDUR*16); }
+    else { if(w.boss&&!mus.boss) mus.b0=g; mus.boss=w.boss; mus.p=w.p; }
+    bfilt.frequency.setTargetAtTime(lv>=1?17000:(mus.boss?9000:5000),t,.08);
   }
-  // Lv3: lead melody with echo, octave bass
-  if(lv>=3){
-    if(MEL3[i]!==undefined) lead(t,392*Math.pow(2,MEL3[i]/12));
-    if(i%4===2) osc(bgmGain,'triangle',196,0,t,.1,.12);
+  if(mus.brk){ if(st%4===0&&st<12) kick(t,false); return; }
+  // sidechain pump: light once the bass is in, deep during fever
+  if(st%4===0){
+    var depth=lv>=2?.35:(lv>=1||mus.p>=1||mus.boss)?.65:1;
+    pump.gain.setValueAtTime(depth,t); pump.gain.linearRampToValueAtTime(1,t+STEPDUR*2.5);
   }
+  if(mus.boss) bossStep(g,t,lv); else waveStep(g,t,lv);
+}
+function waveStep(g,t,lv){
+  var p=mus.p<0?0:mus.p, pos=g&31, bar=pos>>4, st=pos&15, ch=WCH[bar];
+  // W1: four-on-the-floor + offbeat open hat
+  if(st%4===0) kick(t,lv>=3);
+  if(st%4===2) hat(t,true,.07);
+  if(lv>=1&&st%2===1) hat(t,false,.04);
+  if(lv>=2&&st%4===0) hat(t,false,.05);
+  // W2: offbeat bass + clap on 2 and 4
+  if(p>=1){
+    if(st%4===2) bassNote(t,semi(E2,WROOT[bar]),STEPDUR*1.6);
+    if(st===15) bassNote(t,semi(E2,WROOT[bar]+12),STEPDUR*.8);
+    if(st===4||st===12) clap(t,lv>=2?.2:.15);
+  }
+  // W3: syncopated chord stabs
+  if(p>=2&&(st===3||st===6||st===10||st===14)) stab(t,ch.map(function(n){return semi(E3,n)}),.02,STEPDUR*1.4);
+  // W4 (or fever Lv2 earlier): the hook
+  var n=WMAP[pos];
+  if(n&&(p>=3||lv>=2)){
+    var f=semi(E4,n[1]), d=n[2]*STEPDUR;
+    pluck(t,f,d,.06,lv>=1?4200:2800);
+    if(lv>=3) pluck(t,f*2,d,.03,5000);
+  }
+  // fever sparkle: 16th arpeggio of the chord
+  if(lv>=1) osc(mbus,'sine',semi(E4*2,ch[st%ch.length]),0,t,lv>=3?.03:.02,.09);
+}
+function bossStep(g,t,lv){
+  var pos=(g-mus.b0)&63, bar=pos>>4, st=pos&15, ch=BCH[bar];
+  if(pos===0) playVocal(t);
+  // drums: big kick, offbeat open hat, 16th shaker, clap 2 & 4
+  if(st%4===0) kick(t,true);
+  if(st%4===2) hat(t,true,.09);
+  if(st%2===1||lv>=2) hat(t,false,.045);
+  if(st===4||st===12) clap(t,.2);
+  if(lv>=3&&st===0) noise(mbus,t,.08,.6,'highpass',5000);          // crash every bar at Lv3
+  // rolling offbeat bass with octave pops
+  if(st%4===2) bassNote(t,semi(E2,BROOT[bar]),STEPDUR*1.6);
+  if(st===7||st===15) bassNote(t,semi(E2,BROOT[bar]+12),STEPDUR*.8);
+  // big stabs on the house rhythm + bell arpeggio
+  if(st===0||st===3||st===6||st===10||st===13) stab(t,ch.map(function(n){return semi(E3,n)}),.024,STEPDUR*1.3);
+  osc(mbus,'sine',semi(E4*2,ch[st%ch.length]-12),0,t,.022,.1);
+  // the witch hook; doubled an octave up from fever Lv2
+  var n=BMAP[pos];
+  if(n){
+    var f=semi(E4,n[1]), d=n[2]*STEPDUR;
+    pluck(t,f,d,.075,lv>=1?5000:3200);
+    if(lv>=2) pluck(t,f*2,d,.035,6000);
+  }
+  if(lv>=3&&pos%32===16) riser(t,STEPDUR*16);
 }
 function bgmTick(){
   if(!ac||ac.state!=='running'||soundMode!==0){ nextT=0; return; }
-  if(nextT<ac.currentTime) nextT=ac.currentTime+0.06;
+  if(nextT<ac.currentTime){ nextT=ac.currentTime+0.06; gstep=Math.ceil(gstep/16)*16; }
   try{
-    while(nextT<ac.currentTime+0.2){ bgmStep(stepI,nextT); nextT+=STEPDUR; stepI=(stepI+1)%32; }
+    while(nextT<ac.currentTime+0.2){ bgmStep(gstep,nextT); nextT+=STEPDUR; gstep++; }
   }catch(e){}
 }
+
+/* ---------- test hook: load a vocal sample for the witch wave ---------- */
+$('vfile').addEventListener('change',function(){
+  var f=this.files&&this.files[0]; if(!f) return;
+  var a=audio(), nm=$('vname');
+  if(!a){ nm.textContent='音をONにしてから読み込んでください'; return; }
+  nm.textContent='読み込み中…';
+  f.arrayBuffer().then(function(buf){
+    return new Promise(function(res,rej){ a.decodeAudioData(buf,res,rej); });
+  }).then(function(b){
+    vocalBuf=b; nm.textContent=f.name+'（'+b.duration.toFixed(1)+'秒）を魔女戦で4小節ごとに再生';
+  }).catch(function(){ nm.textContent='この形式は読めませんでした。WAVかMP3で試してください'; });
+});
 
 /* ---------- skills: move gems, never recolor them ---------- */
 function spend(name){
