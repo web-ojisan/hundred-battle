@@ -598,6 +598,8 @@ function audio(){
   try{
     if(!ac){
       var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return null;
+      // iPad/iPhone: play as media so the silent switch / silent mode doesn't mute Web Audio (iOS 17+)
+      try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
       ac=new AC();
       master=ac.createGain(); master.gain.value=0.9; master.connect(ac.destination);
       sfxGain=ac.createGain(); sfxGain.connect(master);
@@ -615,7 +617,8 @@ function audio(){
       setGains();
       setInterval(bgmTick,50);
     }
-    if(ac.state==='suspended') ac.resume();
+    // 'interrupted' (Safari after backgrounding / a call) also needs resume, not only 'suspended'
+    if(ac.state!=='running'){ try{ ac.resume(); }catch(e){} }
     return ac;
   }catch(e){ return null; }
 }
@@ -807,6 +810,16 @@ function bgmTick(){
     while(nextT<ac.currentTime+0.2){ bgmStep(gstep,nextT); nextT+=STEPDUR; gstep++; }
   }catch(e){}
 }
+
+/* iOS only unlocks audio inside touchend/click, and wants a sound started in that same gesture.
+   Listen on the whole page so any tap (board, buttons, enemies) wakes it, and keep listening:
+   Safari can drop back to suspended/interrupted after the tab was in the background. */
+function unlockAudio(){
+  if(soundMode===2||(ac&&ac.state==='running')) return;
+  var a=audio(); if(!a) return;
+  try{ var src=a.createBufferSource(); src.buffer=a.createBuffer(1,1,a.sampleRate); src.connect(a.destination); src.start(0); }catch(e){}
+}
+['touchend','pointerup','click','keydown'].forEach(function(ev){ document.addEventListener(ev,unlockAudio,true); });
 
 /* ---------- test hook: load a vocal sample for the witch wave ---------- */
 $('vfile').addEventListener('change',function(){
