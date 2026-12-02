@@ -58,6 +58,12 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
   transform-origin:50% 100%;animation:bob 2.6s ease-in-out infinite}
 .en.boss .blob svg{animation-duration:3.4s}
 .en:nth-child(2) .blob svg{animation-delay:-.9s}.en:nth-child(3) .blob svg{animation-delay:-1.7s}
+.en:nth-child(4) .blob svg{animation-delay:-.4s}.en:nth-child(5) .blob svg{animation-delay:-2.1s}
+/* swarm wave: 5 small mobs in a row; the weak label drops its text to fit */
+#enemies:has(.mob){gap:2px}
+.en.mob{--s:min(86cqw,(100cqh - 48px)*.62,170px)}
+.en.mob .top{gap:3px}.en.mob .cd{padding:1px 5px}.en.mob .weak{font-size:0}
+.en.mob .info{width:96%}.en.mob .hp{font-size:0}.en.mob .hp b{margin:0}
 @keyframes bob{50%{transform:translateY(-3%) scaleY(.97)}}
 .en.soon .blob svg{animation:tremble .18s linear infinite}
 @keyframes tremble{25%{transform:translateX(-2%)}75%{transform:translateX(2%)}}
@@ -333,7 +339,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 'use strict';
 /* colors: 0 火 / 1 水 / 2 木 / 3 光 / 4 闇, 5 = rainbow (chain gem) */
 var COLS=7, ROWS=8, RAINBOW=5, STEP=28, MAXLV=6, MAXCH=18;
-var NC=3;
+var NC=3, PAL=[0,1,2];   // PAL: the gem colors this stage uses (NC = PAL.length)
 var WEAK=[1,2,0,4,3];            // enemy of color i takes double damage from WEAK[i]
 var COST={swap:6,row:9,col:9,bar:12,paint:8,rb:0};
 var $=function(id){return document.getElementById(id)};
@@ -361,33 +367,39 @@ var S={stage:1,nc:3,waves:[[]],wave:0,enemies:[],target:0,hits:0,whits:[0],used:
 for(var i=0;i<18;i++) segs.appendChild(document.createElement('i'));
 for(var j=0;j<COLS;j++){ var pc=document.createElement('div'); pc.className='col'; prev.appendChild(pc); }
 
-function rnd(){return Math.random()*NC|0}
+function rnd(){return PAL[Math.random()*NC|0]}
 function r5(){return Math.random()*5|0}
 function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
 
 /* ---------- stages ---------- */
 function E(color,hp,cd,boss){return {color:color,hp:hp,maxhp:hp,cd:cd,cdMax:cd,boss:!!boss}}
-function pickColor(nc,avoid){ var c; do{ c=Math.random()*nc|0; }while(c===avoid&&nc>1); return c; }
-/* stages 1-3: 3 colors, 3 waves. stage 4+: 5 colors, 5 waves. last wave is the boss. */
+/* enemy colors: only ones whose weakness shows up on the board */
+function pickColor(ec,avoid){ var c; do{ c=ec[Math.random()*ec.length|0]; }while(c===avoid&&ec.length>1); return c; }
+/* stages 1-3: 3 colors, 3 waves. stage 4+: 4 of the 5 colors, 5 waves. last wave is the boss.
+   from stage 2 the wave before the boss is a swarm: 5 weak mobs that wait 5 turns, then all hit at once. */
 function makeStage(n){
-  var nc=n<=3?3:5, W=n<=3?3:5;
+  var pal=n<=3?[0,1,2]:[0,1,2,3,4], W=n<=3?3:5;
+  if(n>3) pal.splice(Math.random()*5|0,1);
+  var nc=pal.length, ec=[0,1,2,3,4].filter(function(c){ return pal.indexOf(WEAK[c])>=0; });
   var base=n<=5?[300,380,460,520,600][n-1]:600*Math.pow(1.12,n-5);
   var r10=function(v){return Math.round(v/10)*10};
   var waves=[];
   for(var w=0;w<W;w++){
     var list=[], k=1+0.15*w, c=-1, i;
     if(w===W-1){
-      var bc=pickColor(nc,-1);
-      if(n>=2) list.push(E(pickColor(nc,bc),r10(base*0.7*k),3));
+      var bc=pickColor(ec,-1);
+      if(n>=2) list.push(E(pickColor(ec,bc),r10(base*0.7*k),3));
       list.push(E(bc,r10(base*4),n===1?3:2,true));
-      if(n>=2) list.push(E(pickColor(nc,bc),r10(base*0.7*k),3));
+      if(n>=2) list.push(E(pickColor(ec,bc),r10(base*0.7*k),3));
+    }else if(n>=2&&w===W-2){
+      for(i=0;i<5;i++){ c=pickColor(ec,c); var m=E(c,r10(base*0.45*k),5); m.mob=true; list.push(m); }
     }else{
       var cnt=(w<2||n===1)?2:3;
-      for(i=0;i<cnt;i++){ c=pickColor(nc,c); list.push(E(c,r10(base*k),i%2===0?3:(n===1?4:2))); }
+      for(i=0;i<cnt;i++){ c=pickColor(ec,c); list.push(E(c,r10(base*k),i%2===0?3:(n===1?4:2))); }
     }
     waves.push(list);
   }
-  return {nc:nc,waves:waves};
+  return {nc:nc,pal:pal,waves:waves};
 }
 var FMULT=[1,2,2.5,3];
 function liveRows(){ return S.lock?ROWS-1:ROWS; }   // the bottom row is shut while fever runs
@@ -436,7 +448,7 @@ function buildEnemies(enter){
   var h='';
   S.enemies.forEach(function(e,i){
     var w=WEAK[e.color];
-    h+='<button type="button" class="en c'+e.color+(e.boss?' boss':'')+(enter?' enter':'')+'" data-i="'+i+'">'
+    h+='<button type="button" class="en c'+e.color+(e.boss?' boss':'')+(e.mob?' mob':'')+(enter?' enter':'')+'" data-i="'+i+'">'
       +'<span class="top"><span class="cd">あと<b></b></span><span class="weak c'+w+'">弱点'+SHAPE[w]+'</span></span>'
       +'<span class="blob">'+(e.boss?BOSS:BLOB)+'</span><span class="shadow"></span>'
       +'<span class="info"><span class="hp"><b></b>/'+e.maxhp+'</span><span class="bar"><i></i></span></span></button>';
@@ -980,10 +992,10 @@ function groupOf(g){
 var palNC=-1, palFrom=-1;
 function buildPal(){
   var pal=$('pal'), from=grp[0].color;
-  if(palNC===NC&&palFrom===from) return;
-  palNC=NC; palFrom=from;
+  if(palNC===PAL.join()&&palFrom===from) return;
+  palNC=PAL.join(); palFrom=from;
   var h='';
-  for(var c=0;c<NC;c++) h+='<button class="pc c'+c+'" type="button" data-c="'+c+'"'+(c===from?' disabled':'')+' aria-label="この色にする"><span class="in">'+SHAPE[c]+'</span></button>';
+  PAL.forEach(function(c){ h+='<button class="pc c'+c+'" type="button" data-c="'+c+'"'+(c===from?' disabled':'')+' aria-label="この色にする"><span class="in">'+SHAPE[c]+'</span></button>'; });
   pal.innerHTML=h+'<button class="pc x" type="button" data-c="-1">やめる</button>';
 }
 function paintTo(col){
@@ -1277,8 +1289,8 @@ function resolve(){
 /* ---------- stage flow ---------- */
 function startStage(n){
   var d=makeStage(n);
-  NC=d.nc;
-  S={stage:n,nc:d.nc,waves:d.waves,wave:0,enemies:d.waves[0],target:0,hits:0,whits:d.waves.map(function(){return 0}),
+  PAL=d.pal; NC=PAL.length;
+  S={stage:n,nc:d.nc,pal:d.pal,waves:d.waves,wave:0,enemies:d.waves[0],target:0,hits:0,whits:d.waves.map(function(){return 0}),
      used:0,fever:0,flv:0,best:0,c18:0,charge:6,stock:0,bar:0,over:null};
   setMarks();
   chain=[]; dragging=false; skill=null; pick=null; grp=null; busy=false;
@@ -1300,7 +1312,7 @@ window.addEventListener('resize',function(){ layout(); if(msgCur) showMsg(); });
 /* ---------- boot (keeps the game across a republish) ---------- */
 function start(d){
   if(d&&d.S&&typeof d.S.stage==='number'&&Array.isArray(d.S.waves)&&d.S.waves[d.S.wave]&&Array.isArray(d.S.whits)&&d.S.nc&&d.cells){
-    S=d.S; NC=S.nc; S.enemies=S.waves[S.wave]; if(typeof S.flv!=='number') S.flv=S.fever>0?1:0; setMarks();
+    S=d.S; if(!Array.isArray(S.pal)) S.pal=[0,1,2,3,4].slice(0,S.nc); PAL=S.pal; NC=PAL.length; S.enemies=S.waves[S.wave]; if(typeof S.flv!=='number') S.flv=S.fever>0?1:0; setMarks();
     build(d.cells); newQueue(d.queue); buildEnemies(); hud(); refresh();
   }else{
     startStage(d&&d.S&&d.S.stage>0?d.S.stage:1);
