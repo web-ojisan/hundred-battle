@@ -390,7 +390,9 @@ function pickColor(ec,avoid){ var c; do{ c=ec[Math.random()*ec.length|0]; }while
    from stage 2 the wave before the boss is a swarm: 5 weak mobs that wait 5 turns, then all hit at once. */
 function makeStage(n){
   var pal=n<=3?[0,1,2]:[0,1,2,3,4], W=n<=3?3:5;
-  if(n>3) pal.splice(Math.random()*5|0,1);
+  // the boss color is decided first: its gems (barrier / bombs) and its weakness gems must always be on the board
+  var bc=n<=3?pal[Math.random()*3|0]:Math.random()*5|0;
+  if(n>3){ var drop=pal.filter(function(c){ return c!==bc&&c!==WEAK[bc]; }); pal.splice(pal.indexOf(drop[Math.random()*drop.length|0]),1); }
   var nc=pal.length, ec=[0,1,2,3,4].filter(function(c){ return pal.indexOf(WEAK[c])>=0; });
   var base=n<=5?[300,380,460,520,600][n-1]:600*Math.pow(1.12,n-5);
   var r10=function(v){return Math.round(v/10)*10};
@@ -398,7 +400,6 @@ function makeStage(n){
   for(var w=0;w<W;w++){
     var list=[], k=1+0.15*w, c=-1, i;
     if(w===W-1){
-      var bc=pickColor(ec.filter(function(c){ return pal.indexOf(c)>=0; }),-1);   // boss color is always on the board (its bombs sit on it)
       if(n>=2) list.push(E(pickColor(ec,bc),r10(base*0.7*k),3));
       list.push(E(bc,r10(base*4),n===1?3:2,true));
       if(n>=2) list.push(E(pickColor(ec,bc),r10(base*0.7*k),3));
@@ -1411,7 +1412,10 @@ window.addEventListener('resize',function(){ layout(); if(msgCur) showMsg(); });
 /* ---------- boot (keeps the game across a republish) ---------- */
 function start(d){
   if(d&&d.S&&typeof d.S.stage==='number'&&Array.isArray(d.S.waves)&&d.S.waves[d.S.wave]&&Array.isArray(d.S.whits)&&d.S.nc&&d.cells){
-    S=d.S; if(!Array.isArray(S.pal)) S.pal=[0,1,2,3,4].slice(0,S.nc); PAL=S.pal; NC=PAL.length; S.enemies=S.waves[S.wave]; if(typeof S.flv!=='number') S.flv=S.fever>0?1:0; setMarks();
+    S=d.S; if(!Array.isArray(S.pal)) S.pal=[0,1,2,3,4].slice(0,S.nc);
+    // older saves could leave out the boss color or its weakness: put them back on the board
+    S.waves[S.waves.length-1].forEach(function(e){ if(e.boss) [e.color,WEAK[e.color]].forEach(function(c){ if(S.pal.indexOf(c)<0) S.pal.push(c); }); });
+    S.nc=S.pal.length; PAL=S.pal; NC=PAL.length; S.enemies=S.waves[S.wave]; if(typeof S.flv!=='number') S.flv=S.fever>0?1:0; setMarks();
     build(d.cells);
     (d.bombs||[]).forEach(function(b){ var g=grid[b[0]]&&grid[b[0]][b[1]]; if(g&&g.color!==RAINBOW){ g.bomb=b[2]; g.bcol=b[3]; drawBomb(g); } });
     newQueue(d.queue); buildEnemies(); hud(); refresh();
