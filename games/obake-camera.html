@@ -135,11 +135,8 @@ body.battle #hud{display:flex}
 
   <div class="ov" id="bookOv"><div class="card"><h2>おばけずかん</h2><div class="book" id="book"></div><button class="close" data-close>とじる</button></div></div>
   <div class="ov" id="setOv"><div class="card"><h2>せってい</h2>
-    <label class="row">ジャイロ（タブレットをうごかして見まわす）<input type="checkbox" id="optGyro"></label>
     <label class="row">ひだりききモード（ボタンを左右いれかえ）<input type="checkbox" id="optLeft"></label>
-    <label class="row">ジャイロのうごきを はんてん<input type="checkbox" id="optInv"></label>
-    <p class="note" id="gyroStat">ジャイロ：まだ つかっていません</p>
-    <p class="note">カメラモードでは、ゆびで スワイプしても 見まわせます。ジャイロは このページを タブレットのブラウザで ちょくせつ（https で）ひらいたときに うごきます。</p>
+    <p class="note">カメラモードでは、ゆびを うごかした ほうへ カメラが むきます。</p>
     <button class="close" data-close>とじる</button></div></div>
   <div class="ov on" id="title"><div class="card">
     <h1>おばけカメラ<br>たんけんたい</h1>
@@ -199,7 +196,7 @@ const sfx={
 };
 
 /* state */
-const st={scene:'genkan',prev:'genkan',mode:'walk',cx:1300,cy:450,tcx:1300,tcy:450,zoom:1,tz:1,focus:0,gyro:false,inv:false,got:false,busy:false,battle:null,life:3};
+const st={scene:'genkan',prev:'genkan',mode:'walk',cx:1300,cy:450,tcx:1300,tcy:450,zoom:1,tz:1,focus:0,full:-1e9,frz:0,busy:false,battle:null,life:3};
 let w=0,h=0,s0=1;
 const lensR=()=>Math.min(w*.46,h*.42);
 function size(){w=stage.clientWidth;h=stage.clientHeight;s0=Math.max(h/900,w/2400);$('portrait').style.display=h>w*1.1?'block':'none';document.documentElement.style.setProperty('--r',Math.round(lensR())+'px')}
@@ -262,51 +259,37 @@ function setMode(m){
 $('modeBtn').onclick=()=>setMode(st.mode==='cam'?'walk':'cam');
 $('center').onclick=()=>{st.tcx=SC[st.scene].view;st.tcy=450};
 
-/* drag */
+/* drag：最初に触れた指だけでカメラを動かす。指を動かした方向へ視点が向く */
 let drag=null;
-stage.addEventListener('pointerdown',e=>{if(st.mode==='cam')drag={x:e.clientX,y:e.clientY}});
-addEventListener('pointermove',e=>{if(!drag)return;const s=s0*st.zoom;st.tcx-=(e.clientX-drag.x)/s*1.2;st.tcy-=(e.clientY-drag.y)/s*1.2;drag={x:e.clientX,y:e.clientY}});
-addEventListener('pointerup',()=>drag=null);addEventListener('pointercancel',()=>drag=null);
+stage.addEventListener('pointerdown',e=>{if(st.mode==='cam'&&!drag)drag={id:e.pointerId,x:e.clientX,y:e.clientY}});
+addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;
+ if(performance.now()>=st.frz){const s=s0*st.zoom;st.tcx+=(e.clientX-drag.x)/s*1.2;st.tcy+=(e.clientY-drag.y)/s*1.2}
+ drag.x=e.clientX;drag.y=e.clientY});
+const endDrag=e=>{if(drag&&e.pointerId===drag.id)drag=null};
+addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);
 
-/* gyro */
-let lastM=0;
-function onMotion(e){
- const r=e.rotationRate;if(!r||r.beta==null)return;
- if(!st.got){st.got=true;$('gyroStat').textContent='ジャイロ：うごいています'}
- const now=performance.now(),dt=Math.min(.1,(now-(lastM||now))/1000);lastM=now;
- if(!st.gyro||st.mode!=='cam')return;
- let a=(screen.orientation&&screen.orientation.angle!=null)?screen.orientation.angle:(window.orientation||0);a=((a%360)+360)%360;
- let yaw,pit;
- if(a===90){yaw=-r.beta;pit=-r.gamma}else if(a===270){yaw=r.beta;pit=r.gamma}else if(a===180){yaw=r.gamma;pit=-r.beta}else{yaw=-r.gamma;pit=r.beta}
- const k=st.inv?-1:1;st.tcx+=yaw*dt*14*k;st.tcy-=pit*dt*12*k;
-}
-async function enableGyro(){
- try{if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){const p=await DeviceMotionEvent.requestPermission();if(p!=='granted')throw 0}
-  addEventListener('devicemotion',onMotion);st.gyro=true;$('optGyro').checked=true;
-  setTimeout(()=>{if(!st.got)$('gyroStat').textContent='ジャイロ：この画面では つかえないみたい（スワイプで あそべます）'},1500);
- }catch(e){st.gyro=false;$('optGyro').checked=false;$('gyroStat').textContent='ジャイロ：つかえませんでした（スワイプで あそべます）'}
-}
-$('optGyro').onchange=e=>{if(e.target.checked)enableGyro();else st.gyro=false};
 $('optLeft').onchange=e=>body.classList.toggle('lefty',e.target.checked);
-$('optInv').onchange=e=>st.inv=e.target.checked;
 
 let tT=0;
 function toast(html,ms=2800){const t=$('toast');t.innerHTML=html;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),ms)}
 const toScreen=(x,y)=>{const s=s0*st.zoom;return[w/2+(x-st.cx)*s,h/2+(y-st.cy)*s]};
 function aim(g,sc){return[g.gx,g.gy+(g.fy-.5)*GHH*sc]}
 
-/* shutter */
-$('shutter').onclick=()=>{
+/* shutter：押した瞬間に判定。直前 GRACE 秒以内にピントが満タンなら成功。押したらカメラを一瞬止める */
+const GRACE=.2,FREEZE=.15;
+$('shutter').addEventListener('pointerdown',e=>{
+ e.preventDefault();
  if(st.mode!=='cam')return;
+ const now=performance.now();st.frz=now+FREEZE*1000;st.tcx=st.cx;st.tcy=st.cy;
  sfx.shutter();const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
  const b=st.battle;
  if(!b){toast('なにも うつらなかった…',1600);return}
- if(st.focus>=1){
-  const big=b.z>.72,dm=big?2:1;b.hp=Math.max(0,b.hp-dm);b.z=Math.max(0,b.z-.42);b.g.surp=.6;st.focus=0;sfx.hit();hud();
+ if(st.focus>=1||now-st.full<=GRACE*1000){
+  const big=b.z>.72,dm=big?2:1;b.hp=Math.max(0,b.hp-dm);b.z=Math.max(0,b.z-.42);b.g.surp=.6;st.focus=0;st.full=-1e9;sfx.hit();hud();
   if(b.hp<=0){endBattle(true);return}
   toast(big?'<b>シャッターチャンス！</b>こうか ばつぐん！':'<b>ショット！</b>',1300);
  }else{sfx.oops();toast('ブレちゃった！ わっかに いれて じーっと…',1500)}
-};
+});
 function updCount(){$('cnt').textContent=GH.filter(g=>g.done).length+'/9'}
 
 $('bookBtn').onclick=()=>{
@@ -317,7 +300,7 @@ $('setBtn').onclick=()=>$('setOv').classList.add('on');
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.ov').classList.remove('on'));
 $('startBtn').onclick=async()=>{
  try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
- $('title').classList.remove('on');await enableGyro();
+ $('title').classList.remove('on');
  toast('<b>よるの がっこうに しのびこんだ</b>かんばんを タップして すすもう',3600);
 };
 $('againBtn').onclick=()=>{GH.forEach(g=>g.done=false);updCount();$('end').classList.remove('on');setMode('walk');load('genkan')};
@@ -329,7 +312,7 @@ function frame(now){
  st.zoom+=(st.tz-st.zoom)*Math.min(1,dt*8);
  const s=s0*st.zoom,hw=w/2/s,hh=h/2/s;
  st.tcx=cl(st.tcx,hw,2400-hw);st.tcy=cl(st.tcy,hh,900-hh);
- st.cx+=(st.tcx-st.cx)*Math.min(1,dt*10);st.cy+=(st.tcy-st.cy)*Math.min(1,dt*10);
+ if(now>=st.frz){st.cx+=(st.tcx-st.cx)*Math.min(1,dt*10);st.cy+=(st.tcy-st.cy)*Math.min(1,dt*10)}
  st.cx=cl(st.cx,hw,2400-hw);st.cy=cl(st.cy,hh,900-hh);
  pano.style.transform=`translate(${w/2-st.cx*s}px,${h/2-st.cy*s}px) scale(${s})`;
  const b=st.battle;let lock=false;const dir=$('dir');
@@ -352,6 +335,7 @@ function frame(now){
  const was=st.focus>=1;
  st.focus=cl(st.focus+(lock?dt/EASY.lockT:-dt*EASY.unlock),0,1);
  if(!was&&st.focus>=1)sfx.lock();
+ if(st.focus>=1)st.full=now;
  const ch=b&&b.z>.72;$('ringLbl').textContent=ch?'ちかい！チャンス！':'いまだ！';$('prog').setAttribute('stroke',ch?'#ffb347':'#ff7eb6');
  $('prog').setAttribute('stroke-dashoffset',(276.5*(1-st.focus)).toFixed(1));
  $('ring').classList.toggle('lock',lock);$('ringLbl').classList.toggle('on',st.focus>=1);
