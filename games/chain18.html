@@ -10,7 +10,7 @@
 <style>
 :root{
   /* layout: one-screen column. Enemies on top, the chain counter + 18-segment gauge is the loud part, board fills the rest. */
-  --bg:#0d1b26; --panel:#15293a; --line:#24415a; --ink:#e9f1f5; --muted:#8aa3b3; --gold:#ffe27a;
+  --bg:#0d1b26; --panel:#15293a; --line:#24415a; --ink:#e9f1f5; --muted:#8aa3b3; --gold:#ffe27a; --pk:#ff9ad5;
   --g0:#ff6f6f; --g1:#5aa9ff; --g2:#4fd67a; --g3:#ffcf3d; --g4:#b78cff;
   --c:var(--muted);
   --display:"Unbounded",system-ui,sans-serif;
@@ -181,13 +181,23 @@ body.skill #board{box-shadow:0 0 0 2px var(--ink)}
 .charge .bar{flex:1;height:5px;border-radius:3px;background:var(--panel);overflow:hidden}
 .charge .bar i{display:block;height:100%;background:var(--g2);border-radius:3px;transition:width .3s}
 .charge b{font-family:var(--display);font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
-.srow{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.srow{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
 .sk{font-size:11px;white-space:nowrap;padding:7px 2px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.25}
 .sk small{font-family:var(--display);font-weight:500;font-size:9px;color:var(--muted)}
 .sk:disabled{opacity:.38;cursor:default}
 .sk.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .sk.active small{color:var(--bg)}
 .rbk:not(:disabled):not(.active){border-color:var(--gold);color:var(--gold)}
+.pnt:not(:disabled):not(.active){border-color:var(--pk);color:var(--pk)}
+/* いろかえ: while a group is picked the skill buttons give way to the color palette */
+body.palette #srow{display:none}
+#pal{display:none}
+body.palette #pal{display:grid}
+.pc{padding:5px 2px;border-radius:12px;display:flex;align-items:center;justify-content:center;border-color:var(--line)}
+.pc .in{width:26px;height:26px;display:block}
+.pc .in svg{width:100%;height:100%;display:block}
+.pc:disabled{opacity:.3;cursor:default}
+.pc.x{font-size:11px;color:var(--muted)}
 body.barrier #board{box-shadow:0 0 0 2px #7fd8ff,0 0 18px rgba(127,216,255,.45)}
 .en.guard{animation:guard .55s}
 @keyframes guard{35%{transform:translateY(8px);filter:drop-shadow(0 0 10px #7fd8ff) brightness(.8)}100%{transform:none}}
@@ -243,6 +253,8 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   .srow{flex:1;grid-template-columns:1fr;grid-auto-rows:1fr;gap:8px}
   .sk{font-size:12px;white-space:normal;justify-content:center;border-radius:14px}
   .sk small{font-size:11px}
+  .pc .in{width:min(60%,56px);height:auto;aspect-ratio:1}
+  .pc.x{font-size:12px}
 }
 @media (orientation:landscape) and (min-width:700px){
   .app{max-width:1280px;display:grid;column-gap:24px;row-gap:8px;
@@ -302,13 +314,15 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 
   <section class="skills">
     <div class="charge"><span>スキルチャージ</span><div class="bar"><i id="chbar"></i></div><b id="chn">0/18</b></div>
-    <div class="srow">
+    <div class="srow" id="srow">
       <button class="sk" id="sk-swap" type="button" data-skill="swap">入れ替え<small>6</small></button>
       <button class="sk" id="sk-row" type="button" data-skill="row">横スライド<small>→ 9</small></button>
       <button class="sk" id="sk-col" type="button" data-skill="col">縦スライド<small>↓ 9</small></button>
       <button class="sk" id="sk-bar" type="button" data-skill="bar">バリア<small>12</small></button>
+      <button class="sk pnt" id="sk-paint" type="button" data-skill="paint">いろかえ<small>8</small></button>
       <button class="sk rbk" id="sk-rb" type="button" data-skill="rb">虹ジェム化<small id="stockN">0/1</small></button>
     </div>
+    <div class="srow" id="pal" aria-label="いろかえの色"></div>
   </section>
 </main>
 <div id="vname" role="status"></div>
@@ -321,7 +335,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 var COLS=7, ROWS=8, RAINBOW=5, STEP=28, MAXLV=6, MAXCH=18;
 var NC=3;
 var WEAK=[1,2,0,4,3];            // enemy of color i takes double damage from WEAK[i]
-var COST={swap:6,row:9,col:9,bar:12,rb:0};
+var COST={swap:6,row:9,col:9,bar:12,paint:8,rb:0};
 var $=function(id){return document.getElementById(id)};
 var board=$('board'), wrap=$('wrap'), poly=$('poly'), segs=$('segs'), prev=$('prev'), enemiesEl=$('enemies');
 var root=document.documentElement;
@@ -341,7 +355,7 @@ var BLOB='<svg viewBox="0 0 100 100">'+BODY+FACE+'</svg>';
 var BOSS='<svg viewBox="0 0 100 100"><polygon points="24,26 12,0 40,16" fill="currentColor"/><polygon points="76,26 88,0 60,16" fill="currentColor"/>'+BODY+FACE+'</svg>';
 
 var grid=[], queue=[], cell=0, chain=[], busy=false, dragging=false, muted=false, ac=null;
-var skill=null, pick=null;
+var skill=null, pick=null, grp=null;   // grp: the group いろかえ will recolor
 var S={stage:1,nc:3,waves:[[]],wave:0,enemies:[],target:0,hits:0,whits:[0],used:0,fever:0,flv:0,best:0,c18:0,charge:6,stock:0,bar:0,over:null};
 
 for(var i=0;i<18;i++) segs.appendChild(document.createElement('i'));
@@ -391,8 +405,9 @@ function syncLock(){
 function flvNow(){ return S.fever>0&&!S.over?Math.max(1,S.flv||1):0; }
 function TH(){ return S.nc===3?10:8; }      // chain length that earns one rainbow-convert
 function canUse(k){ return k==='rb'?S.stock>=1:k==='bar'?S.bar>0||S.charge>=COST.bar:S.charge>=COST[k]; }
-// colors a barrier blocks: the chain's gem color; a rainbow-only chain blocks every color
+// colors a barrier blocks: the chain's gem color; any rainbow in the chain blocks every color
 function barColors(list){
+  if(list.some(function(g){return g.color===RAINBOW})) return [0,1,2,3,4];
   var cs=[]; list.forEach(function(g){ if(g.color!==RAINBOW&&cs.indexOf(g.color)<0) cs.push(g.color); });
   return cs.length?cs:[0,1,2,3,4];
 }
@@ -596,15 +611,16 @@ function hintText(n){
   return '敵をタップでねらいを変える';
 }
 /* ---------- skill message band ---------- */
-var MSGC={rb:'var(--gold)',bar:'#7fd8ff',swap:'var(--ink)',row:'var(--ink)',col:'var(--ink)'};
+var MSGC={paint:'var(--pk)',rb:'var(--gold)',bar:'#7fd8ff',swap:'var(--ink)',row:'var(--ink)',col:'var(--ink)'};
 var msgOne=null, msgT=0, msgCur='';
 function skillMsg(){
   if(skill==='rb') return {k:'rb',t:'虹ジェムにする1個をタップ'};
+  if(skill==='paint') return {k:'paint',t:grp?'何色にする？（'+grp.length+'個）':'色を変えるジェムをタップ'};
   if(skill==='swap') return {k:'swap',t:pick?'となりのジェムをタップ':'入れ替える1個目をタップ'};
   if(skill==='row') return {k:'row',t:'ずらす段のジェムをタップ'};
   if(skill==='col') return {k:'col',t:'ずらす列のジェムをタップ'};
   if(S.bar&&chain.length) return {k:'bar',t:'バリア：'+(barColors(chain).length>1?'すべての色':'この色')+'の攻撃を防ぐ'};
-  if(S.bar) return {k:'bar',t:'バリアON　消した色の攻撃を防ぐ'};
+  if(S.bar) return {k:'bar',t:'バリアON　消した色の攻撃を防ぐ（虹入りは全色）'};
   return null;
 }
 function placeMsg(){
@@ -640,7 +656,7 @@ function refresh(){
   for(var r=0;r<ROWS;r++) for(var c=0;c<COLS;c++){
     var g=grid[r][c]; if(!g) continue;
     var inChain=chain.indexOf(g)>=0;
-    g.el.classList.toggle('sel',inChain||g===pick);
+    g.el.classList.toggle('sel',inChain||g===pick||(!!grp&&grp.indexOf(g)>=0));
     g.el.classList.toggle('dim',dragging&&!inChain&&!!last&&!match(last,g));
   }
   drawPath();
@@ -654,7 +670,9 @@ function refresh(){
   document.body.classList.toggle('barrier',!!S.bar);
   $('sk-bar').classList.toggle('active',!!S.bar);
   $('sk-bar').disabled=!!S.over||!canUse('bar');
-  ['swap','row','col','rb'].forEach(function(k){
+  document.body.classList.toggle('palette',!!grp);
+  if(grp) buildPal();
+  ['swap','row','col','paint','rb'].forEach(function(k){
     var b=$('sk-'+k);
     b.classList.toggle('active',skill===k);
     b.disabled=!!S.over||(!canUse(k)&&skill!==k);
@@ -937,15 +955,61 @@ $('vfile').addEventListener('change',function(){
   }).catch(function(){ nm.textContent='この形式は読めませんでした。WAVかMP3で試してください'; });
 });
 
-/* ---------- skills: move gems, never recolor them ---------- */
+/* ---------- skills: move gems; only 虹ジェム化 and いろかえ recolor them ---------- */
 function spend(name){
-  S.charge-=COST[name]; skill=null; pick=null; busy=true;
+  S.charge-=COST[name]; skill=null; pick=null; grp=null; busy=true;
   tone(6); setTimeout(function(){tone(9)},70);
   hud(); refresh();
   wait(320).then(function(){ ensureMoves(); busy=false; refresh(); });
 }
+/* いろかえ: the same-color gems linked to g the way a chain links them (8 directions), nearest first */
+function groupOf(g){
+  var R=liveRows(), out=[g], seen={}; seen[g.r*COLS+g.c]=1;
+  for(var i=0;i<out.length;i++){
+    var p=out[i];
+    for(var dr=-1;dr<=1;dr++) for(var dc=-1;dc<=1;dc++){
+      var rr=p.r+dr, cc=p.c+dc;
+      if(rr<0||cc<0||rr>=R||cc>=COLS) continue;
+      var q=grid[rr][cc], k=rr*COLS+cc;
+      if(!q||seen[k]||q.color!==g.color) continue;
+      seen[k]=1; out.push(q);
+    }
+  }
+  return out;
+}
+var palNC=-1, palFrom=-1;
+function buildPal(){
+  var pal=$('pal'), from=grp[0].color;
+  if(palNC===NC&&palFrom===from) return;
+  palNC=NC; palFrom=from;
+  var h='';
+  for(var c=0;c<NC;c++) h+='<button class="pc c'+c+'" type="button" data-c="'+c+'"'+(c===from?' disabled':'')+' aria-label="この色にする"><span class="in">'+SHAPE[c]+'</span></button>';
+  pal.innerHTML=h+'<button class="pc x" type="button" data-c="-1">やめる</button>';
+}
+function paintTo(col){
+  var list=grp;
+  list.forEach(function(g,i){
+    g.color=col; g.lv=1;
+    setTimeout(function(){
+      g.el.className='gem c'+col; g.el.firstChild.innerHTML=SHAPE[col];
+      g.el.classList.add('born'); tone(Math.min(18,i+3));
+    },Math.min(i*25,260));
+  });
+  spend('paint');
+}
+$('pal').addEventListener('click',function(e){
+  var b=e.target.closest('.pc'); audio();
+  if(!b||b.disabled||busy||!grp) return;
+  var col=+b.getAttribute('data-c');
+  if(col<0){ grp=null; palNC=-1; tone(3,true); refresh(); return; }
+  paintTo(col);
+});
 function useSkill(g){
   var r=g.r, c=g.c, i, lastG;
+  if(skill==='paint'){
+    if(g.color===RAINBOW) return;
+    grp=groupOf(g); palNC=-1; tone(3,true); refresh(); return;
+  }
   if(skill==='rb'){
     if(g.color===RAINBOW) return;
     g.color=RAINBOW; g.lv=1; g.el.className='gem c'+RAINBOW; g.el.firstChild.innerHTML=gemHTML(RAINBOW,1);
@@ -984,11 +1048,11 @@ Array.prototype.slice.call(document.querySelectorAll('.sk')).forEach(function(b)
     if(k==='bar'){
       // arming pays up front; tapping again before the chain cancels and refunds
       if(S.bar){ S.bar=0; S.charge+=COST.bar; tone(3,true); }
-      else if(canUse('bar')){ S.bar=1; S.charge-=COST.bar; skill=null; pick=null; tone(6); setTimeout(function(){tone(10)},70); }
+      else if(canUse('bar')){ S.bar=1; S.charge-=COST.bar; skill=null; pick=null; grp=null; tone(6); setTimeout(function(){tone(10)},70); }
       hud(); refresh(); return;
     }
-    if(skill===k){ skill=null; pick=null; }
-    else if(canUse(k)){ skill=k; pick=null; }
+    if(skill===k){ skill=null; pick=null; grp=null; }
+    else if(canUse(k)){ skill=k; pick=null; grp=null; }
     refresh();
   });
 });
@@ -1217,7 +1281,7 @@ function startStage(n){
   S={stage:n,nc:d.nc,waves:d.waves,wave:0,enemies:d.waves[0],target:0,hits:0,whits:d.waves.map(function(){return 0}),
      used:0,fever:0,flv:0,best:0,c18:0,charge:6,stock:0,bar:0,over:null};
   setMarks();
-  chain=[]; dragging=false; skill=null; pick=null; busy=false;
+  chain=[]; dragging=false; skill=null; pick=null; grp=null; busy=false;
   build(null); newQueue(null); buildEnemies(); hud(); refresh();
 }
 $('overB').addEventListener('click',function(){ audio(); startStage(S.stage+1); });
