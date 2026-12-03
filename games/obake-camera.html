@@ -135,11 +135,8 @@ body.battle #hud{display:flex}
 
   <div class="ov" id="bookOv"><div class="card"><h2>おばけずかん</h2><div class="book" id="book"></div><button class="close" data-close>とじる</button></div></div>
   <div class="ov" id="setOv"><div class="card"><h2>せってい</h2>
-    <label class="row">ジャイロ（タブレットをうごかして見まわす）<input type="checkbox" id="optGyro"></label>
     <label class="row">ひだりききモード（ボタンを左右いれかえ）<input type="checkbox" id="optLeft"></label>
-    <label class="row">ジャイロのうごきを はんてん<input type="checkbox" id="optInv"></label>
-    <p class="note" id="gyroStat">ジャイロ：まだ つかっていません</p>
-    <p class="note">カメラモードでは、ゆびで スワイプしても 見まわせます。ジャイロは このページを タブレットのブラウザで ちょくせつ（https で）ひらいたときに うごきます。</p>
+    <p class="note">カメラモードでは、ゆびを うごかした ほうへ カメラが むきます。</p>
     <button class="close" data-close>とじる</button></div></div>
   <div class="ov on" id="title"><div class="card">
     <h1>おばけカメラ<br>たんけんたい</h1>
@@ -167,7 +164,9 @@ SC.genkan={name:'しょうこうぐち',view:1300,img:'img/obake-camera/bg-genka
 for(const k in SC)if(!SC[k].img)SC[k].img=`img/obake-camera/bg-${k}.jpg`;
 const GHH=400;
 /* おばけの動きやすさ調整（小さいほど ゆっくり・やさしい） */
-const EASY={sway:.55,swayFq:.5,dash:.55,dashGap:2,dashLerp:2.2,near:.85,lockR:1.4,lockT:.5,unlock:.5};
+const EASY={sway:.55,swayFq:.5,dash:.55,dashGap:2,dashLerp:2.2,near:.85,lockR:1.4,lockT:.5,unlock:.5,
+ /* rushAt まで近づいたら rush 倍の速さで一気にせまる（クリティカルの黄色 .72 より手前で始まる） */
+ rushAt:.55,rush:4};
 const GH=[
  {id:'robe',scene:'rouka1',name:'かみの ながい おんな',ar:.773,fy:.17,hp:4,sp:.085,sw:240,dash:260,fq:1.6},
  {id:'twin',scene:'kyo1',name:'ツインテールの こ',ar:.765,fy:.25,hp:3,sp:.10,sw:180,dash:220,fq:2.2},
@@ -183,9 +182,9 @@ GH.forEach(g=>{g.done=false;g.gx=0;g.gy=0;g.surp=0});
 const PLACE=Object.fromEntries(Object.entries(SC).map(([k,v])=>[k,v.name]));
 
 /* sound */
-let ac=null;
-function tone(f,d,type='sine',v=.15,at=0){if(!ac)return;try{const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
-function noise(d,v=.25){if(!ac)return;try{const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length);const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=v;s.buffer=b;s.connect(g).connect(ac.destination);s.start()}catch(e){}}
+let ac=null,rain=null;
+function tone(f,d,type='sine',v=.15,at=0){if(!ac)return;try{const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(rain?rain.fx:ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+function noise(d,v=.25){if(!ac)return;try{const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length);const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=v;s.buffer=b;s.connect(g).connect(rain?rain.fx:ac.destination);s.start()}catch(e){}}
 const sfx={
  shutter(){noise(.09,.35);tone(1800,.04,'square',.06)},
  win(){[523,659,784,1047].forEach((f,i)=>tone(f,.4,'sine',.12,i*.13))},
@@ -195,11 +194,48 @@ const sfx={
  mode(){tone(660,.07,'sine',.08)},
  boo(){noise(.35,.3);tone(110,.5,'sawtooth',.12)},
  hit(){tone(990,.08,'square',.07);tone(1480,.12,'sine',.1,.06)},
+ rush(){tone(70,.5,'sawtooth',.1);tone(220,.35,'sine',.06,.05)},
  appear(){tone(98,1.2,'sawtooth',.07);tone(104,1.2,'sawtooth',.07)}
 };
 
+/* あまおと：音声ファイルを使わず Web Audio でその場で作る（読みこみ待ち・ループの継ぎ目なし）。
+   へやごとに vol:雨の大きさ / lp:こもり具合(Hz・低いほど壁ごし) / drip:窓を叩くつぶ / wet:雨のひびき / echo:足音やシャッターのひびき を切りかえる */
+const AMB={
+ def:{vol:.45,lp:850,drip:.35,wet:0,echo:0},
+ genkan:{vol:.65,lp:1300,drip:.7,wet:.08,echo:.08},
+ rouka:{vol:1,lp:2300,drip:1,wet:.6,echo:.45},
+ toilet:{vol:.45,lp:1000,drip:.45,wet:.3,echo:.3}, /* コンクリートで ほんのりエコー */
+ quiet:{vol:0,lp:600,drip:0,wet:0,echo:0}
+};
+const ambOf=k=>k.startsWith('rouka')?AMB.rouka:k==='rika'||k==='ongaku'?AMB.quiet:AMB[k]||AMB.def;
+function mkRain(c,dest){
+ const R=c.sampleRate,G=(v=1)=>{const g=c.createGain();g.gain.value=v;return g};
+ const BQ=(type,f,q=.7)=>{const b=c.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;return b};
+ const loop=(sec,fill)=>{const b=c.createBuffer(1,R*sec|0,R);fill(b.getChannelData(0));const s=c.createBufferSource();s.buffer=b;s.loop=true;s.start();return s};
+ /* サーッという地の音：ピンクノイズ4秒。おしりを頭にクロスフェードして継ぎ目を消す */
+ const hiss=loop(4,a=>{const n=a.length,F=R*.25|0,x=new Float32Array(n+F);let b0=0,b1=0,b2=0;
+  for(let i=0;i<n+F;i++){const w=Math.random()*2-1;b0=.99765*b0+w*.099046;b1=.963*b1+w*.2965164;b2=.57*b2+w*1.0526913;x[i]=(b0+b1+b2+w*.1848)*.2}
+  for(let i=0;i<n;i++)a[i]=i<F?x[i]*Math.sqrt(i/F)+x[n+i]*Math.sqrt(1-i/F):x[i]});
+ /* 窓ガラスを叩くつぶ：ごく短いノイズの粒をばらまく。長さを地の音とずらして同じ模様がくり返さないように */
+ const drops=loop(7.3,a=>{const n=a.length;for(let k=0;k<130;k++){const L=R*(.003+Math.random()*.012)|0,p=Math.random()*(n-L)|0,v=Math.random()**2;
+  for(let i=0;i<L;i++)a[p+i]+=(Math.random()*2-1)*v*Math.exp(-5*i/L)}});
+ const lp=BQ('lowpass',850),gDrip=G(0),gust=G(1),bus=G(0),wet=G(0),out=G(1),fx=G(1),echo=G(0);
+ hiss.connect(BQ('highpass',140)).connect(lp).connect(gust);
+ drops.connect(BQ('bandpass',3000,.8)).connect(gDrip).connect(gust);
+ /* 雨足のゆらぎ */
+ const lfo=c.createOscillator(),lg=G(.14);lfo.frequency.value=.07;lfo.connect(lg).connect(gust.gain);lfo.start();
+ /* ろうか・トイレ用のひびき：減衰するノイズをインパルス応答にする。効果音(fx)も同じひびきに送る */
+ const cv=c.createConvolver(),ir=c.createBuffer(2,R*1.6|0,R);
+ for(let ch=0;ch<2;ch++){const a=ir.getChannelData(ch);let y=0;for(let i=0;i<a.length;i++){y+=((Math.random()*2-1)-y)*.35;a[i]=y*Math.exp(-4.2*i/a.length)}}
+ cv.buffer=ir;
+ gust.connect(bus).connect(out);bus.connect(wet).connect(cv).connect(G(2.8)).connect(out);fx.connect(out);fx.connect(echo).connect(cv);out.connect(dest||c.destination);
+ return{fx,set(k,tc=.3){const p=ambOf(k),t=c.currentTime;
+  bus.gain.setTargetAtTime(p.vol*.22,t,tc);lp.frequency.setTargetAtTime(p.lp,t,tc);gDrip.gain.setTargetAtTime(p.drip*6,t,tc);wet.gain.setTargetAtTime(p.wet,t,tc);echo.gain.setTargetAtTime(p.echo,t,tc)}};
+}
+document.addEventListener('visibilitychange',()=>{if(ac)try{document.hidden?ac.suspend():ac.resume()}catch(e){}});
+
 /* state */
-const st={scene:'genkan',prev:'genkan',mode:'walk',cx:1300,cy:450,tcx:1300,tcy:450,zoom:1,tz:1,focus:0,gyro:false,inv:false,got:false,busy:false,battle:null,life:3};
+const st={scene:'genkan',prev:'genkan',mode:'walk',cx:1300,cy:450,tcx:1300,tcy:450,zoom:1,tz:1,focus:0,full:-1e9,frz:0,busy:false,battle:null,life:3};
 let w=0,h=0,s0=1;
 const lensR=()=>Math.min(w*.46,h*.42);
 function size(){w=stage.clientWidth;h=stage.clientHeight;s0=Math.max(h/900,w/2400);$('portrait').style.display=h>w*1.1?'block':'none';document.documentElement.style.setProperty('--r',Math.round(lensR())+'px')}
@@ -210,6 +246,7 @@ const ghostHere=()=>GH.find(g=>g.scene===st.scene);
 function load(k){
  st.prev=st.scene;st.scene=k;const S=SC[k];
  $('bg').setAttribute('href',S.img);
+ if(rain)rain.set(k);
  $('spots').innerHTML=S.doors.map(d=>{const cx=cl(d.x+d.w/2,S.view-460,S.view+460),py=Math.max(90,d.y-30);
   return `<g class="spot" data-to="${d.to}"><rect x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}" fill="transparent"/><g class="plate"><rect x="${cx-130}" y="${py-54}" width="260" height="54" rx="27" fill="#ffe9a8" stroke="#2a2140" stroke-width="4"/><text x="${cx}" y="${py-18}" text-anchor="middle" font-size="26" fill="#2a2140" ${F}>${d.label}</text></g></g>`}).join('');
  const g=ghostHere();
@@ -262,51 +299,37 @@ function setMode(m){
 $('modeBtn').onclick=()=>setMode(st.mode==='cam'?'walk':'cam');
 $('center').onclick=()=>{st.tcx=SC[st.scene].view;st.tcy=450};
 
-/* drag */
+/* drag：最初に触れた指だけでカメラを動かす。指を動かした方向へ視点が向く */
 let drag=null;
-stage.addEventListener('pointerdown',e=>{if(st.mode==='cam')drag={x:e.clientX,y:e.clientY}});
-addEventListener('pointermove',e=>{if(!drag)return;const s=s0*st.zoom;st.tcx-=(e.clientX-drag.x)/s*1.2;st.tcy-=(e.clientY-drag.y)/s*1.2;drag={x:e.clientX,y:e.clientY}});
-addEventListener('pointerup',()=>drag=null);addEventListener('pointercancel',()=>drag=null);
+stage.addEventListener('pointerdown',e=>{if(st.mode==='cam'&&!drag)drag={id:e.pointerId,x:e.clientX,y:e.clientY}});
+addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;
+ if(performance.now()>=st.frz){const s=s0*st.zoom;st.tcx+=(e.clientX-drag.x)/s*1.2;st.tcy+=(e.clientY-drag.y)/s*1.2}
+ drag.x=e.clientX;drag.y=e.clientY});
+const endDrag=e=>{if(drag&&e.pointerId===drag.id)drag=null};
+addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);
 
-/* gyro */
-let lastM=0;
-function onMotion(e){
- const r=e.rotationRate;if(!r||r.beta==null)return;
- if(!st.got){st.got=true;$('gyroStat').textContent='ジャイロ：うごいています'}
- const now=performance.now(),dt=Math.min(.1,(now-(lastM||now))/1000);lastM=now;
- if(!st.gyro||st.mode!=='cam')return;
- let a=(screen.orientation&&screen.orientation.angle!=null)?screen.orientation.angle:(window.orientation||0);a=((a%360)+360)%360;
- let yaw,pit;
- if(a===90){yaw=-r.beta;pit=-r.gamma}else if(a===270){yaw=r.beta;pit=r.gamma}else if(a===180){yaw=r.gamma;pit=-r.beta}else{yaw=-r.gamma;pit=r.beta}
- const k=st.inv?-1:1;st.tcx+=yaw*dt*14*k;st.tcy-=pit*dt*12*k;
-}
-async function enableGyro(){
- try{if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){const p=await DeviceMotionEvent.requestPermission();if(p!=='granted')throw 0}
-  addEventListener('devicemotion',onMotion);st.gyro=true;$('optGyro').checked=true;
-  setTimeout(()=>{if(!st.got)$('gyroStat').textContent='ジャイロ：この画面では つかえないみたい（スワイプで あそべます）'},1500);
- }catch(e){st.gyro=false;$('optGyro').checked=false;$('gyroStat').textContent='ジャイロ：つかえませんでした（スワイプで あそべます）'}
-}
-$('optGyro').onchange=e=>{if(e.target.checked)enableGyro();else st.gyro=false};
 $('optLeft').onchange=e=>body.classList.toggle('lefty',e.target.checked);
-$('optInv').onchange=e=>st.inv=e.target.checked;
 
 let tT=0;
 function toast(html,ms=2800){const t=$('toast');t.innerHTML=html;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),ms)}
 const toScreen=(x,y)=>{const s=s0*st.zoom;return[w/2+(x-st.cx)*s,h/2+(y-st.cy)*s]};
 function aim(g,sc){return[g.gx,g.gy+(g.fy-.5)*GHH*sc]}
 
-/* shutter */
-$('shutter').onclick=()=>{
+/* shutter：押した瞬間に判定。直前 GRACE 秒以内にピントが満タンなら成功。押したらカメラを一瞬止める */
+const GRACE=.2,FREEZE=.15;
+$('shutter').addEventListener('pointerdown',e=>{
+ e.preventDefault();
  if(st.mode!=='cam')return;
+ const now=performance.now();st.frz=now+FREEZE*1000;st.tcx=st.cx;st.tcy=st.cy;
  sfx.shutter();const f=$('flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
  const b=st.battle;
  if(!b){toast('なにも うつらなかった…',1600);return}
- if(st.focus>=1){
-  const big=b.z>.72,dm=big?2:1;b.hp=Math.max(0,b.hp-dm);b.z=Math.max(0,b.z-.42);b.g.surp=.6;st.focus=0;sfx.hit();hud();
+ if(st.focus>=1||now-st.full<=GRACE*1000){
+  const big=b.z>.72,dm=big?2:1;b.hp=Math.max(0,b.hp-dm);b.z=Math.max(0,b.z-.42);b.g.surp=.6;st.focus=0;st.full=-1e9;sfx.hit();hud();
   if(b.hp<=0){endBattle(true);return}
   toast(big?'<b>シャッターチャンス！</b>こうか ばつぐん！':'<b>ショット！</b>',1300);
  }else{sfx.oops();toast('ブレちゃった！ わっかに いれて じーっと…',1500)}
-};
+});
 function updCount(){$('cnt').textContent=GH.filter(g=>g.done).length+'/9'}
 
 $('bookBtn').onclick=()=>{
@@ -316,8 +339,8 @@ $('bookBtn').onclick=()=>{
 $('setBtn').onclick=()=>$('setOv').classList.add('on');
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.ov').classList.remove('on'));
 $('startBtn').onclick=async()=>{
- try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
- $('title').classList.remove('on');await enableGyro();
+ try{ac=new (window.AudioContext||window.webkitAudioContext)();rain=mkRain(ac);rain.set(st.scene,.8)}catch(e){}
+ $('title').classList.remove('on');
  toast('<b>よるの がっこうに しのびこんだ</b>かんばんを タップして すすもう',3600);
 };
 $('againBtn').onclick=()=>{GH.forEach(g=>g.done=false);updCount();$('end').classList.remove('on');setMode('walk');load('genkan')};
@@ -329,13 +352,14 @@ function frame(now){
  st.zoom+=(st.tz-st.zoom)*Math.min(1,dt*8);
  const s=s0*st.zoom,hw=w/2/s,hh=h/2/s;
  st.tcx=cl(st.tcx,hw,2400-hw);st.tcy=cl(st.tcy,hh,900-hh);
- st.cx+=(st.tcx-st.cx)*Math.min(1,dt*10);st.cy+=(st.tcy-st.cy)*Math.min(1,dt*10);
+ if(now>=st.frz){st.cx+=(st.tcx-st.cx)*Math.min(1,dt*10);st.cy+=(st.tcy-st.cy)*Math.min(1,dt*10)}
  st.cx=cl(st.cx,hw,2400-hw);st.cy=cl(st.cy,hh,900-hh);
  pano.style.transform=`translate(${w/2-st.cx*s}px,${h/2-st.cy*s}px) scale(${s})`;
  const b=st.battle;let lock=false;const dir=$('dir');
  if(b){
   const g=b.g;g.surp=Math.max(0,g.surp-dt);
-  b.z=Math.min(1,b.z+dt*g.sp*EASY.near);b.nt-=dt;
+  const rush=b.z>=EASY.rushAt;if(rush&&!b.rush)sfx.rush();b.rush=rush;
+  b.z=Math.min(1,b.z+dt*g.sp*EASY.near*(rush?EASY.rush:1));b.nt-=dt;
   if(b.nt<=0){b.nt=(.8+Math.random()*1.4)*EASY.dashGap;b.off=(Math.random()<.5?-1:1)*(g.dash*.6+Math.random()*g.dash*.6)*EASY.dash}
   b.cur+=(b.off-b.cur)*Math.min(1,dt*EASY.dashLerp);
   const jit=g.surp>0?(Math.random()-.5)*50:0;
@@ -352,6 +376,7 @@ function frame(now){
  const was=st.focus>=1;
  st.focus=cl(st.focus+(lock?dt/EASY.lockT:-dt*EASY.unlock),0,1);
  if(!was&&st.focus>=1)sfx.lock();
+ if(st.focus>=1)st.full=now;
  const ch=b&&b.z>.72;$('ringLbl').textContent=ch?'ちかい！チャンス！':'いまだ！';$('prog').setAttribute('stroke',ch?'#ffb347':'#ff7eb6');
  $('prog').setAttribute('stroke-dashoffset',(276.5*(1-st.focus)).toFixed(1));
  $('ring').classList.toggle('lock',lock);$('ringLbl').classList.toggle('on',st.focus>=1);

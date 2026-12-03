@@ -405,7 +405,9 @@ function pickColor(ec,avoid){ var c; do{ c=ec[Math.random()*ec.length|0]; }while
 function chgify(e){ e.chg=true; e.hp=e.maxhp=Math.round(e.maxhp*0.8/10)*10; }
 function makeStage(n){
   var pal=n<=3?[0,1,2]:[0,1,2,3,4], W=n<=3?3:5;
-  if(n>3) pal.splice(Math.random()*5|0,1);
+  // the boss color is decided first: its gems (barrier / bombs) and its weakness gems must always be on the board
+  var bc=n<=3?pal[Math.random()*3|0]:Math.random()*5|0;
+  if(n>3){ var drop=pal.filter(function(c){ return c!==bc&&c!==WEAK[bc]; }); pal.splice(pal.indexOf(drop[Math.random()*drop.length|0]),1); }
   var nc=pal.length, ec=[0,1,2,3,4].filter(function(c){ return pal.indexOf(WEAK[c])>=0; });
   var base=n<=5?[300,380,460,520,600][n-1]:600*Math.pow(1.12,n-5);
   var r10=function(v){return Math.round(v/10)*10};
@@ -413,7 +415,6 @@ function makeStage(n){
   for(var w=0;w<W;w++){
     var list=[], k=1+0.15*w, c=-1, i;
     if(w===W-1){
-      var bc=pickColor(ec.filter(function(c){ return pal.indexOf(c)>=0; }),-1);   // boss color is always on the board (its bombs sit on it)
       if(n>=2) list.push(E(pickColor(ec,bc),r10(base*0.7*k),3));
       list.push(E(bc,r10(base*4),n===1?3:2,true));
       if(n>=2) list.push(E(pickColor(ec,bc),r10(base*0.7*k),3));
@@ -810,7 +811,7 @@ function flash(el,text){
 
 /* ---------- sound: placeholder sfx + minimal backing track, all synthesized ---------- */
 var soundMode=0;                 // 0 = everything, 1 = sfx only, 2 = off
-var master=null, sfxGain=null, bgmGain=null, leadBus=null, noiseBuf=null, mbus=null, bfilt=null, pump=null, vocalBus=null, vocalBuf=null, vocalClips=[];
+var bgmTimer=0, master=null, sfxGain=null, bgmGain=null, leadBus=null, noiseBuf=null, mbus=null, bfilt=null, pump=null, vocalBus=null, vocalBuf=null, vocalClips=[];
 function setGains(){
   if(!master) return;
   sfxGain.gain.value=soundMode===2?0:1;
@@ -823,7 +824,7 @@ function audio(){
       var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return null;
       // iPad/iPhone: play as media so the silent switch / silent mode doesn't mute Web Audio (iOS 17+)
       try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
-      ac=new AC();
+      try{ ac=new AC({latencyHint:'balanced'}); }catch(e){ ac=new AC(); }
       master=ac.createGain(); master.gain.value=0.9; master.connect(ac.destination);
       sfxGain=ac.createGain(); sfxGain.connect(master);
       bgmGain=ac.createGain(); bgmGain.connect(master);
@@ -838,12 +839,21 @@ function audio(){
       noiseBuf=ac.createBuffer(1,Math.floor(ac.sampleRate*0.5),ac.sampleRate);
       var d=noiseBuf.getChannelData(0); for(var i=0;i<d.length;i++) d[i]=Math.random()*2-1;
       setGains();
-      setInterval(bgmTick,50);
+      if(!bgmTimer) bgmTimer=setInterval(bgmTick,25);
     }
     // 'interrupted' (Safari after backgrounding / a call) also needs resume, not only 'suspended'
     if(ac.state!=='running'){ try{ ac.resume(); }catch(e){} }
     return ac;
   }catch(e){ return null; }
+}
+/* free a voice's nodes as soon as its last source stops; Safari otherwise keeps every finished
+   oscillator/filter/gain alive in the graph, and over a long session the audio thread chokes (stutter). */
+function freeOnEnd(srcs,nodes){
+  var left=srcs.length;
+  srcs.forEach(function(s){ s.onended=function(){
+    try{ s.disconnect(); }catch(e){}
+    if(--left===0) nodes.forEach(function(n){ try{ n.disconnect(); }catch(e){} });
+  }; });
 }
 function env(g,t,vol,len){
   g.gain.setValueAtTime(0.0001,t);
@@ -855,13 +865,13 @@ function osc(dest,type,f0,f1,t,vol,len){
   o.type=type; o.frequency.setValueAtTime(f0,t);
   if(f1) o.frequency.exponentialRampToValueAtTime(f1,t+len);
   env(g,t,vol,len); o.connect(g); g.connect(dest);
-  o.start(t); o.stop(t+len+.03);
+  o.start(t); o.stop(t+len+.03); freeOnEnd([o],[g]);
 }
 function noise(dest,t,vol,len,type,freq){
   var src=ac.createBufferSource(), f=ac.createBiquadFilter(), g=ac.createGain();
   src.buffer=noiseBuf; f.type=type; f.frequency.value=freq;
   env(g,t,vol,len); src.connect(f); f.connect(g); g.connect(dest);
-  src.start(t); src.stop(t+len+.03);
+  src.start(t); src.stop(t+len+.03); freeOnEnd([src],[f,g]);
 }
 function sfx(fn){
   var a=audio(); if(!a||a.state!=='running') return;
@@ -924,22 +934,25 @@ function pluck(t,f,dur,vol,bright){
   g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(vol,t+.005);
   g.gain.setValueAtTime(vol,t+Math.max(.02,dur-.03)); g.gain.exponentialRampToValueAtTime(.0001,t+dur+.12);
   flt.connect(g); g.connect(leadBus);
-  [-9,9].forEach(function(d){
+  var srcs=[-9,9].map(function(d){
     var o=ac.createOscillator(); o.type='sawtooth'; o.frequency.value=f; o.detune.value=d;
-    o.connect(flt); o.start(t); o.stop(t+dur+.15);
+    o.connect(flt); o.start(t); o.stop(t+dur+.15); return o;
   });
+  freeOnEnd(srcs,[flt,g]);
 }
 // organ-ish chord stab
 function stab(t,freqs,vol,len){
   var flt=ac.createBiquadFilter(), g=ac.createGain();
   flt.type='lowpass'; flt.frequency.value=2200; flt.Q.value=1;
   env(g,t,vol,len); flt.connect(g); g.connect(mbus);
+  var srcs=[];
   freqs.forEach(function(f){
     ['square','sine'].forEach(function(ty){
       var o=ac.createOscillator(); o.type=ty; o.frequency.value=ty==='sine'?f*2:f;
-      o.connect(flt); o.start(t); o.stop(t+len+.03);
+      o.connect(flt); o.start(t); o.stop(t+len+.03); srcs.push(o);
     });
   });
+  freeOnEnd(srcs,[flt,g]);
 }
 function kick(t,big){ osc(mbus,'sine',150,42,t,.7,.2); if(big) osc(mbus,'sine',52,0,t,.25,.35); }
 function clap(t,vol){ noise(mbus,t,vol,.1,'bandpass',1500); noise(mbus,t+.012,vol*.7,.08,'bandpass',2200); }
@@ -950,14 +963,14 @@ function riser(t,len){
   src.buffer=noiseBuf; src.loop=true; f.type='bandpass'; f.Q.value=4;
   f.frequency.setValueAtTime(300,t); f.frequency.exponentialRampToValueAtTime(7000,t+len);
   g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(.16,t+len*.95); g.gain.linearRampToValueAtTime(0.0001,t+len);
-  src.connect(f); f.connect(g); g.connect(bgmGain); src.start(t); src.stop(t+len+.05);
+  src.connect(f); f.connect(g); g.connect(bgmGain); src.start(t); src.stop(t+len+.05); freeOnEnd([src],[f,g]);
 }
 function playVocal(t){
   if(!vocalBuf) return;
   var len=Math.min(vocalBuf.duration,STEPDUR*64), src=ac.createBufferSource(), g=ac.createGain();
   src.buffer=vocalBuf;
   g.gain.setValueAtTime(1,t); g.gain.setValueAtTime(1,t+len-.12); g.gain.linearRampToValueAtTime(0.0001,t+len);
-  src.connect(g); g.connect(vocalBus); src.start(t); src.stop(t+len+.02);
+  src.connect(g); g.connect(vocalBus); src.start(t); src.stop(t+len+.02); freeOnEnd([src],[g]);
 }
 function bgmStep(g,t){
   var lv=S.over?0:flvNow(), st=g&15;
@@ -1026,11 +1039,17 @@ function bossStep(g,t,lv){
   }
   if(lv>=3&&pos%32===16) riser(t,STEPDUR*16);
 }
+// look ahead far enough to ride out a busy main thread (chain/fever effects) without gaps
+var LOOKAHEAD=0.4;
 function bgmTick(){
   if(!ac||ac.state!=='running'||soundMode!==0){ nextT=0; return; }
-  if(nextT<ac.currentTime){ nextT=ac.currentTime+0.06; gstep=Math.ceil(gstep/16)*16; }
+  var now=ac.currentTime;
+  if(!nextT){ nextT=now+0.06; gstep=Math.ceil(gstep/16)*16; }          // (re)start on a bar line
+  else if(nextT<now+0.01){                                              // timer ran late: drop only the missed steps, stay on the beat grid
+    var miss=Math.ceil((now+0.01-nextT)/STEPDUR); nextT+=miss*STEPDUR; gstep+=miss;
+  }
   try{
-    while(nextT<ac.currentTime+0.2){ bgmStep(gstep,nextT); nextT+=STEPDUR; gstep++; }
+    while(nextT<now+LOOKAHEAD){ bgmStep(gstep,nextT); nextT+=STEPDUR; gstep++; }
   }catch(e){}
 }
 
@@ -1040,9 +1059,16 @@ function bgmTick(){
 function unlockAudio(){
   if(soundMode===2||(ac&&ac.state==='running')) return;
   var a=audio(); if(!a) return;
-  try{ var src=a.createBufferSource(); src.buffer=a.createBuffer(1,1,a.sampleRate); src.connect(a.destination); src.start(0); }catch(e){}
+  try{ var src=a.createBufferSource(); src.buffer=a.createBuffer(1,1,a.sampleRate); src.connect(a.destination); src.start(0); freeOnEnd([src],[]); }catch(e){}
 }
 ['touchend','pointerup','click','keydown'].forEach(function(ev){ document.addEventListener(ev,unlockAudio,true); });
+// leaving for the game menu: close the context so a page kept in the back/forward cache doesn't hold one
+// (iOS allows only a few at once); a fresh one is made on the next tap if the page comes back.
+window.addEventListener('pagehide',function(){
+  if(!ac) return;
+  try{ ac.close(); }catch(e){}
+  ac=null; master=null; nextT=0;
+});
 
 /* ---------- test hook: load a vocal sample for the witch wave ---------- */
 $('vfile').addEventListener('change',function(){
@@ -1421,7 +1447,10 @@ window.addEventListener('resize',function(){ layout(); if(msgCur) showMsg(); });
 /* ---------- boot (keeps the game across a republish) ---------- */
 function start(d){
   if(d&&d.S&&typeof d.S.stage==='number'&&Array.isArray(d.S.waves)&&d.S.waves[d.S.wave]&&Array.isArray(d.S.whits)&&d.S.nc&&d.cells){
-    S=d.S; if(!Array.isArray(S.pal)) S.pal=[0,1,2,3,4].slice(0,S.nc); PAL=S.pal; NC=PAL.length; S.enemies=S.waves[S.wave]; if(typeof S.flv!=='number') S.flv=S.fever>0?1:0; setMarks();
+    S=d.S; if(!Array.isArray(S.pal)) S.pal=[0,1,2,3,4].slice(0,S.nc);
+    // older saves could leave out the boss color or its weakness: put them back on the board
+    S.waves[S.waves.length-1].forEach(function(e){ if(e.boss) [e.color,WEAK[e.color]].forEach(function(c){ if(S.pal.indexOf(c)<0) S.pal.push(c); }); });
+    S.nc=S.pal.length; PAL=S.pal; NC=PAL.length; S.enemies=S.waves[S.wave]; if(typeof S.flv!=='number') S.flv=S.fever>0?1:0; setMarks();
     build(d.cells);
     (d.bombs||[]).forEach(function(b){ var g=grid[b[0]]&&grid[b[0]][b[1]]; if(g&&g.color!==RAINBOW){ g.bomb=b[2]; g.bcol=b[3]; drawBomb(g); } });
     newQueue(d.queue); buildEnemies(); hud(); refresh();
