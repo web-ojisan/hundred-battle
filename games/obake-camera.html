@@ -30,8 +30,8 @@ body.soft .shd{opacity:.5}
 .gh.peel .tru{opacity:1}
 .gh.gone{opacity:0!important;transition:opacity 1.6s}
 .spot .plate{opacity:0;transition:opacity .2s}
-.spot.act .plate{opacity:1}
-.spot.lit .plate{animation:bob 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+/* しらべる札：ライトで てらしたときだけ 出る */
+.spot.act.lit .plate{opacity:1;animation:bob 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes bob{50%{transform:translateY(-8px)}}
 .hid{display:none!important}
 /* 暗いマスク：ライトの丸だけ見える */
@@ -172,8 +172,8 @@ body.battle #hud{display:flex}
 @keyframes peek{0%,100%{transform:translateX(0)}20%,45%{transform:translateX(.62em) rotate(12deg)}55%{transform:translateX(0)}}
 #tcall .hint{margin-top:30px;text-align:center;opacity:0;animation:wr .6s 4s forwards;font-weight:800}
 /* ドアの ふだ（くらくても 見える。タッチで いどう） */
-.exit{pointer-events:auto;cursor:pointer}
-.exit .eplate{animation:bob 2.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.exit .eplate{opacity:0;transition:opacity .25s}
+.exit.lit .eplate{opacity:1;animation:bob 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 .memo .num{display:flex;align-items:center;gap:14px;padding:8px 0;border-bottom:1px dashed rgba(255,233,168,.25)}
 .memo .num b{font-family:'Mochiy Pop One';font-weight:400;font-size:40px;color:var(--moon);width:56px;text-align:center}
 .memo .num.no b{opacity:.35}
@@ -366,8 +366,10 @@ function renderScene(id){
  $('spotL').innerHTML=Object.entries(S.spots||{}).map(([k,d])=>{const cx=d.x+d.w/2,py=Math.max(70,d.y-14);
   return `<g class="spot" data-spot="${k}"><rect x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}" fill="transparent"/><g class="plate"><rect x="${cx-110}" y="${py-56}" width="220" height="52" rx="26" fill="#ffe9a8" stroke="#2a2140" stroke-width="4"/><text x="${cx}" y="${py-20}" text-anchor="middle" font-size="26" fill="#2a2140" ${F}>${esc(d.label)} <tspan class="ck"></tspan></text></g></g>`}).join('');
  $('glowL').innerHTML=(S.glows||[]).map(g=>`<g data-glow="${g.id}" class="${g.on?'':'hid'}"><rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="8" fill="${g.color}" filter="url(#gl)" opacity=".85"/>${g.label?`<text x="${g.x+g.w/2}" y="${g.y+g.h/2+9}" text-anchor="middle" font-size="24" fill="#063" ${F}>${esc(g.label)}</text>`:''}</g>`).join('');
- $('glowL').insertAdjacentHTML('beforeend',(S.exits||[]).map((x,i)=>{const v=S.view||1200,cx=cl(x.x+x.w/2,v-440,v+440),py=Math.max(80,x.y-16);   /* ふだは 画面の はしで きれないよう 内がわへ */
-  return `<g class="exit hid" data-exit="${i}"><g class="eplate"><rect x="${cx-130}" y="${py-56}" width="260" height="54" rx="27" fill="rgba(255,233,168,.88)" stroke="#2a2140" stroke-width="4" filter="url(#gl)"/><rect x="${cx-130}" y="${py-56}" width="260" height="54" rx="27" fill="#ffe9a8" stroke="#2a2140" stroke-width="4"/><text x="${cx}" y="${py-20}" text-anchor="middle" font-size="26" fill="#2a2140" ${F}>${esc(x.label)}</text></g></g>`}).join(''));
+ /* ドアの ふだ：マスクの下に おくので、ライトで てらしたときだけ 見える */
+ st.exitRects=(S.exits||[]).map(x=>{const v=S.view||1200,cx=cl(x.x+x.w/2,v-440,v+440),py=Math.max(80,x.y-16),x0=Math.min(x.x,cx-130),x1=Math.max(x.x+x.w,cx+130);return{x:x0,y:py-56,w:x1-x0,h:x.y+x.h-(py-56)}});
+ $('spotL').insertAdjacentHTML('beforeend',(S.exits||[]).map((x,i)=>{const v=S.view||1200,cx=cl(x.x+x.w/2,v-440,v+440),py=Math.max(80,x.y-16);   /* ふだは 画面の はしで きれないよう 内がわへ */
+  return `<g class="exit hid" data-exit="${i}"><g class="eplate"><rect x="${cx-130}" y="${py-56}" width="260" height="54" rx="27" fill="#ffe9a8" stroke="#2a2140" stroke-width="4"/><text x="${cx}" y="${py-20}" text-anchor="middle" font-size="26" fill="#2a2140" ${F}>${esc(x.label)}</text></g></g>`}).join(''));
  $('ghL').innerHTML='';$('eyeL').innerHTML='';st.gh=null;st.nextBolt=0;
  $('place').innerHTML=`${esc(S.name)}<small>${esc(S.sub||'')}</small>`;
  st.tcx=st.cx=S.view||1200;st.tcy=st.cy=450;st.zoom=st.tz=1;
@@ -446,11 +448,9 @@ $('center').onclick=()=>{if(st.battle){st.tcx=st.battle.bx;st.tcy=st.battle.by}}
 let drag=null;
 stage.addEventListener('pointerdown',e=>{
  if(drag||st.talking)return;
- const ex=e.target.closest&&e.target.closest('.exit');
- if(ex&&st.mode==='look'){e.preventDefault();useExit(+ex.dataset.exit);return}
  if(st.mode==='cam'){if(st.battle)drag={id:e.pointerId,x:e.clientX,y:e.clientY,cam:true};return}
  if(!st.light.on||(cur().dark&&cur().dark.fixed))return;
- const cand=spotAt(e.clientX,e.clientY,true);
+ const sp=spotAt(e.clientX,e.clientY,true),cand=sp!=null?sp:exitAt(e.clientX,e.clientY);   /* しらべる場所は 名前、ドアは 番号（0 も ありうる） */
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,cand};
  st.light.x=e.clientX;st.light.y=e.clientY;
 });
@@ -461,11 +461,19 @@ addEventListener('pointermove',e=>{
  else{st.light.x=e.clientX;st.light.y=e.clientY;if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>14)drag.cand=null}
  drag.x=e.clientX;drag.y=e.clientY;
 });
-const endDrag=e=>{if(!drag||e.pointerId!==drag.id)return;const c=drag.cand;drag=null;if(c&&e.type==='pointerup')inspect(c)};
+const endDrag=e=>{if(!drag||e.pointerId!==drag.id)return;const c=drag.cand;drag=null;if(c!=null&&e.type==='pointerup'){if(typeof c==='number')useExit(c);else inspect(c)}};
 addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);
 
-/* ライトが当たっているか：spot の四角の いちばん近い点が ライトの丸の内がわ */
-function litSpot(k){const d=cur().spots&&cur().spots[k];if(!d||!st.light.on||st.mode!=='look')return false;
+/* ライトが当たっているか：四角の いちばん近い点が ライトの丸の内がわ */
+function litSpot(k){return litRect(cur().spots&&cur().spots[k])}
+function litExit(i){return litRect(st.exitRects&&st.exitRects[i])}
+/* ドアの ふだ：じゆうに あるける ときだけ。てらしている ふだ・ドアを タップすると いどう */
+function exitAt(x,y){
+ if(!st.free||!st.exitRects)return null;const[px,py]=toPano(x,y);
+ for(let i=0;i<st.exitRects.length;i++){const r=st.exitRects[i];if(px>=r.x-20&&px<=r.x+r.w+20&&py>=r.y-20&&py<=r.y+r.h+20&&litExit(i))return i}
+ return null;
+}
+function litRect(d){if(!d||!st.light.on||st.mode!=='look')return false;
  const[x0,y0]=toScreen(d.x,d.y),[x1,y1]=toScreen(d.x+d.w,d.y+d.h),px=cl(st.light.x,x0,x1),py=cl(st.light.y,y0,y1);
  return Math.hypot(px-st.light.x,py-st.light.y)<lightR()*.5}
 function spotAt(x,y,needLit){
@@ -691,6 +699,7 @@ function frame(now){
   if(S.dark.fixed){const[lx,ly]=toScreen(S.dark.fixed[0],S.dark.fixed[1]);ds.setProperty('--lx',lx+'px');ds.setProperty('--ly',ly+'px');ds.setProperty('--lr',Math.min(w,h)*S.dark.r+'px')}
   else{ds.setProperty('--lx',st.light.x+'px');ds.setProperty('--ly',st.light.y+'px');ds.setProperty('--lr',lightR()+'px')}}
  if(st.free&&S.thunder&&!st.talking&&!st.battle){if(!st.nextBolt)st.nextBolt=now+(S.thunder[0]+Math.random()*(S.thunder[1]-S.thunder[0]))*1000;else if(now>st.nextBolt){st.nextBolt=0;thunder(false)}}
+ if(st.free&&st.exitRects)st.exitRects.forEach((r,i)=>{const e=document.querySelector(`[data-exit="${i}"]`);if(e)e.classList.toggle('lit',litExit(i))});
  if(st.explore)for(const k of st.explore.spots){const e=document.querySelector(`[data-spot="${k}"]`);if(e)e.classList.toggle('lit',litSpot(k))}
  if(st.shine&&!st.talking){const sh=st.shine;sh.t=litSpot(sh.k)?sh.t+dt:0;
   if(!sh.hinted&&now-sh.t0>9000){sh.hinted=true;toast('ゆびで うえの <b style="display:inline;font-size:inherit">まど</b> を てらしてみよう',3500)}
