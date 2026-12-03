@@ -180,9 +180,9 @@ GH.forEach(g=>{g.done=false;g.gx=0;g.gy=0;g.surp=0});
 const PLACE=Object.fromEntries(Object.entries(SC).map(([k,v])=>[k,v.name]));
 
 /* sound */
-let ac=null;
-function tone(f,d,type='sine',v=.15,at=0){if(!ac)return;try{const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
-function noise(d,v=.25){if(!ac)return;try{const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length);const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=v;s.buffer=b;s.connect(g).connect(ac.destination);s.start()}catch(e){}}
+let ac=null,rain=null;
+function tone(f,d,type='sine',v=.15,at=0){if(!ac)return;try{const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(rain?rain.fx:ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+function noise(d,v=.25){if(!ac)return;try{const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length);const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=v;s.buffer=b;s.connect(g).connect(rain?rain.fx:ac.destination);s.start()}catch(e){}}
 const sfx={
  shutter(){noise(.09,.35);tone(1800,.04,'square',.06)},
  win(){[523,659,784,1047].forEach((f,i)=>tone(f,.4,'sine',.12,i*.13))},
@@ -194,6 +194,42 @@ const sfx={
  hit(){tone(990,.08,'square',.07);tone(1480,.12,'sine',.1,.06)},
  appear(){tone(98,1.2,'sawtooth',.07);tone(104,1.2,'sawtooth',.07)}
 };
+
+/* あまおと：音声ファイルを使わず Web Audio でその場で作る（読みこみ待ち・ループの継ぎ目なし）。
+   へやごとに vol:雨の大きさ / lp:こもり具合(Hz・低いほど壁ごし) / drip:窓を叩くつぶ / wet:雨のひびき / echo:足音やシャッターのひびき を切りかえる */
+const AMB={
+ def:{vol:.45,lp:850,drip:.35,wet:0,echo:0},
+ genkan:{vol:.65,lp:1300,drip:.7,wet:.08,echo:.08},
+ rouka:{vol:1,lp:2300,drip:1,wet:.6,echo:.45},
+ toilet:{vol:.45,lp:1000,drip:.45,wet:.3,echo:.3}, /* コンクリートで ほんのりエコー */
+ quiet:{vol:0,lp:600,drip:0,wet:0,echo:0}
+};
+const ambOf=k=>k.startsWith('rouka')?AMB.rouka:k==='rika'||k==='ongaku'?AMB.quiet:AMB[k]||AMB.def;
+function mkRain(c,dest){
+ const R=c.sampleRate,G=(v=1)=>{const g=c.createGain();g.gain.value=v;return g};
+ const BQ=(type,f,q=.7)=>{const b=c.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;return b};
+ const loop=(sec,fill)=>{const b=c.createBuffer(1,R*sec|0,R);fill(b.getChannelData(0));const s=c.createBufferSource();s.buffer=b;s.loop=true;s.start();return s};
+ /* サーッという地の音：ピンクノイズ4秒。おしりを頭にクロスフェードして継ぎ目を消す */
+ const hiss=loop(4,a=>{const n=a.length,F=R*.25|0,x=new Float32Array(n+F);let b0=0,b1=0,b2=0;
+  for(let i=0;i<n+F;i++){const w=Math.random()*2-1;b0=.99765*b0+w*.099046;b1=.963*b1+w*.2965164;b2=.57*b2+w*1.0526913;x[i]=(b0+b1+b2+w*.1848)*.2}
+  for(let i=0;i<n;i++)a[i]=i<F?x[i]*Math.sqrt(i/F)+x[n+i]*Math.sqrt(1-i/F):x[i]});
+ /* 窓ガラスを叩くつぶ：ごく短いノイズの粒をばらまく。長さを地の音とずらして同じ模様がくり返さないように */
+ const drops=loop(7.3,a=>{const n=a.length;for(let k=0;k<130;k++){const L=R*(.003+Math.random()*.012)|0,p=Math.random()*(n-L)|0,v=Math.random()**2;
+  for(let i=0;i<L;i++)a[p+i]+=(Math.random()*2-1)*v*Math.exp(-5*i/L)}});
+ const lp=BQ('lowpass',850),gDrip=G(0),gust=G(1),bus=G(0),wet=G(0),out=G(1),fx=G(1),echo=G(0);
+ hiss.connect(BQ('highpass',140)).connect(lp).connect(gust);
+ drops.connect(BQ('bandpass',3000,.8)).connect(gDrip).connect(gust);
+ /* 雨足のゆらぎ */
+ const lfo=c.createOscillator(),lg=G(.14);lfo.frequency.value=.07;lfo.connect(lg).connect(gust.gain);lfo.start();
+ /* ろうか・トイレ用のひびき：減衰するノイズをインパルス応答にする。効果音(fx)も同じひびきに送る */
+ const cv=c.createConvolver(),ir=c.createBuffer(2,R*1.6|0,R);
+ for(let ch=0;ch<2;ch++){const a=ir.getChannelData(ch);let y=0;for(let i=0;i<a.length;i++){y+=((Math.random()*2-1)-y)*.35;a[i]=y*Math.exp(-4.2*i/a.length)}}
+ cv.buffer=ir;
+ gust.connect(bus).connect(out);bus.connect(wet).connect(cv).connect(G(2.8)).connect(out);fx.connect(out);fx.connect(echo).connect(cv);out.connect(dest||c.destination);
+ return{fx,set(k,tc=.3){const p=ambOf(k),t=c.currentTime;
+  bus.gain.setTargetAtTime(p.vol*.22,t,tc);lp.frequency.setTargetAtTime(p.lp,t,tc);gDrip.gain.setTargetAtTime(p.drip*6,t,tc);wet.gain.setTargetAtTime(p.wet,t,tc);echo.gain.setTargetAtTime(p.echo,t,tc)}};
+}
+document.addEventListener('visibilitychange',()=>{if(ac)try{document.hidden?ac.suspend():ac.resume()}catch(e){}});
 
 /* state */
 const st={scene:'genkan',prev:'genkan',mode:'walk',cx:1300,cy:450,tcx:1300,tcy:450,zoom:1,tz:1,focus:0,full:-1e9,frz:0,busy:false,battle:null,life:3};
@@ -207,6 +243,7 @@ const ghostHere=()=>GH.find(g=>g.scene===st.scene);
 function load(k){
  st.prev=st.scene;st.scene=k;const S=SC[k];
  $('bg').setAttribute('href',S.img);
+ if(rain)rain.set(k);
  $('spots').innerHTML=S.doors.map(d=>{const cx=cl(d.x+d.w/2,S.view-460,S.view+460),py=Math.max(90,d.y-30);
   return `<g class="spot" data-to="${d.to}"><rect x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}" fill="transparent"/><g class="plate"><rect x="${cx-130}" y="${py-54}" width="260" height="54" rx="27" fill="#ffe9a8" stroke="#2a2140" stroke-width="4"/><text x="${cx}" y="${py-18}" text-anchor="middle" font-size="26" fill="#2a2140" ${F}>${d.label}</text></g></g>`}).join('');
  const g=ghostHere();
@@ -299,7 +336,7 @@ $('bookBtn').onclick=()=>{
 $('setBtn').onclick=()=>$('setOv').classList.add('on');
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.ov').classList.remove('on'));
 $('startBtn').onclick=async()=>{
- try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+ try{ac=new (window.AudioContext||window.webkitAudioContext)();rain=mkRain(ac);rain.set(st.scene,.8)}catch(e){}
  $('title').classList.remove('on');
  toast('<b>よるの がっこうに しのびこんだ</b>かんばんを タップして すすもう',3600);
 };
