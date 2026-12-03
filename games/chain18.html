@@ -180,6 +180,9 @@ body.skill #board{box-shadow:0 0 0 2px var(--ink)}
   font-size:calc(var(--cell)*.24);line-height:1;font-variant-numeric:tabular-nums}
 .bomb::before{content:'';position:absolute;right:6%;top:-14%;width:22%;height:26%;border-radius:2px;background:var(--gold);transform:rotate(35deg)}
 .bomb.last{background:#c7243a;animation:fuse .5s ease-in-out infinite}
+/* 'weak' bombs also seal the gem's damage: pink ring, the gem goes grey */
+.bomb.nod{box-shadow:0 0 0 2px var(--pk)}
+.gem:has(.bomb.nod) .in{filter:grayscale(.85) brightness(.75)}
 @keyframes fuse{50%{transform:scale(1.18)}}
 .gem.boom .in{animation:boom .5s}
 @keyframes boom{30%{transform:scale(1.35);filter:brightness(2.2) drop-shadow(0 0 10px #ff6a3d)}100%{transform:scale(1)}}
@@ -212,6 +215,10 @@ body.skill #board{box-shadow:0 0 0 2px var(--ink)}
 #over{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;
   background:rgba(13,27,38,.88);z-index:6;text-align:center;padding:16px}
 #over.show{display:flex}
+#over.lose h2{color:var(--g0)}
+.hits.danger b{color:var(--g0)}
+.hits b small{font-size:11px;font-weight:500;color:var(--muted);margin-left:1px}
+@media (max-width:420px){ .hleft,.hright{gap:4px} header{gap:4px} }
 #over h2{font-family:var(--display);font-weight:800;font-size:30px;letter-spacing:.06em;color:var(--gold)}
 #over p{font-size:13px;color:var(--ink);font-weight:700}
 #over dl{display:grid;grid-template-columns:auto auto;gap:6px 18px;font-size:12px;text-align:left}
@@ -385,6 +392,8 @@ var COST={swap:6,row:6,col:6,bar:8,paint:8,rb:0};
 /* skill charge earned per chain, by length: 3-5 / 6-11 / 12-17 / 18 */
 function chGain(n){ return n>=18?6:n>=12?4:n>=6?2:n>=3?1:0; }
 var CHG_KO=2;   // charge from beating a ⚡ enemy
+var MAXHITS=8;  // game over at this many hits
+var BOSS_HIT=2; // a boss's normal attack counts as this many hits
 var $=function(id){return document.getElementById(id)};
 var board=$('board'), wrap=$('wrap'), poly=$('poly'), segs=$('segs'), prev=$('prev'), enemiesEl=$('enemies');
 var root=document.documentElement;
@@ -577,34 +586,43 @@ function drawBomb(g){
   var b=g.el.querySelector('.bomb');
   if(!g.bomb){ if(b) b.remove(); return; }
   if(!b){ b=document.createElement('span'); b.className='bomb'; g.el.appendChild(b); }
-  b.textContent=g.bomb; b.classList.toggle('last',g.bomb<=1);
+  b.textContent=g.bomb; b.classList.toggle('last',g.bomb<=1); b.classList.toggle('nod',!!g.nod);
 }
-function clearBomb(g){ if(!g||!g.bomb) return false; g.bomb=0; g.bcol=-1; drawBomb(g); return true; }
+function clearBomb(g){ if(!g||!g.bomb) return false; g.bomb=0; g.bcol=-1; g.nod=false; drawBomb(g); return true; }
 function bombGems(){
   var out=[];
   for(var r=0;r<ROWS;r++) for(var c=0;c<COLS;c++){ var g=grid[r]&&grid[r][c]; if(g&&g.bomb) out.push(g); }
   return out;
 }
-/* up to 4 bombs on the boss's color (bottom row is left alone while fever shuts it) */
-function plantBombs(e){
-  var cand=[];
-  for(var r=0;r<liveRows();r++) for(var c=0;c<COLS;c++){ var g=grid[r][c]; if(g&&!g.bomb&&g.color===e.color) cand.push(g); }
-  for(var i=cand.length-1;i>0;i--){ var j=Math.random()*(i+1)|0, t=cand[i]; cand[i]=cand[j]; cand[j]=t; }
-  cand=cand.slice(0,4);
-  cand.forEach(function(g,k){
-    g.bomb=3; g.bcol=e.color;
-    setTimeout(function(){ drawBomb(g); g.el.classList.remove('born'); void g.el.offsetWidth; g.el.classList.add('born'); tone(4+k,true); },120+k*110);
-  });
-  return cand.length;
+/* boss bomb techniques (bottom row is left alone while fever shuts it):
+   'weak' : 5 bombs on the boss's own weakness color, all fuse 3; those gems deal no damage while they carry the bomb
+   'wave' : 2 bombs on each color other than the weakness, fuses 3 / 4 / 5 by color so they go off in waves */
+function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.random()*(i+1)|0, t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+function gemsOf(col){
+  var out=[];
+  for(var r=0;r<liveRows();r++) for(var c=0;c<COLS;c++){ var g=grid[r][c]; if(g&&!g.bomb&&g.color===col) out.push(g); }
+  return shuffle(out);
 }
-/* one tick per player turn; a fuse that runs out hits the player unless a barrier covers the boss's color */
+function plantBombs(e,kind){
+  var put=[], wk=WEAK[e.color];
+  if(kind==='weak') gemsOf(wk).slice(0,5).forEach(function(g){ put.push([g,3,true]); });
+  else shuffle(PAL.filter(function(c){ return c!==wk; })).slice(0,3).forEach(function(col,k){
+    gemsOf(col).slice(0,2).forEach(function(g){ put.push([g,3+k,false]); });
+  });
+  put.forEach(function(p,k){
+    var g=p[0]; g.bomb=p[1]; g.nod=p[2]; g.bcol=e.color;
+    setTimeout(function(){ drawBomb(g); g.el.classList.remove('born'); void g.el.offsetWidth; g.el.classList.add('born'); tone(4+k,true); },120+k*90);
+  });
+  return put.length;
+}
+/* one tick per player turn; a fuse that runs out hits the player unless a barrier covers that gem's color */
 function tickBombs(gd){
   var hit=0, guard=0;
   bombGems().forEach(function(g){
     g.bomb--;
     if(g.bomb>0){ drawBomb(g); return; }
-    if(gd&&gd.indexOf(g.bcol)>=0) guard++; else hit++;
-    g.bcol=-1; drawBomb(g);
+    if(gd&&gd.indexOf(g.color)>=0) guard++; else hit++;
+    g.bcol=-1; g.nod=false; drawBomb(g);
     g.el.classList.remove('boom'); void g.el.offsetWidth; g.el.classList.add('boom');
   });
   return {hit:hit,guard:guard};
@@ -709,7 +727,7 @@ function drawPath(){
 /* what a chain is worth: per-color counts, rainbow count, and the multiplier (length x merged rainbow x fever) */
 function chainStat(list){
   var cnt=[0,0,0,0,0], rbN=0, gm=1;
-  list.forEach(function(g){ if(g.color===RAINBOW){ rbN++; gm*=gmult(g.lv); } else cnt[g.color]++; });
+  list.forEach(function(g){ if(g.color===RAINBOW){ rbN++; gm*=gmult(g.lv); } else if(!(g.bomb&&g.nod)) cnt[g.color]++; });
   return {cnt:cnt,rbN:rbN,bonus:(1+(list.length-3)*0.08)*gm*FMULT[flvNow()]};
 }
 /* live preview while dragging: damage before weakness/resist */
@@ -718,7 +736,7 @@ function showDmg(){
   $('dmg').classList.toggle('show',on);
   if(!on) return;
   var st=chainStat(chain);
-  $('dmgN').textContent=Math.round(n*10*st.bonus);
+  $('dmgN').textContent=Math.round((st.rbN+st.cnt.reduce(function(a,b){return a+b},0))*10*st.bonus);
   $('dmgAll').textContent=st.rbN>0?'×全体':'';
   var gn=chGain(n), room=MAXCH-S.charge, ch=$('dmgCh');
   ch.textContent=room<=0?'チャージ満タン':'チャージ+'+Math.min(gn,room);
@@ -815,7 +833,8 @@ function refresh(){
 }
 function hud(){
   $('stage').textContent=S.stage;
-  $('hits').textContent=S.hits;
+  $('hits').innerHTML=S.hits+'<small>/'+MAXHITS+'</small>';
+  $('hitsbox').classList.toggle('danger',S.hits>=MAXHITS-2);
   $('prevSt').disabled=S.stage<=1;
   $('chbar').style.width=(S.charge/MAXCH*100)+'%';
   $('chn').textContent=S.charge+'/'+MAXCH;
@@ -827,8 +846,11 @@ function hud(){
   updEnemies();
   $('over').className=S.over?'show':'';
   if(S.over){
-    $('overT').textContent=stars();
-    $('overP').textContent='ステージ'+S.stage+' クリア';
+    var lose=S.over==='lose';
+    $('over').classList.toggle('lose',lose);
+    $('overT').textContent=lose?'GAME OVER':stars();
+    $('overP').textContent=lose?'被弾が'+MAXHITS+'回になった…　ステージ'+S.stage:'ステージ'+S.stage+' クリア';
+    $('overB').style.display=lose?'none':'';
     $('overD').innerHTML='<dt>被弾</dt><dd>'+S.hits+' 回</dd>'
       +'<dt>ウェーブ別の被弾</dt><dd>'+S.whits.join(' · ')+'</dd>'
       +'<dt>手数</dt><dd>'+S.used+' 手</dd>'
@@ -1362,12 +1384,12 @@ function enemyTurn(){
     if(e.cd<=0){
       e.cd=e.cdMax;
       // from stage 3 the boss alternates: plant bombs, then a normal hit, then bombs again...
-      if(e.boss&&bombsOn()&&!e.alt){ e.alt=true; plant=i; }
+      if(e.boss&&bombsOn()&&!e.alt){ e.alt=true; plant=i; e.tech=e.tech==='weak'?'wave':e.tech==='wave'?'weak':(Math.random()<.5?'weak':'wave'); }
       else { if(e.boss) e.alt=false; atk.push(i); }
     }
   });
   var planted=0;
-  if(plant>=0){ planted=plantBombs(S.enemies[plant]); if(!planted){ atk.push(plant); plant=-1; } }
+  if(plant>=0){ planted=plantBombs(S.enemies[plant],S.enemies[plant].tech); if(!planted){ atk.push(plant); plant=-1; } }
   if(!atk.length&&!boom.hit&&!boom.guard&&plant<0){ updEnemies(); return Promise.resolve(); }
   var blocked=gd?atk.filter(function(i){ return gd.indexOf(S.enemies[i].color)>=0; }):[];
   atk=atk.filter(function(i){ return blocked.indexOf(i)<0; });
@@ -1377,20 +1399,22 @@ function enemyTurn(){
     anim(plant,'atk'); floatDmg(plant,'爆弾×'+planted);
     sfx(function(t){ osc(sfxGain,'square',880,220,t,.08,.35); noise(sfxGain,t+.05,.1,.2,'highpass',2000); });
   }
-  var total=atk.length+boom.hit;
+  var total=boom.hit;
+  atk.forEach(function(i){ total+=S.enemies[i].boss?BOSS_HIT:1; });
   if(total){
     S.hits+=total;
     S.whits[S.wave]+=total;
     atk.forEach(function(i){ anim(i,'atk'); });
     thud();
     var hb=$('hitsbox'); hb.classList.remove('bump'); void hb.offsetWidth; hb.classList.add('bump');
+    if(S.hits>=MAXHITS){ S.over='lose'; S.fever=0; S.flv=0; }
   }
   hud();
   var msg=[];
   if(boom.hit) msg.push('爆弾が爆発！');
   if(boom.guard) msg.push('バリアで爆弾'+boom.guard+'個を防いだ');
   if(blocked.length) msg.push(blocked.length+'体の攻撃をバリアで防いだ');
-  if(plant>=0) msg.push('ボスが爆弾を'+planted+'個しかけた！');
+  if(plant>=0) msg.push(S.enemies[plant].tech==='weak'?'弱点の色に爆弾'+planted+'個！ ダメージ封じ':'爆弾'+planted+'個！ 3・4・5手で順に爆発');
   if(total) $('hint').textContent=(boom.hit?'爆弾':'攻撃')+'を受けた（被弾 +'+total+'）';
   if(msg.length) oneMsg(plant>=0||boom.hit?'bomb':'bar',msg.join('　'),plant>=0?1800:1300);
   else if(!total) oneMsg('bar','バリアで攻撃を防いだ！');
@@ -1510,7 +1534,7 @@ function start(d){
     S.waves[S.waves.length-1].forEach(function(e){ if(e.boss) [e.color,WEAK[e.color]].forEach(function(c){ if(S.pal.indexOf(c)<0) S.pal.push(c); }); });
     S.nc=S.pal.length; PAL=S.pal; NC=PAL.length; S.enemies=S.waves[S.wave]; if(typeof S.flv!=='number') S.flv=S.fever>0?1:0; setMarks();
     build(d.cells);
-    (d.bombs||[]).forEach(function(b){ var g=grid[b[0]]&&grid[b[0]][b[1]]; if(g&&g.color!==RAINBOW){ g.bomb=b[2]; g.bcol=b[3]; drawBomb(g); } });
+    (d.bombs||[]).forEach(function(b){ var g=grid[b[0]]&&grid[b[0]][b[1]]; if(g&&g.color!==RAINBOW){ g.bomb=b[2]; g.bcol=b[3]; g.nod=!!b[4]; drawBomb(g); } });
     newQueue(d.queue); buildEnemies(); hud(); refresh();
   }else{
     startStage(d&&d.S&&d.S.stage>0?d.S.stage:1);
@@ -1520,7 +1544,7 @@ function start(d){
 try{
   var hot=window.claude&&window.claude.hot;
   if(hot&&hot.snapshot) hot.snapshot(function(){
-    return {S:S,queue:queue,bombs:bombGems().map(function(g){return [g.r,g.c,g.bomb,g.bcol]}),cells:grid.map(function(row){return row.map(function(g){return g?(g.color===RAINBOW?RAINBOW-1+g.lv:g.color):rnd()})})};
+    return {S:S,queue:queue,bombs:bombGems().map(function(g){return [g.r,g.c,g.bomb,g.bcol,g.nod?1:0]}),cells:grid.map(function(row){return row.map(function(g){return g?(g.color===RAINBOW?RAINBOW-1+g.lv:g.color):rnd()})})};
   });
   if(hot&&hot.ready) hot.ready(start); else start((hot&&hot.data)||{});
 }catch(e){ start({}); }
