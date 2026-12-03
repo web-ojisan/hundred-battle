@@ -30,8 +30,8 @@ body.soft .shd{opacity:.5}
 .gh.peel .tru{opacity:1}
 .gh.gone{opacity:0!important;transition:opacity 1.6s}
 .spot .plate{opacity:0;transition:opacity .2s}
-.spot.act .plate{opacity:1}
-.spot.lit .plate{animation:bob 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+/* しらべる札：ライトで てらしたときだけ 出る */
+.spot.act.lit .plate{opacity:1;animation:bob 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes bob{50%{transform:translateY(-8px)}}
 .hid{display:none!important}
 /* 暗いマスク：ライトの丸だけ見える */
