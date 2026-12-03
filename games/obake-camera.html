@@ -164,7 +164,9 @@ SC.genkan={name:'しょうこうぐち',view:1300,img:'img/obake-camera/bg-genka
 for(const k in SC)if(!SC[k].img)SC[k].img=`img/obake-camera/bg-${k}.jpg`;
 const GHH=400;
 /* おばけの動きやすさ調整（小さいほど ゆっくり・やさしい） */
-const EASY={sway:.55,swayFq:.5,dash:.55,dashGap:2,dashLerp:2.2,near:.85,lockR:1.4,lockT:.5,unlock:.5};
+const EASY={sway:.55,swayFq:.5,dash:.55,dashGap:2,dashLerp:2.2,near:.85,lockR:1.4,lockT:.5,unlock:.5,
+ /* rushAt まで近づいたら rush 倍の速さで一気にせまる（クリティカルの黄色 .72 より手前で始まる） */
+ rushAt:.55,rush:4};
 const GH=[
  {id:'robe',scene:'rouka1',name:'かみの ながい おんな',ar:.773,fy:.17,hp:4,sp:.085,sw:240,dash:260,fq:1.6},
  {id:'twin',scene:'kyo1',name:'ツインテールの こ',ar:.765,fy:.25,hp:3,sp:.10,sw:180,dash:220,fq:2.2},
@@ -192,6 +194,7 @@ const sfx={
  mode(){tone(660,.07,'sine',.08)},
  boo(){noise(.35,.3);tone(110,.5,'sawtooth',.12)},
  hit(){tone(990,.08,'square',.07);tone(1480,.12,'sine',.1,.06)},
+ rush(){tone(70,.5,'sawtooth',.1);tone(220,.35,'sine',.06,.05)},
  appear(){tone(98,1.2,'sawtooth',.07);tone(104,1.2,'sawtooth',.07)}
 };
 
@@ -355,7 +358,8 @@ function frame(now){
  const b=st.battle;let lock=false;const dir=$('dir');
  if(b){
   const g=b.g;g.surp=Math.max(0,g.surp-dt);
-  b.z=Math.min(1,b.z+dt*g.sp*EASY.near);b.nt-=dt;
+  const rush=b.z>=EASY.rushAt;if(rush&&!b.rush)sfx.rush();b.rush=rush;
+  b.z=Math.min(1,b.z+dt*g.sp*EASY.near*(rush?EASY.rush:1));b.nt-=dt;
   if(b.nt<=0){b.nt=(.8+Math.random()*1.4)*EASY.dashGap;b.off=(Math.random()<.5?-1:1)*(g.dash*.6+Math.random()*g.dash*.6)*EASY.dash}
   b.cur+=(b.off-b.cur)*Math.min(1,dt*EASY.dashLerp);
   const jit=g.surp>0?(Math.random()-.5)*50:0;
