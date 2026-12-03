@@ -33,7 +33,7 @@ body.soft .shd{opacity:.5}
 .spot.act .plate{opacity:1}
 .spot.lit .plate{animation:bob 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes bob{50%{transform:translateY(-8px)}}
-.hid{display:none}
+.hid{display:none!important}
 /* 暗いマスク：ライトの丸だけ見える */
 #dark{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--lx) var(--ly),rgba(2,2,10,0) 0,rgba(2,2,10,.05) calc(var(--lr)*.55),rgba(2,2,10,.97) var(--lr))}
 #dark.off{background:#020208}
@@ -171,6 +171,15 @@ body.battle #hud{display:flex}
 #tcall .n i svg{width:100%;height:100%}
 @keyframes peek{0%,100%{transform:translateX(0)}20%,45%{transform:translateX(.62em) rotate(12deg)}55%{transform:translateX(0)}}
 #tcall .hint{margin-top:30px;text-align:center;opacity:0;animation:wr .6s 4s forwards;font-weight:800}
+/* ドアの ふだ（くらくても 見える。タッチで いどう） */
+.exit{pointer-events:auto;cursor:pointer}
+.exit .eplate{animation:bob 2.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.memo .num{display:flex;align-items:center;gap:14px;padding:8px 0;border-bottom:1px dashed rgba(255,233,168,.25)}
+.memo .num b{font-family:'Mochiy Pop One';font-weight:400;font-size:40px;color:var(--moon);width:56px;text-align:center}
+.memo .num.no b{opacity:.35}
+.memo h3{margin:16px 0 4px;font-size:16px;opacity:.8}
+.memo ul{margin:0;padding-left:1.2em}.memo li{margin:4px 0;font-weight:800}.memo li small{display:block;font-weight:500;opacity:.85}
+#memoBtn.new{animation:pulse 1.2s ease-in-out 3}
 @media(prefers-reduced-motion:reduce){.spot .plate,.rec i,.round.pulse{animation:none}}
 </style>
 </head>
@@ -200,6 +209,7 @@ body.battle #hud{display:flex}
       <div class="place" id="place">　</div>
       <div class="tbtns">
         <button class="pill" id="pauseBtn" aria-label="いちじ停止">⏸</button>
+        <button class="pill hid" id="memoBtn" aria-label="メモちょう"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>メモ</button>
         <button class="pill hid" id="albumBtn" aria-label="しゃしん"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg><span id="cnt">0</span></button>
         <button class="pill" id="setBtn" aria-label="せってい"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
       </div>
@@ -225,6 +235,7 @@ body.battle #hud{display:flex}
   <div id="talk"><div class="box" id="box"><b class="who" id="who"></b><p id="line"></p><span class="nxt">▼</span></div></div>
 
   <div class="ov front" id="albumOv"><div class="card"><h2>しょうこ しゃしん</h2><div class="album" id="album"></div><button class="close" data-close>とじる</button></div></div>
+  <div class="ov front" id="memoOv"><div class="card"><h2>メモちょう</h2><div class="memo" id="memo"></div><button class="close" data-close>とじる</button></div></div>
   <div class="ov front" id="setOv"><div class="card"><h2>せってい</h2>
     <div class="row">こわさ<span class="seg"><label><input type="radio" name="scare" value="normal">ふつう</label><label><input type="radio" name="scare" value="soft">ひかえめ</label></span></div>
     <label class="row">ひだりききモード（ボタンを左右いれかえ）<input type="checkbox" id="optLeft"></label>
@@ -241,7 +252,7 @@ body.battle #hud{display:flex}
     <h1>おばけカメラ</h1>
     <p>あめの よるの がっこうで、<br>おばけの しょうこ しゃしんを とろう。</p>
     <button class="start" id="newBtn">はじめから</button><button class="start sub hid" id="contBtn">つづきから</button>
-    <p class="note">しさくばん（ここまで：プロローグ〜タイトル）</p>
+    <p class="note">しさくばん（ここまで：プロローグ〜1かいの きょうしつ）</p>
     <a class="back" href="../index.html">← ゲームせんたくにもどる</a>
   </div></div>
   <div id="fade">…</div>
@@ -262,10 +273,10 @@ const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ===== 進行状態（ここ1か所で管理してセーブ） ===== */
 const SAVE_KEY='obake-camera-adv-v1';
-const newProg=set=>({v:1,script:'intro',at:0,items:[],nums:{},cleared:[],sora:false,photos:{},last:null,flags:{},set:set||{scare:'normal',lefty:false}});
+const newProg=set=>({v:1,script:'intro',at:0,room:null,items:[],nums:[],cleared:[],sora:false,photos:{},last:null,flags:{},set:set||{scare:'normal',lefty:false}});
 let P=newProg();
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(P))}catch(e){}}
-function loadSave(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(s&&s.v===1)return Object.assign(newProg(),s)}catch(e){}return null}
+function loadSave(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(s&&s.v===1){const r=Object.assign(newProg(),s);if(!Array.isArray(r.nums))r.nums=[];return r}}catch(e){}return null}
 const soft=()=>P.set.scare==='soft';
 function applySet(){body.classList.toggle('soft',soft());body.classList.toggle('lefty',!!P.set.lefty);
  document.querySelectorAll('input[name=scare]').forEach(r=>r.checked=r.value===P.set.scare);$('optLeft').checked=!!P.set.lefty}
@@ -355,7 +366,9 @@ function renderScene(id){
  $('spotL').innerHTML=Object.entries(S.spots||{}).map(([k,d])=>{const cx=d.x+d.w/2,py=Math.max(70,d.y-14);
   return `<g class="spot" data-spot="${k}"><rect x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}" fill="transparent"/><g class="plate"><rect x="${cx-110}" y="${py-56}" width="220" height="52" rx="26" fill="#ffe9a8" stroke="#2a2140" stroke-width="4"/><text x="${cx}" y="${py-20}" text-anchor="middle" font-size="26" fill="#2a2140" ${F}>${esc(d.label)} <tspan class="ck"></tspan></text></g></g>`}).join('');
  $('glowL').innerHTML=(S.glows||[]).map(g=>`<g data-glow="${g.id}" class="${g.on?'':'hid'}"><rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="8" fill="${g.color}" filter="url(#gl)" opacity=".85"/>${g.label?`<text x="${g.x+g.w/2}" y="${g.y+g.h/2+9}" text-anchor="middle" font-size="24" fill="#063" ${F}>${esc(g.label)}</text>`:''}</g>`).join('');
- $('ghL').innerHTML='';$('eyeL').innerHTML='';st.gh=null;
+ $('glowL').insertAdjacentHTML('beforeend',(S.exits||[]).map((x,i)=>{const v=S.view||1200,cx=cl(x.x+x.w/2,v-440,v+440),py=Math.max(80,x.y-16);   /* ふだは 画面の はしで きれないよう 内がわへ */
+  return `<g class="exit hid" data-exit="${i}"><g class="eplate"><rect x="${cx-130}" y="${py-56}" width="260" height="54" rx="27" fill="rgba(255,233,168,.88)" stroke="#2a2140" stroke-width="4" filter="url(#gl)"/><rect x="${cx-130}" y="${py-56}" width="260" height="54" rx="27" fill="#ffe9a8" stroke="#2a2140" stroke-width="4"/><text x="${cx}" y="${py-20}" text-anchor="middle" font-size="26" fill="#2a2140" ${F}>${esc(x.label)}</text></g></g>`}).join(''));
+ $('ghL').innerHTML='';$('eyeL').innerHTML='';st.gh=null;st.nextBolt=0;
  $('place').innerHTML=`${esc(S.name)}<small>${esc(S.sub||'')}</small>`;
  st.tcx=st.cx=S.view||1200;st.tcy=st.cy=450;st.zoom=st.tz=1;
  stage.style.background=S.bright?'#cfd5db':'#000';
@@ -433,6 +446,8 @@ $('center').onclick=()=>{if(st.battle){st.tcx=st.battle.bx;st.tcy=st.battle.by}}
 let drag=null;
 stage.addEventListener('pointerdown',e=>{
  if(drag||st.talking)return;
+ const ex=e.target.closest&&e.target.closest('.exit');
+ if(ex&&st.mode==='look'){e.preventDefault();useExit(+ex.dataset.exit);return}
  if(st.mode==='cam'){if(st.battle)drag={id:e.pointerId,x:e.clientX,y:e.clientY,cam:true};return}
  if(!st.light.on||(cur().dark&&cur().dark.fixed))return;
  const cand=spotAt(e.clientX,e.clientY,true);
@@ -461,8 +476,14 @@ function spotAt(x,y,needLit){
 }
 async function inspect(k){
  const ex=st.explore;if(!ex||ex.busy)return;ex.busy=true;
- const d=cur().spots[k];sfx.click();
- for(const l of d.lines)await say(l);
+ const d=cur().spots[k],got=P.flags['got_'+st.sid+'_'+k];sfx.click();
+ for(const l of (got&&d.again?d.again:d.lines))await say(l);
+ if(!got&&(d.give||d.num)){
+  P.flags['got_'+st.sid+'_'+k]=true;
+  if(d.give&&!P.items.includes(d.give)){P.items.push(d.give);const it=D.items[d.give]||{label:d.give};sfx.win();toast(`<b>${esc(it.label)}を てにいれた！</b>`,2400)}
+  if(d.num){P.nums.push({n:d.num.n,where:d.num.where});sfx.lock();toast(`<b>すうじ「${d.num.n}」を メモした！</b>【メモ】で いつでも みられるよ`,3000);updMemo(true)}
+  save();
+ }
  ex.done.add(k);const ck=document.querySelector(`[data-spot="${k}"] .ck`);if(ck)ck.textContent='✓';
  $('exCount').textContent=`しらべた ${Math.min(ex.done.size,ex.need)}/${ex.need}`;
  ex.busy=false;if(ex.done.size>=ex.need)ex.res();
@@ -519,6 +540,15 @@ function showPhoto(gid){const ph=P.photos[gid];if(!ph)return;const tmp=document.
  $('photoCap').textContent=`${D.scenes[ph.sid].name}で とった しゃしん`;$('photoOv').classList.add('on')}
 function updAlbum(){const n=Object.keys(P.photos).length;$('albumBtn').classList.toggle('hid',!n);$('cnt').textContent=n}
 $('albumBtn').onclick=()=>{$('album').innerHTML=Object.values(P.photos).map(ph=>`<div class="polaroid">${photoSVG(ph)}<p>${esc(D.ghosts[ph.gid].name)}</p></div>`).join('');$('albumOv').classList.add('on')};
+
+/* ===== メモちょう：みつけた すうじと ばしょ・もちもの ===== */
+function updMemo(isNew){const b=$('memoBtn');b.classList.toggle('hid',!P.nums.length&&!P.items.some(i=>D.items[i]&&D.items[i].text));if(isNew){b.classList.remove('new');void b.offsetWidth;b.classList.add('new')}}
+$('memoBtn').onclick=()=>{
+ const tot=(D.numbers&&D.numbers.total)||3,ns=P.nums;
+ let o=`<h3>みつけた すうじ（${ns.length}/${tot}）</h3>`;
+ for(let i=0;i<tot;i++){const x=ns[i];o+=x?`<div class="num"><b>${esc(x.n)}</b><span>${esc(x.where)}</span></div>`:`<div class="num no"><b>？</b><span>まだ みつけていない</span></div>`}
+ o+=`<h3>もちもの</h3><ul>`+P.items.map(i=>{const it=D.items[i]||{label:i};return `<li>${esc(it.label)}${it.text?`<small>${esc(it.text)}</small>`:''}</li>`}).join('')+'</ul>';
+ $('memo').innerHTML=o;$('memoOv').classList.add('on')};
 
 /* ===== 小物 ===== */
 const ICONS={
@@ -587,16 +617,52 @@ async function run(name,from=0){
   if(typeof s==='string'){await say(s);continue}
   if(s.do==='scene'||s.do==='title'||s.do==='end'){P.script=name;P.at=i;save()}
   if(s.do==='scene'){await goScene(s.id);continue}
+  if(s.do==='goto'){goTo(s.id);return}
   const f=CMD[s.do];if(!f){console.warn('しらない命令',s);continue}
   await f(s);
  }
 }
+/* ===== じゆうに あるく（ろうか・へや） ===== */
+async function steps(list,my){for(const s of list||[]){if(my!==runId)return false;if(typeof s==='string')await say(s);else if(CMD[s.do])await CMD[s.do](s)}return my===runId}
+async function goTo(to){const my=++runId;stopFree();await goScene(to);if(my===runId)roam(to,my)}
+async function roam(id,my){
+ const S=D.scenes[id];P.script='hub';P.room=id;save();
+ const gid=S.ghost;
+ if(gid&&!P.cleared.includes(gid)){
+  if(!await steps(S.enter,my))return;
+  const def=D.ghosts[gid];st.gh=placeGhost(gid,def.x,def.y,(def.size||1)*.35);
+  setMode('cam');st.tcx=def.x;st.tcy=def.y;sfx.appear();await sleep(900);if(my!==runId)return;
+  await CMD.banner({text:S.banner||`${def.name}が あらわれた！`});if(my!==runId)return;
+  const r=await CMD.battle({ghost:gid,guide:S.guide});if(my!==runId)return;
+  if(r==='lose'){$('ghL').innerHTML='';$('eyeL').innerHTML='';st.gh=null;
+   if(!await steps(S.lose||D.common.lose,my))return;goTo(S.back||S.exits[0].to);return}
+  if(!await steps(S.won,my))return;
+ }else if(!P.flags['seen_'+id]){if(!await steps(S.first,my))return}
+ else if(S.revisit){if(!await steps(S.revisit,my))return}
+ P.flags['seen_'+id]=true;save();startFree(S);
+}
+function startFree(S){
+ st.free=true;st.explore={spots:Object.keys(S.spots||{}),need:Infinity,done:new Set(),res:()=>{},busy:false};
+ st.explore.spots.forEach(k=>{const e=document.querySelector(`[data-spot="${k}"]`);if(e)e.classList.add('act');
+  if(P.flags['got_'+st.sid+'_'+k]){const c=e&&e.querySelector('.ck');if(c)c.textContent='✓'}});
+ document.querySelectorAll('.exit').forEach(e=>e.classList.remove('hid'));
+ if(S.dark&&!S.dark.fixed&&P.flags.light){st.light.on=true;$('dark').classList.remove('off')}
+}
+function stopFree(){st.free=false;st.explore=null;document.querySelectorAll('.exit').forEach(e=>e.classList.add('hid'));document.querySelectorAll('.spot').forEach(e=>e.classList.remove('act','lit'))}
+async function useExit(i){
+ const S=cur(),x=S.exits&&S.exits[i];if(!x||!st.free||st.talking||(st.explore&&st.explore.busy))return;
+ if(x.need&&!P.flags[x.need]&&!P.items.includes(x.need)){st.explore.busy=true;await say(x.msg||'N：まだ いけない みたいだ。');if(st.explore)st.explore.busy=false;return}
+ if(!D.scenes[x.to]){toast('（この さきは まだ じゅんびちゅう）',2000);return}
+ sfx.step();goTo(x.to);
+}
+
 function resetView(){['photoOv','noteOv','endOv','tcall'].forEach(id=>$(id).classList.remove('on'));clearItems();
- st.battle=null;st.explore=null;st.shine=null;st.pass=null;body.classList.remove('battle');['lightBtn','camBtn','photoBtn'].forEach(id=>$(id).classList.remove('on','pulse'));$('exCount').classList.remove('on');$('guide').classList.remove('on')}
+ st.battle=null;st.explore=null;st.shine=null;st.pass=null;st.free=false;body.classList.remove('battle');['lightBtn','camBtn','photoBtn'].forEach(id=>$(id).classList.remove('on','pulse'));$('exCount').classList.remove('on');$('guide').classList.remove('on')}
 function begin(fromSave){
  startAudio();$('start').classList.remove('on');resetView();
  if(!fromSave){P=newProg(P.set);save()}
- updAlbum();run(P.script,P.at);
+ updAlbum();updMemo();
+ if(P.script==='hub'&&P.room&&D.scenes[P.room])goTo(P.room);else run(P.script,P.at);
 }
 
 /* ===== 設定・ボタン ===== */
@@ -607,7 +673,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.o
 $('newBtn').onclick=()=>begin(false);
 $('contBtn').onclick=()=>begin(true);
 $('againBtn').onclick=()=>{$('endOv').classList.remove('on');begin(false)};
-{const sv=loadSave();if(sv){P=sv;if(P.at>0)$('contBtn').classList.remove('hid')}applySet()}
+{const sv=loadSave();if(sv){P=sv;if(P.at>0||P.script==='hub')$('contBtn').classList.remove('hid')}applySet()}
 
 /* ===== まいフレーム ===== */
 let last=performance.now();
@@ -624,6 +690,7 @@ function frame(now){
  if(S&&S.dark){const ds=$('dark').style;
   if(S.dark.fixed){const[lx,ly]=toScreen(S.dark.fixed[0],S.dark.fixed[1]);ds.setProperty('--lx',lx+'px');ds.setProperty('--ly',ly+'px');ds.setProperty('--lr',Math.min(w,h)*S.dark.r+'px')}
   else{ds.setProperty('--lx',st.light.x+'px');ds.setProperty('--ly',st.light.y+'px');ds.setProperty('--lr',lightR()+'px')}}
+ if(st.free&&S.thunder&&!st.talking&&!st.battle){if(!st.nextBolt)st.nextBolt=now+(S.thunder[0]+Math.random()*(S.thunder[1]-S.thunder[0]))*1000;else if(now>st.nextBolt){st.nextBolt=0;thunder(false)}}
  if(st.explore)for(const k of st.explore.spots){const e=document.querySelector(`[data-spot="${k}"]`);if(e)e.classList.toggle('lit',litSpot(k))}
  if(st.shine&&!st.talking){const sh=st.shine;sh.t=litSpot(sh.k)?sh.t+dt:0;
   if(!sh.hinted&&now-sh.t0>9000){sh.hinted=true;toast('ゆびで うえの <b style="display:inline;font-size:inherit">まど</b> を てらしてみよう',3500)}
