@@ -69,7 +69,21 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 @keyframes tremble{25%{transform:translateX(-2%)}75%{transform:translateX(2%)}}
 .en .shadow{width:calc(var(--s)*.85);height:8px;margin-top:-5px;border-radius:50%;background:rgba(0,0,0,.35);transition:box-shadow .15s,background .15s}
 .en.boss .shadow{height:10px}
-.en.target .shadow{background:rgba(233,241,245,.14);box-shadow:0 0 0 2px var(--ink)}
+.en.target .shadow{background:rgba(255,226,122,.16)}
+/* target lock-on: gold corner brackets around the body; they snap in when the target changes, then breathe */
+.en .lock{position:absolute;left:50%;bottom:-2%;width:calc(var(--s)*1.1);height:calc(var(--s)*1.06);transform:translateX(-50%);
+  pointer-events:none;opacity:0;transition:opacity .15s;--k:calc(var(--s)*.24);--w:clamp(2px,calc(var(--s)*.035),4px)}
+.en .lock i{position:absolute;width:var(--k);height:var(--k);border:var(--w) solid var(--gold);filter:drop-shadow(0 0 4px rgba(255,226,122,.7))}
+.en .lock i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0;border-top-left-radius:5px}
+.en .lock i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0;border-top-right-radius:5px}
+.en .lock i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-bottom-left-radius:5px}
+.en .lock i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;border-bottom-right-radius:5px}
+.en.target .lock,#enemies.allt .en:not(.dead) .lock{opacity:1;animation:lockpulse 1.4s ease-in-out infinite}
+.en.lockin .lock{animation:lockin .32s cubic-bezier(.2,1.5,.5,1)}
+@keyframes lockpulse{50%{transform:translateX(-50%) scale(1.06)}}
+@keyframes lockin{0%{transform:translateX(-50%) scale(1.8) rotate(-12deg);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
+/* everyone not targeted steps back a little (not while a rainbow chain is aimed at all of them) */
+#enemies.multi:not(.allt) .en:not(.target):not(.dead) .blob svg{filter:brightness(.68) saturate(.8)}
 .en .info{width:88%;max-width:170px;display:flex;flex-direction:column;gap:2px}
 .en .hp{font-size:9px;color:var(--muted);white-space:nowrap;line-height:1;font-variant-numeric:tabular-nums;text-align:center}
 .en .hp b{font-family:var(--display);font-weight:800;font-size:13px;color:var(--ink);margin-right:1px}
@@ -168,8 +182,6 @@ body.skill #board{box-shadow:0 0 0 2px var(--ink)}
 .en .blob{position:relative}
 .en .bolt{position:absolute;left:50%;bottom:calc(var(--s)*.06);width:calc(var(--s)*.3);height:calc(var(--s)*.3);transform:translateX(-50%);pointer-events:none}
 .en .bolt svg{width:100%;height:100%;display:block;animation:none}
-.en .chgt{font-size:10px;font-weight:800;color:var(--gold);text-align:center;line-height:1;white-space:nowrap}
-.en.mob .chgt{font-size:9px}
 .nb{position:relative}.nb.chg::after{content:'⚡';position:absolute;right:-5px;bottom:-4px;font-size:9px}
 .zap{position:fixed;z-index:30;font-size:22px;pointer-events:none;transition:transform .6s cubic-bezier(.5,0,.6,1),opacity .6s;filter:drop-shadow(0 0 6px var(--gold))}
 #dmg .ch{color:var(--gold);font-weight:700;margin-left:6px}
@@ -485,14 +497,21 @@ function buildEnemies(enter){
     var w=WEAK[e.color];
     h+='<button type="button" class="en c'+e.color+(e.boss?' boss':'')+(e.mob?' mob':'')+(enter?' enter':'')+'" data-i="'+i+'">'
       +'<span class="top"><span class="cd">あと<b></b></span><span class="weak c'+w+'">弱点'+SHAPE[w]+'</span></span>'
-      +'<span class="blob">'+(e.boss?BOSS:BLOB)+(e.chg?'<span class="bolt"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#ffe27a" stroke="#0d1b26" stroke-width="1.6" stroke-linejoin="round"/></svg></span>':'')+'</span><span class="shadow"></span>'
-      +'<span class="info"><span class="hp"><b></b>/'+e.maxhp+'</span><span class="bar"><i></i></span>'+(e.chg?'<span class="chgt">⚡チャージ+'+CHG_KO+'</span>':'')+'</span></button>';
+      +'<span class="blob">'+(e.boss?BOSS:BLOB)+(e.chg?'<span class="bolt"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#ffe27a" stroke="#0d1b26" stroke-width="1.6" stroke-linejoin="round"/></svg></span>':'')+'<span class="lock"><i></i><i></i><i></i><i></i></span></span><span class="shadow"></span>'
+      +'<span class="info"><span class="hp"><b></b>/'+e.maxhp+'</span><span class="bar"><i></i></span>'+'</span></button>';
   });
-  enemiesEl.innerHTML=h;
+  enemiesEl.innerHTML=h; lastTgt=-1;
   updEnemies(); updWave();
 }
+var lastTgt=-1;
 function updEnemies(){
   fixTarget();
+  enemiesEl.classList.toggle('multi',alive().length>1);
+  if(S.target!==lastTgt){
+    lastTgt=S.target;
+    var te=enemiesEl.children[S.target];
+    if(te){ te.classList.remove('lockin'); void te.offsetWidth; te.classList.add('lockin'); setTimeout(function(){ te.classList.remove('lockin'); },340); }
+  }
   S.enemies.forEach(function(e,i){
     var el=enemiesEl.children[i]; if(!el) return;
     el.classList.toggle('dead',e.hp<=0);
@@ -530,7 +549,7 @@ function floatDmg(i,text){
 enemiesEl.addEventListener('click',function(e){
   var b=e.target.closest?e.target.closest('.en'):null; if(!b||S.over) return;
   var i=+b.getAttribute('data-i');
-  if(S.enemies[i]&&S.enemies[i].hp>0){ S.target=i; tone(3,true); updEnemies(); }
+  if(S.enemies[i]&&S.enemies[i].hp>0){ S.target=i; lockSfx(); updEnemies(); }
 });
 
 /* ---------- gems ---------- */
@@ -770,6 +789,7 @@ function refresh(){
   $('hint').textContent=hintText(n);
   showDmg();
   showMsg();
+  enemiesEl.classList.toggle('allt',dragging&&n>=3&&!allRainbow(chain)&&chain.some(function(g){return g.color===RAINBOW}));
   document.body.classList.toggle('skill',!!skill);
   document.body.classList.toggle('barrier',!!S.bar);
   $('sk-bar').classList.toggle('active',!!S.bar);
@@ -899,6 +919,7 @@ function hitSfx(weak,all){
   });
 }
 function koSfx(){ sfx(function(t){ osc(sfxGain,'triangle',720,170,t,.13,.28); noise(sfxGain,t,.1,.2,'highpass',3000); }); }
+function lockSfx(){ sfx(function(t){ osc(sfxGain,'square',1760,1760,t,.05,.06); osc(sfxGain,'square',2350,2350,t+.08,.05,.07); }); }
 function thud(){ sfx(function(t){ noise(sfxGain,t,.28,.18,'lowpass',600); osc(sfxGain,'sine',150,40,t,.32,.32); }); }
 function feverSfx(lv){ var m=Math.pow(2,((lv||1)-1)*4/12); sfx(function(t){ noise(sfxGain,t,.12,.6,'highpass',5000); osc(sfxGain,'sine',392*m,1568*m,t,.1,.5); if(lv>=2) osc(sfxGain,'triangle',784*m,0,t+.25,.09,.4); }); }
 
