@@ -164,6 +164,16 @@ body.skill #board{box-shadow:0 0 0 2px var(--ink)}
 @keyframes boom{30%{transform:scale(1.35);filter:brightness(2.2) drop-shadow(0 0 10px #ff6a3d)}100%{transform:scale(1)}}
 .gem.defuse .in{animation:born .45s}
 .en .cd .bm{margin-left:3px;font-size:10px}
+/* ⚡ enemy: a bolt on the belly and a +2 tag under the HP */
+.en .blob{position:relative}
+.en .bolt{position:absolute;left:50%;bottom:calc(var(--s)*.06);width:calc(var(--s)*.3);height:calc(var(--s)*.3);transform:translateX(-50%);pointer-events:none}
+.en .bolt svg{width:100%;height:100%;display:block;animation:none}
+.en .chgt{font-size:10px;font-weight:800;color:var(--gold);text-align:center;line-height:1;white-space:nowrap}
+.en.mob .chgt{font-size:9px}
+.nb{position:relative}.nb.chg::after{content:'⚡';position:absolute;right:-5px;bottom:-4px;font-size:9px}
+.zap{position:fixed;z-index:30;font-size:22px;pointer-events:none;transition:transform .6s cubic-bezier(.5,0,.6,1),opacity .6s;filter:drop-shadow(0 0 6px var(--gold))}
+#dmg .ch{color:var(--gold);font-weight:700;margin-left:6px}
+#dmg .ch.z{color:var(--muted)}
 @keyframes born{0%{transform:scale(0) rotate(-90deg)}70%{transform:scale(1.25)}100%{transform:scale(1)}}
 
 /* skill message band: laid over the monsters' bodies, between the turn/weak row and the HP row (placed by placeMsg) */
@@ -313,7 +323,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   <section class="gauge">
     <div class="top">
       <div class="count"><b id="n">0</b><span>/18</span></div>
-      <div class="side"><div id="dmg" aria-live="off">ダメージ<b id="dmgN">0</b><span class="all" id="dmgAll"></span></div><div id="hint"></div></div>
+      <div class="side"><div id="dmg" aria-live="off">ダメージ<b id="dmgN">0</b><span class="all" id="dmgAll"></span><span class="ch" id="dmgCh"></span></div><div id="hint"></div></div>
     </div>
     <div class="segs" id="segs"></div>
   </section>
@@ -353,6 +363,9 @@ var COLS=7, ROWS=8, RAINBOW=5, STEP=28, MAXLV=6, MAXCH=18;
 var NC=3, PAL=[0,1,2];   // PAL: the gem colors this stage uses (NC = PAL.length)
 var WEAK=[1,2,0,4,3];            // enemy of color i takes double damage from WEAK[i]
 var COST={swap:6,row:9,col:9,bar:12,paint:8,rb:0};
+/* skill charge earned per chain, by length: 3-5 / 6-11 / 12-17 / 18 */
+function chGain(n){ return n>=18?6:n>=12?4:n>=6?2:n>=3?1:0; }
+var CHG_KO=2;   // charge from beating a ⚡ enemy
 var $=function(id){return document.getElementById(id)};
 var board=$('board'), wrap=$('wrap'), poly=$('poly'), segs=$('segs'), prev=$('prev'), enemiesEl=$('enemies');
 var root=document.documentElement;
@@ -388,6 +401,8 @@ function E(color,hp,cd,boss){return {color:color,hp:hp,maxhp:hp,cd:cd,cdMax:cd,b
 function pickColor(ec,avoid){ var c; do{ c=ec[Math.random()*ec.length|0]; }while(c===avoid&&ec.length>1); return c; }
 /* stages 1-3: 3 colors, 3 waves. stage 4+: 4 of the 5 colors, 5 waves. last wave is the boss.
    from stage 2 the wave before the boss is a swarm: 5 weak mobs that wait 5 turns, then all hit at once. */
+/* ⚡ enemy: a bit softer, gives skill charge when beaten */
+function chgify(e){ e.chg=true; e.hp=e.maxhp=Math.round(e.maxhp*0.8/10)*10; }
 function makeStage(n){
   var pal=n<=3?[0,1,2]:[0,1,2,3,4], W=n<=3?3:5;
   if(n>3) pal.splice(Math.random()*5|0,1);
@@ -404,9 +419,12 @@ function makeStage(n){
       if(n>=2) list.push(E(pickColor(ec,bc),r10(base*0.7*k),3));
     }else if(n>=2&&w===W-2){
       for(i=0;i<5;i++){ c=pickColor(ec,c); var m=E(c,r10(base*0.45*k),5); m.mob=true; list.push(m); }
+      var nch=1+(Math.random()*2|0), slots=[0,1,2,3,4].sort(function(){return Math.random()-.5}).slice(0,nch);
+      slots.forEach(function(j){ chgify(list[j]); });
     }else{
       var cnt=(w<2||n===1)?2:3;
       for(i=0;i<cnt;i++){ c=pickColor(ec,c); list.push(E(c,r10(base*k),i%2===0?3:(n===1?4:2))); }
+      if(n>=2&&Math.random()<0.6) chgify(list[Math.random()*cnt|0]);
     }
     waves.push(list);
   }
@@ -457,7 +475,7 @@ function updWave(){
   $('waveT').textContent=S.waves.length;
   var nx=S.waves[S.wave+1];
   $('nextw').innerHTML=nx?nx.map(function(e){
-    return '<span class="nb c'+e.color+(e.boss?' boss':'')+'">'+(e.boss?BOSS:BLOB)+'</span>';
+    return '<span class="nb c'+e.color+(e.boss?' boss':'')+(e.chg?' chg':'')+'">'+(e.boss?BOSS:BLOB)+'</span>';
   }).join(''):'<span>なし（これが最後）</span>';
 }
 function buildEnemies(enter){
@@ -466,8 +484,8 @@ function buildEnemies(enter){
     var w=WEAK[e.color];
     h+='<button type="button" class="en c'+e.color+(e.boss?' boss':'')+(e.mob?' mob':'')+(enter?' enter':'')+'" data-i="'+i+'">'
       +'<span class="top"><span class="cd">あと<b></b></span><span class="weak c'+w+'">弱点'+SHAPE[w]+'</span></span>'
-      +'<span class="blob">'+(e.boss?BOSS:BLOB)+'</span><span class="shadow"></span>'
-      +'<span class="info"><span class="hp"><b></b>/'+e.maxhp+'</span><span class="bar"><i></i></span></span></button>';
+      +'<span class="blob">'+(e.boss?BOSS:BLOB)+(e.chg?'<span class="bolt"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#ffe27a" stroke="#0d1b26" stroke-width="1.6" stroke-linejoin="round"/></svg></span>':'')+'</span><span class="shadow"></span>'
+      +'<span class="info"><span class="hp"><b></b>/'+e.maxhp+'</span><span class="bar"><i></i></span>'+(e.chg?'<span class="chgt">⚡チャージ+'+CHG_KO+'</span>':'')+'</span></button>';
   });
   enemiesEl.innerHTML=h;
   updEnemies(); updWave();
@@ -487,6 +505,20 @@ function updEnemies(){
 function anim(i,cls){
   var el=enemiesEl.children[i]; if(!el) return;
   el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+}
+/* ⚡ enemy beaten: a bolt flies from it to the skill charge bar */
+function zap(i){
+  var el=enemiesEl.children[i], bar=$('chbar'); if(!el||!bar) return;
+  var a=el.getBoundingClientRect(), b=bar.parentNode.getBoundingClientRect();
+  var z=document.createElement('span'); z.className='zap'; z.textContent='⚡';
+  z.style.left=(a.left+a.width/2-11)+'px'; z.style.top=(a.top+a.height/2-11)+'px';
+  document.body.appendChild(z);
+  setTimeout(function(){ floatDmg(i,'⚡チャージ+'+CHG_KO); },380);
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){
+    z.style.transform='translate('+(b.left+b.width*Math.min(1,S.charge/MAXCH)-a.left-a.width/2)+'px,'+(b.top+b.height/2-a.top-a.height/2)+'px) scale(.6)';
+    z.style.opacity='.2';
+  }); });
+  setTimeout(function(){ z.remove(); tone(12); setTimeout(function(){tone(15)},60); },620);
 }
 function floatDmg(i,text){
   var el=enemiesEl.children[i]; if(!el) return;
@@ -660,6 +692,9 @@ function showDmg(){
   var st=chainStat(chain);
   $('dmgN').textContent=Math.round(n*10*st.bonus);
   $('dmgAll').textContent=st.rbN>0?'×全体':'';
+  var gn=chGain(n), room=MAXCH-S.charge, ch=$('dmgCh');
+  ch.textContent=room<=0?'チャージ満タン':'チャージ+'+Math.min(gn,room);
+  ch.classList.toggle('z',room<=0);
 }
 function hintText(n){
   if(n>=2&&allRainbow(chain)){
@@ -1299,7 +1334,7 @@ function resolve(){
     // damage: 10 per gem, doubled on weakness, halved when resisted; longer chains and merged rainbow gems multiply it
     var st=chainStat(list), cnt=st.cnt, rbN=st.rbN, bonus=st.bonus;
     fixTarget();
-    var targets=rbN>0?alive():[S.target], anyWeak=false, anyKo=false;
+    var targets=rbN>0?alive():[S.target], anyWeak=false, anyKo=false, koCh=0;
     targets.forEach(function(i){
       var e=S.enemies[i], base=rbN*10, weak=false, resist=false;
       for(var k=0;k<5;k++){
@@ -1311,7 +1346,7 @@ function resolve(){
       var dmg=Math.round(base*bonus);
       e.hp=Math.max(0,e.hp-dmg);
       if(weak) anyWeak=true;
-      if(e.hp<=0) anyKo=true;
+      if(e.hp<=0){ anyKo=true; if(e.chg){ koCh+=CHG_KO; zap(i); } }
       floatDmg(i,'-'+dmg+(weak?' 弱点':resist?' 半減':''));
       anim(i,'hit');
     });
@@ -1321,7 +1356,7 @@ function resolve(){
     S.used++;
     S.best=Math.max(S.best,n);
     if(n>=TH()&&S.stock<1) S.stock=1;
-    S.charge=Math.min(MAXCH,S.charge+n);
+    S.charge=Math.min(MAXCH,S.charge+chGain(n)+koCh);
     var wasFever=S.fever>0;
     if(wasFever) S.fever--;
     if(n>=18){
