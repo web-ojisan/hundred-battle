@@ -167,6 +167,13 @@ body.skill #board{box-shadow:0 0 0 2px var(--ink)}
 .gem.pop .in{animation:pop .22s forwards}
 @keyframes pop{40%{transform:scale(1.4);opacity:1}100%{transform:scale(0);opacity:0}}
 .gem.born .in{animation:born .45s}
+/* slide skills: the picked line glows, two arrows beside the picked gem choose the way */
+.gem.line .in{filter:drop-shadow(0 0 5px rgba(255,255,255,.55))}
+#arrows{position:absolute;inset:0;z-index:4;pointer-events:none}
+.arw{position:absolute;pointer-events:auto;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;line-height:1;
+  background:var(--ink);color:var(--bg);border:2px solid var(--bg);box-shadow:0 2px 10px rgba(0,0,0,.5);animation:arwin .22s cubic-bezier(.2,1.5,.5,1)}
+.arw:active{transform:scale(.9)}
+@keyframes arwin{0%{transform:scale(0)}100%{transform:scale(1)}}
 /* boss bombs: a fuse count on the gem; the last turn blinks red */
 .bomb{position:absolute;right:2%;top:2%;width:46%;height:46%;z-index:1;pointer-events:none;display:flex;align-items:center;justify-content:center;
   border-radius:50%;background:#14212c;box-shadow:0 0 0 2px #fff;color:#fff;font-family:var(--display);font-weight:800;
@@ -355,8 +362,8 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
     <div class="charge"><span>スキルチャージ</span><div class="bar"><i id="chbar"></i></div><b id="chn">0/18</b></div>
     <div class="srow" id="srow">
       <button class="sk" id="sk-swap" type="button" data-skill="swap">入れ替え<small>6</small></button>
-      <button class="sk" id="sk-row" type="button" data-skill="row">横スライド<small>→ 6</small></button>
-      <button class="sk" id="sk-col" type="button" data-skill="col">縦スライド<small>↓ 6</small></button>
+      <button class="sk" id="sk-row" type="button" data-skill="row">横スライド<small>↔ 6</small></button>
+      <button class="sk" id="sk-col" type="button" data-skill="col">縦スライド<small>↕ 6</small></button>
       <button class="sk" id="sk-bar" type="button" data-skill="bar">バリア<small>8</small></button>
       <button class="sk pnt" id="sk-paint" type="button" data-skill="paint">いろかえ<small>8</small></button>
       <button class="sk rbk" id="sk-rb" type="button" data-skill="rb">虹ジェム化<small id="stockN">0/1</small></button>
@@ -627,6 +634,7 @@ function layout(){
   poly.setAttribute('stroke-width',Math.round(cell*.2));
   for(var r=0;r<ROWS;r++) for(var c=0;c<COLS;c++){ var g=grid[r]&&grid[r][c]; if(g) place(g,r,c,true); }
   drawPath();
+  if(arrowsEl) { arrowsEl.dataset.k=''; drawArrows(); }
 }
 function build(cells){
   Array.prototype.slice.call(board.querySelectorAll('.gem')).forEach(function(e){e.remove()});
@@ -740,8 +748,8 @@ function skillMsg(){
   if(skill==='rb') return {k:'rb',t:'虹ジェムにする1個をタップ'};
   if(skill==='paint') return {k:'paint',t:grp?'何色にする？（'+grp.length+'個）':'色を変えるジェムをタップ'};
   if(skill==='swap') return {k:'swap',t:pick?'となりのジェムをタップ':'入れ替える1個目をタップ'};
-  if(skill==='row') return {k:'row',t:'ずらす段のジェムをタップ'};
-  if(skill==='col') return {k:'col',t:'ずらす列のジェムをタップ'};
+  if(skill==='row') return {k:'row',t:pick?'◀ ▶ どっちにずらす？':'ずらす段のジェムをタップ'};
+  if(skill==='col') return {k:'col',t:pick?'▲ ▼ どっちにずらす？':'ずらす列のジェムをタップ'};
   if(S.bar&&chain.length) return {k:'bar',t:'バリア：'+(barColors(chain).length>1?'すべての色':'この色')+'の攻撃を防ぐ'};
   if(S.bar) return {k:'bar',t:'バリアON　消した色の攻撃を防ぐ（虹入りは全色）'};
   return null;
@@ -779,7 +787,9 @@ function refresh(){
   for(var r=0;r<ROWS;r++) for(var c=0;c<COLS;c++){
     var g=grid[r][c]; if(!g) continue;
     var inChain=chain.indexOf(g)>=0;
+    var line=!!pick&&((skill==='row'&&g.r===pick.r)||(skill==='col'&&g.c===pick.c&&r<liveRows()));
     g.el.classList.toggle('sel',inChain||g===pick||(!!grp&&grp.indexOf(g)>=0));
+    g.el.classList.toggle('line',line&&g!==pick);
     g.el.classList.toggle('dim',dragging&&!inChain&&!!last&&!match(last,g));
   }
   drawPath();
@@ -791,6 +801,7 @@ function refresh(){
   showMsg();
   enemiesEl.classList.toggle('allt',dragging&&n>=3&&!allRainbow(chain)&&chain.some(function(g){return g.color===RAINBOW}));
   document.body.classList.toggle('skill',!!skill);
+  drawArrows();
   document.body.classList.toggle('barrier',!!S.bar);
   $('sk-bar').classList.toggle('active',!!S.bar);
   $('sk-bar').disabled=!!S.over||!canUse('bar');
@@ -1178,19 +1189,45 @@ function useSkill(g){
     place(g,ar,acc); place(a,r,c);
     spend('swap'); return;
   }
-  if(skill==='row'){
-    var row=grid[r]; lastG=row[COLS-1];
-    for(i=COLS-1;i>=1;i--){ row[i]=row[i-1]; place(row[i],r,i); }
-    row[0]=lastG; place(lastG,r,-1,true); place(lastG,r,0);
-    spend('row'); return;
-  }
-  if(skill==='col'){
-    var bot=liveRows()-1; lastG=grid[bot][c];
-    for(i=bot;i>=1;i--){ grid[i][c]=grid[i-1][c]; place(grid[i][c],i,c); }
-    grid[0][c]=lastG; place(lastG,-1,c,true); place(lastG,0,c);
-    spend('col'); return;
+  if(skill==='row'||skill==='col'){
+    // pick the gem first, then the direction arrows beside it do the slide
+    pick=(g===pick)?null:g; tone(3,true); refresh(); return;
   }
 }
+/* 横スライド / 縦スライド: shift the picked gem's row (dir ±1 = right/left) or column (±1 = down/up), wrapping around */
+function slideRow(r,dir){
+  var row=grid[r], g, i;
+  if(dir>0){ g=row[COLS-1]; for(i=COLS-1;i>=1;i--){ row[i]=row[i-1]; place(row[i],r,i); } row[0]=g; place(g,r,-1,true); place(g,r,0); }
+  else { g=row[0]; for(i=0;i<COLS-1;i++){ row[i]=row[i+1]; place(row[i],r,i); } row[COLS-1]=g; place(g,r,COLS,true); place(g,r,COLS-1); }
+}
+function slideCol(c,dir){
+  var bot=liveRows()-1, g, i;
+  if(dir>0){ g=grid[bot][c]; for(i=bot;i>=1;i--){ grid[i][c]=grid[i-1][c]; place(grid[i][c],i,c); } grid[0][c]=g; place(g,-1,c,true); place(g,0,c); }
+  else { g=grid[0][c]; for(i=0;i<bot;i++){ grid[i][c]=grid[i+1][c]; place(grid[i][c],i,c); } grid[bot][c]=g; place(g,bot+1,c,true); place(g,bot,c); }
+}
+var arrowsEl=document.createElement('div'); arrowsEl.id='arrows'; board.appendChild(arrowsEl);
+function drawArrows(){
+  var on=(skill==='row'||skill==='col')&&pick&&!busy;
+  if(!on){ arrowsEl.innerHTML=''; arrowsEl.dataset.k=''; return; }
+  var k=skill, g=pick, sz=Math.round(cell*.66), W=cell*COLS, H=cell*liveRows();
+  var key=k+g.r+','+g.c+','+cell;
+  if(arrowsEl.dataset.k===key) return;
+  arrowsEl.dataset.k=key;
+  var cx=(g.c+.5)*cell, cy=(g.r+.5)*cell, d=cell*.78;
+  var defs=k==='row'?[[-1,'◀',cx-d,cy],[1,'▶',cx+d,cy]]:[[-1,'▲',cx,cy-d],[1,'▼',cx,cy+d]];
+  arrowsEl.innerHTML=defs.map(function(a){
+    var x=Math.max(sz/2+2,Math.min(W-sz/2-2,a[2])), y=Math.max(sz/2+2,Math.min(H-sz/2-2,a[3]));
+    return '<button type="button" class="arw" data-d="'+a[0]+'" style="width:'+sz+'px;height:'+sz+'px;left:'+(x-sz/2)+'px;top:'+(y-sz/2)+'px;font-size:'+Math.round(sz*.42)+'px">'+a[1]+'</button>';
+  }).join('');
+}
+arrowsEl.addEventListener('pointerdown',function(e){
+  var b=e.target.closest('.arw'); if(!b) return;
+  e.stopPropagation(); e.preventDefault(); audio();
+  if(busy||!pick||(skill!=='row'&&skill!=='col')) return;
+  var dir=+b.getAttribute('data-d'), k=skill;
+  if(k==='row') slideRow(pick.r,dir); else slideCol(pick.c,dir);
+  spend(k);
+});
 Array.prototype.slice.call(document.querySelectorAll('.sk')).forEach(function(b){
   b.addEventListener('click',function(){
     audio();
