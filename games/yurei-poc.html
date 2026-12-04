@@ -48,21 +48,22 @@ html,body{margin:0;height:100%;background:#0b0a14;color:#fff;overflow:hidden;
 #chara{transition:opacity 1s}
 
 /* 横向き：立ち絵が消えて、寝そべりの絵が上からゆっくり降りてくる */
-#lie{position:absolute;left:0;top:0;height:min(96vh,820px);aspect-ratio:1400/813;
-  transform:translate(-50%,-50%);opacity:0;pointer-events:none;
+/* --lx/--ly：画面の中心に来る点（画像の中の割合）、--lh：画面の高さに映る範囲（画像の高さの割合）。キャラごとに JS で入れる */
+#lie{--lx:.5;--ly:.5;--lh:.55;position:absolute;left:0;top:0;height:calc(100vh / var(--lh));aspect-ratio:1400/813;
+  transform:translate(calc(var(--lx) * -100%),calc(var(--ly) * -100%));opacity:0;pointer-events:none;
   filter:drop-shadow(0 0 18px rgba(190,200,255,.55));transition:opacity .9s}
 #lie img{display:block;width:100%;height:100%;pointer-events:none}
 #lie.drop{opacity:1;pointer-events:auto;transition:none;animation:lieDrop 3.4s cubic-bezier(.22,.6,.3,1)}
 @keyframes lieDrop{
-  0%{opacity:0;transform:translate(-50%,calc(-50% - 85vh)) rotate(-4deg)}
+  0%{opacity:0;transform:translate(calc(var(--lx) * -100%),calc(var(--ly) * -100% - 110vh)) rotate(-4deg)}
   25%{opacity:.75}
-  70%{transform:translate(-50%,calc(-50% + 2vh)) rotate(1.5deg)}
-  100%{opacity:1;transform:translate(-50%,-50%) rotate(0)}}
+  70%{transform:translate(calc(var(--lx) * -100%),calc(var(--ly) * -100% + 3vh)) rotate(1deg)}
+  100%{opacity:1;transform:translate(calc(var(--lx) * -100%),calc(var(--ly) * -100%)) rotate(0)}}
 body.lying #chara{opacity:0;pointer-events:none}
-body.lying #bubble{bottom:calc(min(48vh,410px) - 11vh)}
+body.lying #bubble{bottom:38vh}
 #bubble{z-index:3}
-body.lying[data-state=blush] #pose{transform:scale(1.03)}
-body.lying[data-state=whisper] #pose{transform:translateY(3vh) scale(1.08)}
+body.lying[data-state=blush] #pose{transform:none}
+body.lying[data-state=whisper] #pose{transform:scale(1.04)}
 body[data-state=blush] #pose{transform:scale(1.14);opacity:.92}
 body[data-state=whisper] #pose{transform:translateY(9vh) scale(1.36);opacity:1}
 
@@ -180,6 +181,7 @@ const CHARAS = {
       lie:     'img/yurei/lie.webp',                         // スマホを横にしたときの寝そべり（空なら横向きでも立ち絵のまま）
     },
     aspect: '718/900', lieAspect: '1400/813',                // 画像の縦横比
+    lieFocus: { x: .36, y: .50, h: .55 },                    // 寝そべりの寄り方（画面の中心に来る点と、映す高さの割合）。顔〜胸元が映るように
     voice: { // 状態ごとの読み上げ（rate=速さ, pitch=高さ, volume=音量）
       normal:  { rate: 1.05, pitch: 1.15, volume: 1 },
       blush:   { rate: 0.95, pitch: 1.2,  volume: 0.8 },
@@ -209,6 +211,7 @@ const CHARAS = {
       lie:     'img/yurei-boy/lie.webp',
     },
     aspect: '605/900', lieAspect: '1400/786',
+    lieFocus: { x: .42, y: .48, h: .55 },
     voice: {
       normal:  { rate: 1.0,  pitch: 0.85, volume: 1 },
       blush:   { rate: 0.92, pitch: 0.8,  volume: 0.8 },
@@ -312,6 +315,8 @@ function loadChara(key) {
   const C = CHARAS[key] || CHARAS.girl;
   CONFIG.images = C.images; CONFIG.voice = C.voice; CONFIG.voiceName = C.voiceName; CONFIG.voiceFiles = C.voiceFiles || {}; LINES = C.lines;
   chara.style.aspectRatio = C.aspect; lie.style.aspectRatio = C.lieAspect;
+  const F = C.lieFocus || { x: .5, y: .5, h: 1 };
+  lie.style.setProperty('--lx', F.x); lie.style.setProperty('--ly', F.y); lie.style.setProperty('--lh', F.h);
   document.body.dataset.chara = key;
 for (const st of STATES) {
   const c = CONFIG.images[st] || {};
