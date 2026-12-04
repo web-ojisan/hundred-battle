@@ -45,6 +45,23 @@ html,body{margin:0;height:100%;background:#0b0a14;color:#fff;overflow:hidden;
 #chara img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
   opacity:0;transition:opacity .5s;pointer-events:none}
 #chara img.on{opacity:1}
+#chara{transition:opacity 1s}
+
+/* 横向き：立ち絵が消えて、寝そべりの絵が上からゆっくり降りてくる */
+#lie{position:absolute;left:0;top:0;height:min(64vh,560px);aspect-ratio:1400/813;
+  transform:translate(-50%,-50%);opacity:0;pointer-events:none;
+  filter:drop-shadow(0 0 18px rgba(190,200,255,.55));transition:opacity .9s}
+#lie img{display:block;width:100%;height:100%;pointer-events:none}
+#lie.drop{opacity:1;pointer-events:auto;transition:none;animation:lieDrop 3.4s cubic-bezier(.22,.6,.3,1)}
+@keyframes lieDrop{
+  0%{opacity:0;transform:translate(-50%,calc(-50% - 85vh)) rotate(-4deg)}
+  25%{opacity:.75}
+  70%{transform:translate(-50%,calc(-50% + 2vh)) rotate(1.5deg)}
+  100%{opacity:1;transform:translate(-50%,-50%) rotate(0)}}
+body.lying #chara{opacity:0;pointer-events:none}
+body.lying #bubble{bottom:calc(min(32vh,280px) - 2%)}
+body.lying[data-state=blush] #pose{transform:scale(1.06)}
+body.lying[data-state=whisper] #pose{transform:translateY(4vh) scale(1.15)}
 body[data-state=blush] #pose{transform:scale(1.14);opacity:.92}
 body[data-state=whisper] #pose{transform:translateY(9vh) scale(1.36);opacity:1}
 
@@ -104,6 +121,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   <div id="pose"><div id="jolt"><div id="float"><div id="breath">
     <div id="bubble"></div>
     <div id="chara" role="button" aria-label="キャラに話しかける"></div>
+    <div id="lie" role="button" aria-label="キャラに話しかける"></div>
   </div></div></div></div>
 </div>
 <div id="hint"></div>
@@ -144,6 +162,7 @@ const CONFIG = {
     blush:   { open: 'img/yurei/shy.webp',    blink: '' },  // 照れ
     whisper: { open: 'img/yurei/shy.webp',    blink: '' },  // ささやき
     surprise:{ open: 'img/yurei/surprise.webp' },          // びっくりした瞬間だけ出る（空なら出さない）
+    lie:     'img/yurei/lie.webp',                         // スマホを横にしたときの寝そべり（空なら横向きでも立ち絵のまま）
   },
   fovDeg: 60,          // カメラの横の画角（度）。キャラが部屋に貼り付いて見えるよう調整
   // 基準の明るさに対する比率で状態を決める。境目に幅を持たせてチカチカを防ぐ
@@ -164,6 +183,8 @@ const LINES = {
   surprise:['わっ！電気消した!?', '…びっくりした。急に暗くするんだもん'],
   back:    ['まぶしっ…！', 'あ、明るくなった。…さっきのは忘れて！'],
   hello:   ['…あ、こっち見た？'],
+  lie:     ['ふぁ…横になると落ち着くね', 'ちょっとだけ、ゴロゴロさせて？', 'この枕、ふかふかなんだよ〜', 'ねえ、となりで一緒にごろんってしよ？'],
+  up:      ['よいしょっと。起きた起きた', 'あ、もう起きるの？'],
 };
 
 /* ================= 内蔵の仮キャラ（SVG） ================= */
@@ -276,6 +297,35 @@ function say(kind) {
   } catch (e) {}
 }
 chara.addEventListener('pointerdown', () => say(state));
+
+/* ================= 横向き：消えて → 上から寝そべりで降りてくる ================= */
+const lie = document.getElementById('lie');
+let lying = false, lieTimers = [];
+if (CONFIG.images.lie) { const im = new Image(); im.alt = ''; im.draggable = false; im.src = CONFIG.images.lie; lie.appendChild(im); }
+lie.addEventListener('pointerdown', () => say(state));
+const landMQ = matchMedia('(orientation: landscape)');
+function applyOrientation() {
+  if (!started || !CONFIG.images.lie) return;
+  const want = landMQ.matches;
+  if (want === lying) return;
+  lying = want;
+  lieTimers.forEach(clearTimeout); lieTimers = [];
+  bubble.classList.remove('show');
+  if (lying) {
+    document.body.classList.add('lying');          // 立ち絵がすうっと消える
+    lie.classList.remove('drop');
+    lieTimers.push(setTimeout(() => {               // 消えきったら、正面の上から降りてくる
+      recenter(); void lie.offsetWidth; lie.classList.add('drop');
+    }, 1100));
+    lieTimers.push(setTimeout(() => say('lie'), 1100 + 3400));
+  } else {
+    lie.classList.remove('drop');                   // 寝そべりが消えて、立ち絵が戻る
+    lieTimers.push(setTimeout(() => { recenter(); document.body.classList.remove('lying'); }, 900));
+    lieTimers.push(setTimeout(() => say('up'), 2000));
+  }
+}
+landMQ.addEventListener ? landMQ.addEventListener('change', applyOrientation) : landMQ.addListener(applyOrientation);
+addEventListener('resize', applyOrientation);
 
 // まばたき（blink 画像がある状態だけ）
 (function blink() {
@@ -423,7 +473,7 @@ $('go').addEventListener('click', async () => {
   started = true;
   requestAnimationFrame(frame);
   setInterval(tick, 250);
-  setTimeout(() => say('hello'), 1200);
+  if (landMQ.matches && CONFIG.images.lie) applyOrientation(); else setTimeout(() => say('hello'), 1200);
   setTimeout(() => { if (!gotGyro) $('vGyro').textContent = 'なし'; }, 2000);
 });
 
