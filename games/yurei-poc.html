@@ -98,8 +98,12 @@ body[data-state=whisper] #bubble::after{border-top-color:rgba(40,24,40,.85)}
 #start h1{font-size:26px;margin:0 0 8px;font-weight:600}
 #start p{margin:0 0 22px;opacity:.8;max-width:30em}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
-#go{padding:14px 34px;border-radius:999px;background:#b9a8ff;color:#1b1330;font-size:18px;font-weight:600}
-#go:focus-visible,.tool:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* ♀/♂ の開始ボタン */
+.goRow{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.go{padding:14px 26px;border-radius:999px;background:#b9a8ff;color:#1b1330;font-size:18px;font-weight:600}
+.go[data-chara=boy]{background:#ffb38a;color:#2a1408}
+.go .sym{font-size:22px;margin-right:6px}
+.go:focus-visible,.tool:focus-visible{outline:3px solid #fff;outline-offset:3px}
 
 /* 調整パネル */
 #tools{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));
@@ -151,8 +155,11 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 <div id="start">
   <div>
     <h1>この部屋、だれかいる…？</h1>
-    <p>背面カメラと傾きセンサーを使います。スマホを縦に持って「はじめる」を押してください。部屋の電気を暗くすると、様子が変わります。</p>
-    <button id="go">はじめる</button>
+    <p>背面カメラと傾きセンサーを使います。スマホを縦に持って、会いたいゆうれいの「はじめる」を押してください。部屋の電気を暗くすると、様子が変わります。</p>
+    <div class="goRow">
+      <button class="go" data-chara="girl" aria-label="女の子のゆうれいではじめる"><span class="sym">♀</span>はじめる</button>
+      <button class="go" data-chara="boy" aria-label="男の子のゆうれいではじめる"><span class="sym">♂</span>はじめる</button>
+    </div>
     <p style="margin:22px 0 0"><a href="../index.html" style="color:#cfc6ff">← ゲームせんたくにもどる</a></p>
   </div>
 </div>
@@ -160,43 +167,81 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 <script>
 {
 /* ================= 設定（ここを書き換えて遊ぶ） ================= */
-const CONFIG = {
-  // 自分の立ち絵に差し替えるときは PNG のパスを入れる（例: 'img/normal.png'）。空なら内蔵の仮キャラ
-  images: {
-    normal:  { open: 'img/yurei/normal.webp', blink: '' },  // 通常
-    blush:   { open: 'img/yurei/shy.webp',    blink: '' },  // 照れ
-    whisper: { open: 'img/yurei/shy.webp',    blink: '' },  // ささやき
-    surprise:{ open: 'img/yurei/surprise.webp' },          // びっくりした瞬間だけ出る（空なら出さない）
-    lie:     'img/yurei/lie.webp',                         // スマホを横にしたときの寝そべり（空なら横向きでも立ち絵のまま）
+// キャラごとの設定（開始画面の ♀ / ♂ ボタンで選ぶ）。
+// images に PNG/WebP のパスを書くと差し替わる。空なら内蔵の仮キャラ（SVG）
+const CHARAS = {
+  girl: {
+    images: {
+      normal:  { open: 'img/yurei/normal.webp', blink: '' },  // 通常
+      blush:   { open: 'img/yurei/shy.webp',    blink: '' },  // 照れ
+      whisper: { open: 'img/yurei/shy.webp',    blink: '' },  // ささやき
+      surprise:{ open: 'img/yurei/surprise.webp' },          // びっくりした瞬間だけ出る（空なら出さない）
+      lie:     'img/yurei/lie.webp',                         // スマホを横にしたときの寝そべり（空なら横向きでも立ち絵のまま）
+    },
+    aspect: '718/900', lieAspect: '1400/813',                // 画像の縦横比
+    voice: { // 状態ごとの読み上げ（rate=速さ, pitch=高さ, volume=音量）
+      normal:  { rate: 1.05, pitch: 1.15, volume: 1 },
+      blush:   { rate: 0.95, pitch: 1.2,  volume: 0.8 },
+      whisper: { rate: 0.8,  pitch: 1.05, volume: 0.45 },
+    },
+    voiceName: null,                                         // 声の名前の希望（正規表現）。無ければ日本語の声のどれか
+    lines: {
+      normal:  ['あ、見つかっちゃった。ずっとこの部屋にいたんだよ', 'ねえ、今日はどんな日だった？', 'この部屋、居心地いいよね〜', 'そんなにじっと見られると、照れるんだけど'],
+      blush:   ['ちょっと暗くなってきたね…', 'なんか、急に静かになった気がする', 'こういう明るさ、ちょっと好きかも', '…目、合っちゃった'],
+      whisper: ['（小声で）…ねえ、まだ起きてる？', '…もう少しだけ、ここにいてもいい？', '暗いと、近くに行きたくなっちゃうんだよね', '…しーっ。内緒の話、しよ？'],
+      surprise:['わっ！電気消した!?', '…びっくりした。急に暗くするんだもん'],
+      back:    ['まぶしっ…！', 'あ、明るくなった。…さっきのは忘れて！'],
+      hello:   ['…あ、こっち見た？'],
+      call:    ['こっちこっち、こっちだよ'],
+      call2:   ['ねえってば〜、こっちだよ〜'],
+      found:   ['…あ、見つけてくれた？'],
+      lie:     ['ふぁ…横になると落ち着くね', 'ちょっとだけ、ゴロゴロさせて？', 'この枕、ふかふかなんだよ〜', 'ねえ、となりで一緒にごろんってしよ？'],
+      up:      ['よいしょっと。起きた起きた', 'あ、もう起きるの？'],
+    },
   },
-  fovDeg: 60,
+  boy: {
+    images: {
+      normal:  { open: 'img/yurei-boy/normal.webp', blink: '' },
+      blush:   { open: 'img/yurei-boy/shy.webp',    blink: '' },
+      whisper: { open: 'img/yurei-boy/shy.webp',    blink: '' },
+      surprise:{ open: 'img/yurei-boy/surprise.webp' },
+      lie:     'img/yurei-boy/lie.webp',
+    },
+    aspect: '605/900', lieAspect: '1400/786',
+    voice: {
+      normal:  { rate: 1.0,  pitch: 0.85, volume: 1 },
+      blush:   { rate: 0.92, pitch: 0.8,  volume: 0.8 },
+      whisper: { rate: 0.8,  pitch: 0.75, volume: 0.45 },
+    },
+    voiceName: /Otoya|Hattori|Ichiro|Keita|男性|male|jac|jad/i, // 端末に男性の声があれば使う（無ければ声を低めにするだけ）
+    lines: {
+      normal:  ['…やっと気づいた？ずっとここにいたんだけど', '今日もおつかれ。…なんてな', 'この部屋、けっこう落ち着くんだよな', 'そんなに見つめられると、さすがに照れるって'],
+      blush:   ['暗くなってきたな…', '…なんか、静かだな', 'こういう明るさ、嫌いじゃない', '…目、そらすなよ'],
+      whisper: ['（小声で）…まだ起きてるのか？', '…もう少しだけ、ここにいてもいいか？', '暗いと、近くに行きたくなるんだよ', '…しっ。ふたりだけの話、な？'],
+      surprise:['うわっ!? いきなり電気消すなって！', '…びびった。急に暗くするなよ'],
+      back:    ['まぶしっ…！', '…明るくなったな。さっきのは忘れろ'],
+      hello:   ['…よう。こっち見たな'],
+      call:    ['おーい、こっちだって'],
+      call2:   ['…おい、こっちだって言ってるだろ'],
+      found:   ['…やっと見つけたか'],
+      lie:     ['ふぁ…横になると落ち着くな', '少しだけ、ゴロゴロさせてくれ', 'この枕、悪くないな', '…隣、空いてるけど？'],
+      up:      ['よっと。…もう起きるのか', '…はいはい、起きますよ'],
+    },
+  },
+};
+const CONFIG = {
+  images: {}, voice: {}, voiceName: null,              // ← 開始時に CHARAS から入る
+  fovDeg: 60,          // カメラの横の画角（度）。キャラが部屋に貼り付いて見えるよう調整
   hideDeg: 15,         // 起動時、左右どちらか（ランダム）の「画面からちょうど外れる位置」から、さらにこの角度外側に隠れて始まる
   callMs: 3000,        // 起動からこの時間たったら「こっちこっち」と呼ぶ
-  recallMs: 10000,     // 呼んでからこの時間見つけてもらえなかったら、もう一度呼ぶ          // カメラの横の画角（度）。キャラが部屋に貼り付いて見えるよう調整
+  recallMs: 10000,     // 呼んでからこの時間見つけてもらえなかったら、もう一度呼ぶ
   // 基準の明るさに対する比率で状態を決める。境目に幅を持たせてチカチカを防ぐ
   toBlush: 0.62, backToNormal: 0.72,
   toWhisper: 0.32, backToBlush: 0.42,
   holdMs: 800,         // この時間続いたら状態を確定
   surpriseDrop: 0.55,  // 直前1秒の平均からこの比率以下に急に落ちたら「びっくり」
-  voice: { // 状態ごとの読み上げ（rate=速さ, pitch=高さ, volume=音量）
-    normal:  { rate: 1.05, pitch: 1.15, volume: 1 },
-    blush:   { rate: 0.95, pitch: 1.2,  volume: 0.8 },
-    whisper: { rate: 0.8,  pitch: 1.05, volume: 0.45 },
-  },
 };
-const LINES = {
-  normal:  ['あ、見つかっちゃった。ずっとこの部屋にいたんだよ', 'ねえ、今日はどんな日だった？', 'この部屋、居心地いいよね〜', 'そんなにじっと見られると、照れるんだけど'],
-  blush:   ['ちょっと暗くなってきたね…', 'なんか、急に静かになった気がする', 'こういう明るさ、ちょっと好きかも', '…目、合っちゃった'],
-  whisper: ['（小声で）…ねえ、まだ起きてる？', '…もう少しだけ、ここにいてもいい？', '暗いと、近くに行きたくなっちゃうんだよね', '…しーっ。内緒の話、しよ？'],
-  surprise:['わっ！電気消した!?', '…びっくりした。急に暗くするんだもん'],
-  back:    ['まぶしっ…！', 'あ、明るくなった。…さっきのは忘れて！'],
-  hello:   ['…あ、こっち見た？'],
-  call:    ['こっちこっち、こっちだよ'],
-  call2:   ['ねえってば〜、こっちだよ〜'],
-  found:   ['…あ、見つけてくれた？'],
-  lie:     ['ふぁ…横になると落ち着くね', 'ちょっとだけ、ゴロゴロさせて？', 'この枕、ふかふかなんだよ〜', 'ねえ、となりで一緒にごろんってしよ？'],
-  up:      ['よいしょっと。起きた起きた', 'あ、もう起きるの？'],
-};
+let LINES = {};
 
 /* ================= 内蔵の仮キャラ（SVG） ================= */
 function eye(cx, cy, kind, g) {
@@ -254,8 +299,14 @@ const svgURL = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
 
 /* ================= 画像の準備 ================= */
 const STATES = ['normal', 'blush', 'whisper'];
-const chara = document.getElementById('chara');
+const chara = document.getElementById('chara'), lie = document.getElementById('lie');
 const imgs = {}, srcs = {};
+let surpriseImg = null, surpriseTimer = 0;
+function loadChara(key) {
+  const C = CHARAS[key] || CHARAS.girl;
+  CONFIG.images = C.images; CONFIG.voice = C.voice; CONFIG.voiceName = C.voiceName; LINES = C.lines;
+  chara.style.aspectRatio = C.aspect; lie.style.aspectRatio = C.lieAspect;
+  document.body.dataset.chara = key;
 for (const st of STATES) {
   const c = CONFIG.images[st] || {};
   srcs[st] = {
@@ -267,14 +318,16 @@ for (const st of STATES) {
   chara.appendChild(im); imgs[st] = im;
 }
 // びっくり顔（一時的に表示）
-let surpriseImg = null, surpriseTimer = 0;
 if (CONFIG.images.surprise && CONFIG.images.surprise.open) {
   surpriseImg = new Image(); surpriseImg.alt = ''; surpriseImg.draggable = false;
   surpriseImg.src = CONFIG.images.surprise.open; chara.appendChild(surpriseImg);
 }
+if (CONFIG.images.lie) { const im = new Image(); im.alt = ''; im.draggable = false; im.src = CONFIG.images.lie; lie.appendChild(im); }
+setState('normal');
+}
 function showFace(st) {
   const sp = st === 'surprise' && surpriseImg;
-  for (const s of STATES) imgs[s].classList.toggle('on', !sp && s === st);
+  for (const s of STATES) if (imgs[s]) imgs[s].classList.toggle('on', !sp && s === st);
   if (surpriseImg) surpriseImg.classList.toggle('on', !!sp);
 }
 
@@ -304,7 +357,8 @@ function say(kind) {
     const u = new SpeechSynthesisUtterance(text.replace(/（.*?）/g, ''));
     const v = CONFIG.voice[state];
     u.lang = 'ja-JP'; u.rate = v.rate; u.pitch = v.pitch; u.volume = v.volume;
-    const ja = speechSynthesis.getVoices().find(x => /^ja/i.test(x.lang));
+    const vs = speechSynthesis.getVoices().filter(x => /^ja/i.test(x.lang));
+    const ja = (CONFIG.voiceName && vs.find(x => CONFIG.voiceName.test(x.name + ' ' + x.voiceURI))) || vs[0];
     if (ja) u.voice = ja;
     speechSynthesis.speak(u);
   } catch (e) {}
@@ -312,9 +366,7 @@ function say(kind) {
 chara.addEventListener('pointerdown', () => say(state));
 
 /* ================= 横向き：消えて → 上から寝そべりで降りてくる ================= */
-const lie = document.getElementById('lie');
 let lying = false, lieTimers = [];
-if (CONFIG.images.lie) { const im = new Image(); im.alt = ''; im.draggable = false; im.src = CONFIG.images.lie; lie.appendChild(im); }
 lie.addEventListener('pointerdown', () => say(state));
 const landMQ = matchMedia('(orientation: landscape)');
 function applyOrientation() {
@@ -342,7 +394,7 @@ addEventListener('resize', applyOrientation);
 
 // まばたき（blink 画像がある状態だけ）
 (function blink() {
-  const st = state, b = srcs[st].blink;
+  const st = state, b = srcs[st] && srcs[st].blink;
   if (b) { imgs[st].src = b; setTimeout(() => { imgs[st].src = srcs[st].open; }, 130); }
   setTimeout(blink, 2500 + Math.random() * 3500);
 })();
@@ -488,7 +540,11 @@ function tick() {
 /* ================= 開始 ================= */
 function note(msg) { const n = $('note'); n.textContent = msg; n.style.display = 'block'; setTimeout(() => n.style.display = 'none', 7000); }
 
-$('go').addEventListener('click', async () => {
+document.querySelectorAll('.go').forEach(btn => btn.addEventListener('click', () => begin(btn.dataset.chara)));
+let begun = false;
+async function begin(key) {
+  if (begun) return; begun = true;                // 2回押し防止
+  loadChara(key);
   // iPhone：ジャイロの許可と音声の準備は、タップ直後（await の前）に行う
   let motionReq = null;
   try {
@@ -514,7 +570,7 @@ $('go').addEventListener('click', async () => {
   setInterval(tick, 250);
   if (landMQ.matches && CONFIG.images.lie) applyOrientation(); else startIntro();
   setTimeout(() => { if (!gotGyro) $('vGyro').textContent = 'なし'; }, 2000);
-});
+}
 
 $('voiceBtn').addEventListener('click', e => { voiceOn = !voiceOn; e.target.textContent = '声: ' + (voiceOn ? 'ON' : 'OFF'); if (!voiceOn) try { speechSynthesis.cancel(); } catch (x) {} });
 $('centerBtn').addEventListener('click', () => { recenter(); say(state); });
