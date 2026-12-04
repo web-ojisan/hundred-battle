@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>幽霊キャラ PoC</title>
+<!--
+  ==== 部屋に浮かぶ幽霊キャラ PoC ====
+  ・背面カメラの映像に、キャラを重ねて表示
+  ・ジャイロでキャラを部屋の一点に固定（スマホを動かすと、キャラがその場に残って見える）
+  ・カメラ映像の明るさで「通常 → 照れ → ささやき」に切り替え
+  ・急に暗くなると、びっくりして近づいてくる
+  ・キャラをタップするとしゃべる（吹き出し＋音声）
+
+  ■ 自分の絵に差し替えるとき
+    下のほうにある CONFIG.images に PNG のパスを書くだけで差し替わります。
+    空文字のままにした所は、内蔵の仮キャラ（SVG）が使われます。
+    blink（目を閉じた差分）は無くても動きます（まばたきしなくなるだけ）。
+
+  ■ 動かすには HTTPS が必要
+    Netlify Drop（app.netlify.com/drop）にこのファイルを入れたフォルダをドラッグするのが一番簡単です。
+    GitHub Pages でもOKです。ファイルを直接開いた場合や http:// では、カメラとジャイロが動きません。
+-->
+<style>
+html,body{margin:0;height:100%;background:#0b0a14;color:#fff;overflow:hidden;
+  font:15px/1.5 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#cam,#room{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+#room{background:radial-gradient(120% 80% at 30% 20%,#7a7088,#2b2636 60%,#141119)}
+#cam{display:none}
+
+/* キャラ：anchor（ジャイロで移動）> pose（状態で寄る）> jolt（びっくり）> float（ふわふわ）> breath（呼吸） */
+#anchor{position:fixed;left:50%;top:52%;width:0;height:0;will-change:transform}
+#pose{position:absolute;left:0;top:0;transform-origin:50% 80%;
+  transition:transform 1.4s cubic-bezier(.2,.7,.2,1),opacity 1.4s;opacity:.82}
+#jolt{transform-origin:50% 60%}
+#jolt.go{animation:jolt 1.6s cubic-bezier(.2,.9,.3,1)}
+@keyframes jolt{0%{transform:scale(1)}18%{transform:scale(1.55) translateY(4%)}60%{transform:scale(1.4)}100%{transform:scale(1)}}
+#float{animation:float 3.4s ease-in-out infinite alternate}
+@keyframes float{from{transform:translateY(0) rotate(-1deg)}to{transform:translateY(-16px) rotate(1deg)}}
+#breath{position:relative;transform-origin:50% 65%;animation:breath 3.8s ease-in-out infinite}
+@keyframes breath{0%,100%{transform:scale(1,1)}50%{transform:scale(.996,1.014)}}
+#chara{position:absolute;left:0;top:0;height:min(60vh,520px);aspect-ratio:300/480;
+  transform:translate(-50%,-50%);filter:drop-shadow(0 0 18px rgba(190,200,255,.55))}
+#chara img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+  opacity:0;transition:opacity .5s;pointer-events:none}
+#chara img.on{opacity:1}
+body[data-state=blush] #pose{transform:scale(1.14);opacity:.92}
+body[data-state=whisper] #pose{transform:translateY(9vh) scale(1.36);opacity:1}
+
+/* 暗くなったときの暖かい光と、画面の端の暗さ */
+#mood{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1.6s;
+  background:radial-gradient(70% 55% at 50% 50%,rgba(255,150,70,.16),transparent 70%),
+             radial-gradient(130% 95% at 50% 50%,transparent 40%,rgba(20,6,0,.9))}
+body[data-state=blush] #mood{opacity:.45}
+body[data-state=whisper] #mood{opacity:.9}
+
+/* 吹き出し */
+#bubble{position:absolute;left:0;bottom:calc(min(30vh,260px) + 6px);transform:translate(-50%,8px);
+  width:max-content;max-width:min(76vw,320px);padding:10px 14px;border-radius:16px;
+  background:rgba(255,255,255,.92);color:#2a2040;font-size:16px;line-height:1.45;
+  box-shadow:0 6px 24px rgba(0,0,0,.3);opacity:0;transition:opacity .3s,transform .3s;pointer-events:none}
+#bubble::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-8px;
+  border:8px solid transparent;border-bottom:0;border-top-color:rgba(255,255,255,.92)}
+#bubble.show{opacity:1;transform:translate(-50%,0)}
+body[data-state=whisper] #bubble{background:rgba(40,24,40,.85);color:#ffe6ee;font-size:14px}
+body[data-state=whisper] #bubble::after{border-top-color:rgba(40,24,40,.85)}
+
+/* 画面外にいるときの案内 */
+#hint{position:fixed;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.55);
+  font-size:13px;white-space:nowrap;transform:translate(-50%,-50%);display:none;pointer-events:none}
+
+/* 開始画面 */
+#start{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;
+  background:radial-gradient(90% 70% at 50% 40%,#2c2547,#0b0a14);z-index:10}
+#start h1{font-size:26px;margin:0 0 8px;font-weight:600}
+#start p{margin:0 0 22px;opacity:.8;max-width:30em}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+#go{padding:14px 34px;border-radius:999px;background:#b9a8ff;color:#1b1330;font-size:18px;font-weight:600}
+#go:focus-visible,.tool:focus-visible{outline:3px solid #fff;outline-offset:3px}
+
+/* 調整パネル */
+#tools{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));
+  display:flex;gap:8px;z-index:5}
+.tool{min-height:44px;padding:0 14px;border-radius:12px;background:rgba(0,0,0,.5);font-size:14px}
+#panel{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 54px);
+  width:min(300px,calc(100vw - 20px));padding:12px 14px;border-radius:14px;background:rgba(0,0,0,.65);
+  font-size:13px;display:none;z-index:5}
+#panel.open{display:block}
+#panel .row{display:flex;justify-content:space-between;gap:8px;margin:2px 0}
+#panel input[type=range]{width:100%}
+#panel label{display:flex;align-items:center;gap:6px;margin-top:8px}
+#note{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  max-width:90vw;padding:8px 12px;border-radius:10px;background:rgba(0,0,0,.6);font-size:13px;display:none;z-index:6}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-state="normal">
+<div id="room"></div>
+<video id="cam" playsinline muted autoplay></video>
+<div id="mood"></div>
+
+<div id="anchor">
+  <div id="pose"><div id="jolt"><div id="float"><div id="breath">
+    <div id="bubble"></div>
+    <div id="chara" role="button" aria-label="キャラに話しかける"></div>
+  </div></div></div></div>
+</div>
+<div id="hint"></div>
+<div id="note"></div>
+
+<div id="tools">
+  <button class="tool" id="voiceBtn">声: ON</button>
+  <button class="tool" id="centerBtn">正面に呼ぶ</button>
+  <button class="tool" id="panelBtn">調整</button>
+</div>
+<div id="panel">
+  <div class="row"><span>いまの明るさ</span><b id="vLum">-</b></div>
+  <div class="row"><span>基準の明るさ</span><b id="vBase">-</b></div>
+  <div class="row"><span>比率</span><b id="vRatio">-</b></div>
+  <div class="row"><span>状態</span><b id="vState">-</b></div>
+  <div class="row"><span>ジャイロ</span><b id="vGyro">未取得</b></div>
+  <button class="tool" id="calibBtn" style="width:100%;margin-top:8px">今の明るさを基準にする</button>
+  <label><input type="checkbox" id="manual"> 明るさを手動で動かす（テスト用）</label>
+  <input type="range" id="slider" min="0" max="255" value="128" aria-label="手動の明るさ">
+</div>
+
+<div id="start">
+  <div>
+    <h1>この部屋、だれかいる…？</h1>
+    <p>背面カメラと傾きセンサーを使います。スマホを縦に持って「はじめる」を押してください。部屋の電気を暗くすると、様子が変わります。</p>
+    <button id="go">はじめる</button>
+    <p style="margin:22px 0 0"><a href="../index.html" style="color:#cfc6ff">← ゲームせんたくにもどる</a></p>
+  </div>
+</div>
+
+<script>
+{
+/* ================= 設定（ここを書き換えて遊ぶ） ================= */
+const CONFIG = {
+  // 自分の立ち絵に差し替えるときは PNG のパスを入れる（例: 'img/normal.png'）。空なら内蔵の仮キャラ
+  images: {
+    normal:  { open: '', blink: '' },  // 通常
+    blush:   { open: '', blink: '' },  // 照れ
+    whisper: { open: '', blink: '' },  // ささやき
+  },
+  fovDeg: 60,          // カメラの横の画角（度）。キャラが部屋に貼り付いて見えるよう調整
+  // 基準の明るさに対する比率で状態を決める。境目に幅を持たせてチカチカを防ぐ
+  toBlush: 0.62, backToNormal: 0.72,
+  toWhisper: 0.32, backToBlush: 0.42,
+  holdMs: 800,         // この時間続いたら状態を確定
+  surpriseDrop: 0.55,  // 直前1秒の平均からこの比率以下に急に落ちたら「びっくり」
+  voice: { // 状態ごとの読み上げ（rate=速さ, pitch=高さ, volume=音量）
+    normal:  { rate: 1.05, pitch: 1.15, volume: 1 },
+    blush:   { rate: 0.95, pitch: 1.2,  volume: 0.8 },
+    whisper: { rate: 0.8,  pitch: 1.05, volume: 0.45 },
+  },
+};
+const LINES = {
+  normal:  ['あ、見つかっちゃった。ずっとこの部屋にいたんだよ', 'ねえ、今日はどんな日だった？', 'この部屋、居心地いいよね〜', 'そんなにじっと見られると、照れるんだけど'],
+  blush:   ['ちょっと暗くなってきたね…', 'なんか、急に静かになった気がする', 'こういう明るさ、ちょっと好きかも', '…目、合っちゃった'],
+  whisper: ['（小声で）…ねえ、まだ起きてる？', '…もう少しだけ、ここにいてもいい？', '暗いと、近くに行きたくなっちゃうんだよね', '…しーっ。内緒の話、しよ？'],
+  surprise:['わっ！電気消した!?', '…びっくりした。急に暗くするんだもん'],
+  back:    ['まぶしっ…！', 'あ、明るくなった。…さっきのは忘れて！'],
+  hello:   ['…あ、こっち見た？'],
+};
+
+/* ================= 内蔵の仮キャラ（SVG） ================= */
+function eye(cx, cy, kind, g) {
+  const ink = '#3a2a55';
+  if (kind === 'closed') return `<path d="M${cx-13} ${cy+2} Q${cx} ${cy+10} ${cx+13} ${cy+2}" stroke="${ink}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
+  const ball = `<ellipse cx="${cx}" cy="${cy}" rx="13" ry="16" fill="#fff"/>
+    <ellipse cx="${cx+g}" cy="${cy+2}" rx="10" ry="13" fill="url(#iris)"/>
+    <ellipse cx="${cx+g}" cy="${cy+3}" rx="5" ry="7" fill="#2a1f4a"/>
+    <circle cx="${cx+g-4}" cy="${cy-4}" r="3.5" fill="#fff"/><circle cx="${cx+g+4}" cy="${cy+7}" r="1.6" fill="#fff"/>`;
+  if (kind === 'half') return `<clipPath id="c${cx}"><rect x="${cx-16}" y="${cy-5}" width="32" height="30"/></clipPath>
+    <g clip-path="url(#c${cx})">${ball}</g>
+    <path d="M${cx-15} ${cy-4} Q${cx} ${cy-9} ${cx+15} ${cy-4}" stroke="${ink}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+  return ball + `<path d="M${cx-15} ${cy-12} Q${cx} ${cy-22} ${cx+15} ${cy-12}" stroke="${ink}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+}
+function charaSVG(expr, closed) {
+  const kind = closed ? 'closed' : (expr === 'normal' ? 'open' : 'half');
+  const gaze = expr === 'blush' ? -4 : 0;
+  const blushOp = { normal: .18, blush: .7, whisper: .45 }[expr];
+  const brow = expr === 'normal' ? 'M108 132 Q122 125 136 130' : 'M108 134 Q122 126 136 128';
+  const mouth = {
+    normal:  '<path d="M140 197 Q150 206 160 197" stroke="#c45b78" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
+    blush:   '<path d="M139 201 q5.5 -4 11 0 t11 0" stroke="#c45b78" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+    whisper: '<ellipse cx="150" cy="201" rx="4" ry="3" fill="#d8728a"/>',
+  }[expr];
+  const hatch = expr === 'blush' ? '<g stroke="#f08aa0" stroke-width="2" stroke-linecap="round"><path d="M104 182 l-4 7M112 182 l-4 7M120 182 l-4 7M184 182 l-4 7M192 182 l-4 7M200 182 l-4 7"/></g>' : '';
+  const hand = expr === 'whisper' ? '<ellipse cx="150" cy="228" rx="15" ry="11" fill="#fff3f0" stroke="#e8c9c4" stroke-width="1.5"/><rect x="146" y="192" width="8" height="30" rx="4" fill="#fff3f0" stroke="#e8c9c4" stroke-width="1.5"/>' : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 480">
+  <defs>
+    <linearGradient id="iris" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c3b0ff"/><stop offset="1" stop-color="#5b3fd6"/></linearGradient>
+    <linearGradient id="dress" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7ff"/><stop offset=".55" stop-color="#e6ecff" stop-opacity=".85"/><stop offset="1" stop-color="#dfe6ff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8d2ff"/><stop offset="1" stop-color="#9d93e8" stop-opacity=".7"/></linearGradient>
+    <radialGradient id="wisp" cx=".5" cy=".7" r=".6"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#b8d4ff"/><stop offset="1" stop-color="#7aa6ff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path d="M78 120 C70 60 230 60 222 120 C236 200 232 300 216 360 C200 330 182 300 176 262 L124 262 C118 300 100 330 84 360 C68 300 64 200 78 120Z" fill="url(#hair)"/>
+  <path d="M150 240 C120 240 98 250 90 270 C78 320 70 380 56 440 Q75 425 92 448 Q110 425 128 450 Q150 425 172 450 Q190 425 208 448 Q225 425 244 440 C230 380 222 320 210 270 C202 250 180 240 150 240Z" fill="url(#dress)"/>
+  <path d="M128 244 L150 284 L172 244" stroke="#c7d2ff" stroke-width="3" fill="none"/>
+  <rect x="140" y="220" width="20" height="28" rx="6" fill="#f6dcd8"/>
+  <path d="M92 150 C92 100 208 100 208 150 C208 200 180 228 150 232 C120 228 92 200 92 150Z" fill="#fff3f0"/>
+  <ellipse cx="112" cy="186" rx="15" ry="7" fill="#ff8fa8" opacity="${blushOp}"/>
+  <ellipse cx="188" cy="186" rx="15" ry="7" fill="#ff8fa8" opacity="${blushOp}"/>
+  ${hatch}
+  ${eye(122, 160, kind, gaze)}${eye(178, 160, kind, gaze)}
+  <path d="${brow}" stroke="#8a7fd6" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="${brow}" transform="translate(300 0) scale(-1 1)" stroke="#8a7fd6" stroke-width="3" fill="none" stroke-linecap="round"/>
+  ${mouth}
+  <path d="M88 142 C84 78 216 78 212 142 C200 120 190 112 180 130 C172 106 160 102 150 128 C140 102 128 106 120 130 C110 112 98 120 88 142Z" fill="#d4cdff"/>
+  <path d="M90 130 C80 180 86 236 98 276 C106 232 104 180 102 136Z" fill="#c9c1ff"/>
+  <path d="M210 130 C220 180 214 236 202 276 C194 232 196 180 198 136Z" fill="#c9c1ff"/>
+  <path d="M136 90 L164 90 L150 112Z" fill="#fff" stroke="#d9dcef" stroke-width="1.5"/>
+  ${hand}
+  <path d="M248 126 C232 104 242 82 252 70 C254 90 270 98 264 118 C260 132 250 132 248 126Z" fill="url(#wisp)" opacity=".85"/>
+</svg>`;
+}
+const svgURL = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+
+/* ================= 画像の準備 ================= */
+const STATES = ['normal', 'blush', 'whisper'];
+const chara = document.getElementById('chara');
+const imgs = {}, srcs = {};
+for (const st of STATES) {
+  const c = CONFIG.images[st] || {};
+  srcs[st] = {
+    open:  c.open  || svgURL(charaSVG(st, false)),
+    blink: c.blink || (c.open ? '' : svgURL(charaSVG(st, true))),
+  };
+  const im = new Image(); im.alt = ''; im.src = srcs[st].open; im.draggable = false;
+  if (srcs[st].blink) new Image().src = srcs[st].blink; // 先読み
+  chara.appendChild(im); imgs[st] = im;
+}
+
+/* ================= 状態・吹き出し・声 ================= */
+let state = 'normal', voiceOn = true, talkTimer = 0, lastTalk = 0;
+const bubble = document.getElementById('bubble');
+function setState(st) {
+  for (const s of STATES) imgs[s].classList.toggle('on', s === st);
+  document.body.dataset.state = st;
+  state = st;
+}
+setState('normal');
+
+function say(kind) {
+  const arr = LINES[kind]; if (!arr) return;
+  const text = arr[Math.random() * arr.length | 0];
+  bubble.textContent = text;
+  bubble.classList.add('show');
+  clearTimeout(talkTimer);
+  talkTimer = setTimeout(() => bubble.classList.remove('show'), 2600 + text.length * 90);
+  lastTalk = performance.now();
+  if (!voiceOn || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/（.*?）/g, ''));
+    const v = CONFIG.voice[state];
+    u.lang = 'ja-JP'; u.rate = v.rate; u.pitch = v.pitch; u.volume = v.volume;
+    const ja = speechSynthesis.getVoices().find(x => /^ja/i.test(x.lang));
+    if (ja) u.voice = ja;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+chara.addEventListener('pointerdown', () => say(state));
+
+// まばたき（blink 画像がある状態だけ）
+(function blink() {
+  const st = state, b = srcs[st].blink;
+  if (b) { imgs[st].src = b; setTimeout(() => { imgs[st].src = srcs[st].open; }, 130); }
+  setTimeout(blink, 2500 + Math.random() * 3500);
+})();
+
+// 少し黙っていたら独り言
+setInterval(() => { if (started && performance.now() - lastTalk > 28000) say(state); }, 4000);
+
+/* ================= ジャイロで部屋に固定 ================= */
+let started = false, gotGyro = false;
+let yaw = 0, pitch = 0, yaw0 = null, pitch0 = 0, sYaw = 0, sPitch = 0;
+const rad = Math.PI / 180;
+function onOri(e) {
+  if (e.alpha == null) return;
+  // 背面カメラが向いている方向を、オイラー角ではなく回転行列から求める（縦持ちでも安定）
+  const a = e.alpha * rad, b = e.beta * rad, g = (e.gamma || 0) * rad;
+  const cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
+  const fx = -(cG * sA * sB + cA * sG), fy = -(sA * sG - cA * cG * sB), fz = -(cB * cG);
+  yaw = Math.atan2(fx, fy) / rad;
+  pitch = Math.asin(Math.max(-1, Math.min(1, fz))) / rad;
+  if (yaw0 === null) recenter();
+  if (!gotGyro) { gotGyro = true; document.getElementById('vGyro').textContent = 'OK'; }
+}
+function recenter() { yaw0 = yaw; pitch0 = pitch; sYaw = 0; sPitch = 0; }
+const wrap = d => ((d + 540) % 360) - 180;
+
+const anchor = document.getElementById('anchor'), hint = document.getElementById('hint');
+function frame() {
+  if (gotGyro && yaw0 !== null) {
+    sYaw += wrap(wrap(yaw - yaw0) - sYaw) * 0.18;
+    sPitch += ((pitch - pitch0) - sPitch) * 0.18;
+  }
+  const k = innerWidth / CONFIG.fovDeg;
+  const x = -sYaw * k, y = sPitch * k;
+  anchor.style.transform = `translate3d(${x}px,${y}px,0)`;
+  // 画面の外に出たら、いる方向を案内
+  const cx = innerWidth / 2 + x, cy = innerHeight * 0.52 + y, m = 60;
+  const off = cx < -m || cx > innerWidth + m || cy < -m || cy > innerHeight + m;
+  hint.style.display = off ? 'block' : 'none';
+  if (off) {
+    const hx = Math.max(70, Math.min(innerWidth - 70, cx)), hy = Math.max(60, Math.min(innerHeight - 120, cy));
+    hint.style.left = hx + 'px'; hint.style.top = hy + 'px';
+    hint.textContent = Math.abs(x) > Math.abs(y) ? (x < 0 ? '← こっちにいるよ' : 'こっちにいるよ →') : (y < 0 ? '↑ 上にいるよ' : '↓ 下にいるよ');
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ================= 明るさの判定 ================= */
+const video = document.getElementById('cam');
+const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24;
+const ctx = cv.getContext('2d', { willReadFrequently: true });
+const slider = document.getElementById('slider'), manual = document.getElementById('manual');
+let camOK = false, base = null, hist = [], pending = null, pendingSince = 0, lastSurprise = 0, calibSamples = [];
+
+function measure() {
+  if (manual.checked || !camOK) return +slider.value;
+  if (video.readyState < 2) return null;
+  ctx.drawImage(video, 0, 0, 32, 24);
+  const d = ctx.getImageData(0, 0, 32, 24).data;
+  let s = 0;
+  for (let i = 0; i < d.length; i += 4) s += d[i] * .299 + d[i + 1] * .587 + d[i + 2] * .114;
+  return s / (d.length / 4);
+}
+function classify(r, cur) {
+  const C = CONFIG;
+  if (cur === 'normal')  return r < C.toWhisper ? 'whisper' : r < C.toBlush ? 'blush' : 'normal';
+  if (cur === 'blush')   return r < C.toWhisper ? 'whisper' : r > C.backToNormal ? 'normal' : 'blush';
+  return r > C.backToNormal ? 'normal' : r > C.backToBlush ? 'blush' : 'whisper';
+}
+function surprise() {
+  const j = document.getElementById('jolt');
+  j.classList.remove('go'); void j.offsetWidth; j.classList.add('go');
+  if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
+  say('surprise');
+}
+const $ = id => document.getElementById(id);
+const names = { normal: '通常', blush: '照れ', whisper: 'ささやき' };
+
+function tick() {
+  const lum = measure();
+  if (lum == null) return;
+  const now = performance.now();
+  if (base === null) { // 起動直後の約1.5秒を基準にする
+    calibSamples.push(lum);
+    if (calibSamples.length >= 6) base = Math.max(20, calibSamples.reduce((a, b) => a + b) / calibSamples.length);
+    $('vLum').textContent = lum.toFixed(0);
+    return;
+  }
+  // 急に暗くなったか（直前1秒の平均と比べる）
+  const recent = hist.filter(h => now - h.t < 1200);
+  const avg = recent.length ? recent.reduce((a, h) => a + h.v, 0) / recent.length : lum;
+  hist.push({ t: now, v: lum }); hist = hist.filter(h => now - h.t < 3000);
+  if (avg > 25 && lum < avg * CONFIG.surpriseDrop && now - lastSurprise > 6000) { lastSurprise = now; surprise(); }
+
+  const r = lum / base;
+  const want = classify(r, state);
+  if (want !== state) {
+    if (pending !== want) { pending = want; pendingSince = now; }
+    else if (now - pendingSince > CONFIG.holdMs) {
+      const prev = state; setState(want); pending = null;
+      if (now - lastSurprise > 2500) {
+        if (want === 'normal' && prev !== 'normal') say('back');
+        else if (want !== 'normal' && Math.random() < .7) say(want);
+      }
+    }
+  } else pending = null;
+
+  $('vLum').textContent = lum.toFixed(0);
+  $('vBase').textContent = base.toFixed(0);
+  $('vRatio').textContent = r.toFixed(2);
+  $('vState').textContent = names[state];
+}
+
+/* ================= 開始 ================= */
+function note(msg) { const n = $('note'); n.textContent = msg; n.style.display = 'block'; setTimeout(() => n.style.display = 'none', 7000); }
+
+$('go').addEventListener('click', async () => {
+  // iPhone：ジャイロの許可と音声の準備は、タップ直後（await の前）に行う
+  let motionReq = null;
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function')
+      motionReq = DeviceOrientationEvent.requestPermission();
+  } catch (e) {}
+  try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch (e) {}
+
+  if (motionReq) { try { if (await motionReq !== 'granted') note('傾きセンサーが許可されませんでした。キャラは画面中央に固定されます。'); } catch (e) {} }
+  addEventListener('deviceorientation', onOri);
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
+    video.srcObject = stream; await video.play();
+    video.style.display = 'block'; camOK = true;
+  } catch (e) {
+    manual.checked = true;
+    note('カメラが使えないので、テスト用の背景と「調整」の手動スライダーで動きます。（HTTPSで開いているか確認してください）');
+  }
+  $('start').style.display = 'none';
+  started = true;
+  requestAnimationFrame(frame);
+  setInterval(tick, 250);
+  setTimeout(() => say('hello'), 1200);
+  setTimeout(() => { if (!gotGyro) $('vGyro').textContent = 'なし'; }, 2000);
+});
+
+$('voiceBtn').addEventListener('click', e => { voiceOn = !voiceOn; e.target.textContent = '声: ' + (voiceOn ? 'ON' : 'OFF'); if (!voiceOn) try { speechSynthesis.cancel(); } catch (x) {} });
+$('centerBtn').addEventListener('click', () => { recenter(); say(state); });
+$('panelBtn').addEventListener('click', () => $('panel').classList.toggle('open'));
+$('calibBtn').addEventListener('click', () => { const l = measure(); if (l != null) { base = Math.max(20, l); setState('normal'); } });
+manual.addEventListener('change', () => { if (manual.checked) slider.value = Math.round(base || 128); });
+}
+</script>
+<script src="../pause-ui.js"></script>
+</body>
+</html>
