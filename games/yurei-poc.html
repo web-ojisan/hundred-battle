@@ -48,7 +48,7 @@ html,body{margin:0;height:100%;background:#0b0a14;color:#fff;overflow:hidden;
 #chara{transition:opacity 1s}
 
 /* 横向き：立ち絵が消えて、寝そべりの絵が上からゆっくり降りてくる */
-#lie{position:absolute;left:0;top:0;height:min(64vh,560px);aspect-ratio:1400/813;
+#lie{position:absolute;left:0;top:0;height:min(96vh,820px);aspect-ratio:1400/813;
   transform:translate(-50%,-50%);opacity:0;pointer-events:none;
   filter:drop-shadow(0 0 18px rgba(190,200,255,.55));transition:opacity .9s}
 #lie img{display:block;width:100%;height:100%;pointer-events:none}
@@ -59,9 +59,10 @@ html,body{margin:0;height:100%;background:#0b0a14;color:#fff;overflow:hidden;
   70%{transform:translate(-50%,calc(-50% + 2vh)) rotate(1.5deg)}
   100%{opacity:1;transform:translate(-50%,-50%) rotate(0)}}
 body.lying #chara{opacity:0;pointer-events:none}
-body.lying #bubble{bottom:calc(min(32vh,280px) - 2%)}
-body.lying[data-state=blush] #pose{transform:scale(1.06)}
-body.lying[data-state=whisper] #pose{transform:translateY(4vh) scale(1.15)}
+body.lying #bubble{bottom:calc(min(48vh,410px) - 11vh)}
+#bubble{z-index:3}
+body.lying[data-state=blush] #pose{transform:scale(1.03)}
+body.lying[data-state=whisper] #pose{transform:translateY(3vh) scale(1.08)}
 body[data-state=blush] #pose{transform:scale(1.14);opacity:.92}
 body[data-state=whisper] #pose{transform:translateY(9vh) scale(1.36);opacity:1}
 
