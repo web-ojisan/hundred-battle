@@ -40,7 +40,7 @@ html,body{margin:0;height:100%;background:#0b0a14;color:#fff;overflow:hidden;
 @keyframes float{from{transform:translateY(0) rotate(-1deg)}to{transform:translateY(-16px) rotate(1deg)}}
 #breath{position:relative;transform-origin:50% 65%;animation:breath 3.8s ease-in-out infinite}
 @keyframes breath{0%,100%{transform:scale(1,1)}50%{transform:scale(.996,1.014)}}
-#chara{position:absolute;left:0;top:0;height:min(60vh,520px);aspect-ratio:300/480;
+#chara{position:absolute;left:0;top:0;height:min(66vh,600px);aspect-ratio:718/900;
   transform:translate(-50%,-50%);filter:drop-shadow(0 0 18px rgba(190,200,255,.55))}
 #chara img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
   opacity:0;transition:opacity .5s;pointer-events:none}
@@ -56,7 +56,7 @@ body[data-state=blush] #mood{opacity:.45}
 body[data-state=whisper] #mood{opacity:.9}
 
 /* 吹き出し */
-#bubble{position:absolute;left:0;bottom:calc(min(30vh,260px) + 6px);transform:translate(-50%,8px);
+#bubble{position:absolute;left:0;bottom:calc(min(33vh,300px) - 4%);transform:translate(-50%,8px);
   width:max-content;max-width:min(76vw,320px);padding:10px 14px;border-radius:16px;
   background:rgba(255,255,255,.92);color:#2a2040;font-size:16px;line-height:1.45;
   box-shadow:0 6px 24px rgba(0,0,0,.3);opacity:0;transition:opacity .3s,transform .3s;pointer-events:none}
@@ -140,9 +140,10 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 const CONFIG = {
   // 自分の立ち絵に差し替えるときは PNG のパスを入れる（例: 'img/normal.png'）。空なら内蔵の仮キャラ
   images: {
-    normal:  { open: '', blink: '' },  // 通常
-    blush:   { open: '', blink: '' },  // 照れ
-    whisper: { open: '', blink: '' },  // ささやき
+    normal:  { open: 'img/yurei/normal.webp', blink: '' },  // 通常
+    blush:   { open: 'img/yurei/shy.webp',    blink: '' },  // 照れ
+    whisper: { open: 'img/yurei/shy.webp',    blink: '' },  // ささやき
+    surprise:{ open: 'img/yurei/surprise.webp' },          // びっくりした瞬間だけ出る（空なら出さない）
   },
   fovDeg: 60,          // カメラの横の画角（度）。キャラが部屋に貼り付いて見えるよう調整
   // 基準の明るさに対する比率で状態を決める。境目に幅を持たせてチカチカを防ぐ
@@ -233,12 +234,23 @@ for (const st of STATES) {
   if (srcs[st].blink) new Image().src = srcs[st].blink; // 先読み
   chara.appendChild(im); imgs[st] = im;
 }
+// びっくり顔（一時的に表示）
+let surpriseImg = null, surpriseTimer = 0;
+if (CONFIG.images.surprise && CONFIG.images.surprise.open) {
+  surpriseImg = new Image(); surpriseImg.alt = ''; surpriseImg.draggable = false;
+  surpriseImg.src = CONFIG.images.surprise.open; chara.appendChild(surpriseImg);
+}
+function showFace(st) {
+  const sp = st === 'surprise' && surpriseImg;
+  for (const s of STATES) imgs[s].classList.toggle('on', !sp && s === st);
+  if (surpriseImg) surpriseImg.classList.toggle('on', !!sp);
+}
 
 /* ================= 状態・吹き出し・声 ================= */
 let state = 'normal', voiceOn = true, talkTimer = 0, lastTalk = 0;
 const bubble = document.getElementById('bubble');
 function setState(st) {
-  for (const s of STATES) imgs[s].classList.toggle('on', s === st);
+  if (!surpriseTimer) showFace(st);
   document.body.dataset.state = st;
   state = st;
 }
@@ -340,6 +352,10 @@ function surprise() {
   const j = document.getElementById('jolt');
   j.classList.remove('go'); void j.offsetWidth; j.classList.add('go');
   if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
+  if (surpriseImg) {
+    clearTimeout(surpriseTimer); showFace('surprise');
+    surpriseTimer = setTimeout(() => { surpriseTimer = 0; showFace(state); }, 2600);
+  }
   say('surprise');
 }
 const $ = id => document.getElementById(id);
