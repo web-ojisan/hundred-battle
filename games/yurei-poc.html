@@ -214,6 +214,11 @@ const CHARAS = {
       whisper: { rate: 0.8,  pitch: 0.75, volume: 0.45 },
     },
     voiceName: /Otoya|Hattori|Ichiro|Keita|男性|male|jac|jad/i, // 端末に男性の声があれば使う（無ければ声を低めにするだけ）
+    // 録音したセリフ音声。lines の同じ種類・同じ順番のセリフに対応（無いセリフは読み上げで話す）
+    voiceFiles: {
+      normal: ['img/yurei-boy/voice/normal-1.mp3', 'img/yurei-boy/voice/normal-2.mp3', 'img/yurei-boy/voice/normal-3.mp3', 'img/yurei-boy/voice/normal-4.mp3'],
+      blush:  ['img/yurei-boy/voice/blush-1.mp3', 'img/yurei-boy/voice/blush-2.mp3', 'img/yurei-boy/voice/blush-3.mp3', 'img/yurei-boy/voice/blush-4.mp3'],
+    },
     lines: {
       normal:  ['…やっと気づいた？ずっとここにいたんだけど', '今日もおつかれ。…なんてな', 'この部屋、けっこう落ち着くんだよな', 'そんなに見つめられると、さすがに照れるって'],
       blush:   ['暗くなってきたな…', '…なんか、静かだな', 'こういう明るさ、嫌いじゃない', '…目、そらすなよ'],
@@ -230,7 +235,7 @@ const CHARAS = {
   },
 };
 const CONFIG = {
-  images: {}, voice: {}, voiceName: null,              // ← 開始時に CHARAS から入る
+  images: {}, voice: {}, voiceName: null, voiceFiles: {}, // ← 開始時に CHARAS から入る
   fovDeg: 60,          // カメラの横の画角（度）。キャラが部屋に貼り付いて見えるよう調整
   hideDeg: 15,         // 起動時、左右どちらか（ランダム）の「画面からちょうど外れる位置」から、さらにこの角度外側に隠れて始まる
   callMs: 3000,        // 起動からこの時間たったら「こっちこっち」と呼ぶ
@@ -304,7 +309,7 @@ const imgs = {}, srcs = {};
 let surpriseImg = null, surpriseTimer = 0;
 function loadChara(key) {
   const C = CHARAS[key] || CHARAS.girl;
-  CONFIG.images = C.images; CONFIG.voice = C.voice; CONFIG.voiceName = C.voiceName; LINES = C.lines;
+  CONFIG.images = C.images; CONFIG.voice = C.voice; CONFIG.voiceName = C.voiceName; CONFIG.voiceFiles = C.voiceFiles || {}; LINES = C.lines;
   chara.style.aspectRatio = C.aspect; lie.style.aspectRatio = C.lieAspect;
   document.body.dataset.chara = key;
 for (const st of STATES) {
@@ -341,19 +346,38 @@ function setState(st) {
 }
 setState('normal');
 
+// 録音したセリフを流す audio 要素（iPhone で鳴らすため、はじめるボタンを押した瞬間に一度だけ鳴らしておく）
+const voiceEl = new Audio(); voiceEl.preload = 'auto';
+function stopVoice() {
+  try { voiceEl.pause(); } catch (e) {}
+  try { speechSynthesis.cancel(); } catch (e) {}
+}
+function unlockVoice() {
+  const first = Object.values(CONFIG.voiceFiles).flat()[0];
+  if (!first) return;
+  voiceEl.src = first; voiceEl.muted = true;
+  voiceEl.play().then(() => { voiceEl.pause(); voiceEl.muted = false; }).catch(() => { voiceEl.muted = false; });
+}
 function say(kind) {
   const arr = LINES[kind]; if (!arr) return;
   if (intro === 'hidden') return;                  // 隠れている間は黙っている
-  const text = arr[Math.random() * arr.length | 0];
+  const idx = Math.random() * arr.length | 0, text = arr[idx];
   lastSaid = text;
   bubble.textContent = text;
   bubble.classList.add('show');
   clearTimeout(talkTimer);
   talkTimer = setTimeout(() => bubble.classList.remove('show'), 2600 + text.length * 90);
   lastTalk = performance.now();
-  if (!voiceOn || !('speechSynthesis' in window)) return;
+  stopVoice();
+  if (!voiceOn) return;
+  const file = (CONFIG.voiceFiles[kind] || [])[idx];
+  if (file) {                                       // 録音した音声があればそれを流す
+    voiceEl.src = file; voiceEl.volume = CONFIG.voice[state].volume;
+    voiceEl.play().catch(() => {});
+    return;
+  }
+  if (!('speechSynthesis' in window)) return;
   try {
-    speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text.replace(/（.*?）/g, ''));
     const v = CONFIG.voice[state];
     u.lang = 'ja-JP'; u.rate = v.rate; u.pitch = v.pitch; u.volume = v.volume;
@@ -552,6 +576,7 @@ async function begin(key) {
       motionReq = DeviceOrientationEvent.requestPermission();
   } catch (e) {}
   try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch (e) {}
+  unlockVoice();
 
   if (motionReq) { try { if (await motionReq !== 'granted') note('傾きセンサーが許可されませんでした。キャラは画面中央に固定されます。'); } catch (e) {} }
   addEventListener('deviceorientation', onOri);
@@ -572,7 +597,7 @@ async function begin(key) {
   setTimeout(() => { if (!gotGyro) $('vGyro').textContent = 'なし'; }, 2000);
 }
 
-$('voiceBtn').addEventListener('click', e => { voiceOn = !voiceOn; e.target.textContent = '声: ' + (voiceOn ? 'ON' : 'OFF'); if (!voiceOn) try { speechSynthesis.cancel(); } catch (x) {} });
+$('voiceBtn').addEventListener('click', e => { voiceOn = !voiceOn; e.target.textContent = '声: ' + (voiceOn ? 'ON' : 'OFF'); if (!voiceOn) stopVoice(); });
 $('centerBtn').addEventListener('click', () => { recenter(); say(state); });
 $('panelBtn').addEventListener('click', () => $('panel').classList.toggle('open'));
 $('calibBtn').addEventListener('click', () => { const l = measure(); if (l != null) { base = Math.max(20, l); setState('normal'); } });
