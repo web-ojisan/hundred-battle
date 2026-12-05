@@ -71,6 +71,18 @@ body.soft .rg.sil .rg-st{opacity:.6}
 @keyframes mkRa{0%,100%{transform:rotate(3deg)}22%{transform:rotate(-12deg)}30%{transform:rotate(-4deg)}36%,70%{transform:rotate(-10deg)}78%{transform:rotate(5deg)}}
 @keyframes mkLower{0%{transform:rotate(-1.6deg)}100%{transform:rotate(1.6deg)}}
 @keyframes mkTorso{0%,100%{transform:none}47%{transform:rotate(2deg) translateX(3px)}50%{transform:none}83%{transform:rotate(-1.5deg)}85%{transform:none}}
+/* kind:'gaku'（しょうぞうが）：くぎに かかった がくぶちが ゆっくり ゆれ、中の 人が ぬっと うでを のばす */
+.rg.k-gaku .rg-float{transform-origin:50% 0;animation:gkSwing 3.6s ease-in-out infinite alternate}
+.rg.k-gaku .rg-head{animation:gkHead 5.2s cubic-bezier(.7,0,.3,1) infinite}
+.rg.k-gaku .rg-left_arm{animation:gkLa 3.8s ease-in-out infinite alternate}
+.rg.k-gaku .rg-right_arm{animation:gkRa 3.1s ease-in-out infinite alternate}
+.rg.k-gaku .rg-torso{animation:gkTorso 2.6s ease-in-out infinite alternate}
+@keyframes gkSwing{from{transform:rotate(-2.2deg)}to{transform:rotate(2.2deg)}}
+@keyframes gkHead{0%,100%{transform:rotate(-2deg)}38%{transform:rotate(3deg)}46%{transform:rotate(3deg) translateY(-12px) scale(1.04)}70%{transform:rotate(-6deg) translateY(-12px) scale(1.04)}80%{transform:rotate(-2deg)}}
+@keyframes gkLa{0%{transform:rotate(-2deg)}100%{transform:rotate(15deg)}}
+@keyframes gkRa{0%{transform:rotate(2deg)}100%{transform:rotate(-17deg)}}
+@keyframes gkTorso{from{transform:none}to{transform:translateY(-5px) scale(1.015)}}
+@keyframes gkRattle{from{transform:rotate(-2deg)}to{transform:rotate(2.5deg)}}
 /* おそいかかり ①ため：ちかづききる 0.8びょう前から（ここで とれば まにあう） */
 .rg.windup .rg-lunge{animation:rgCrouch .8s cubic-bezier(.5,0,.2,1) forwards}
 .rg.windup .rg-left_arm{animation:rgLaUp .8s cubic-bezier(.5,0,.2,1) forwards}
@@ -79,6 +91,7 @@ body.soft .rg.sil .rg-st{opacity:.6}
 .rg.windup .rg-aura,.rg.windup .rg-miasma{animation:rgRage .8s ease-in forwards}
 .rg.windup .rg-rig{animation:none;opacity:1}
 .rg.windup .rg-shake{animation:rgShake .09s linear infinite}
+.rg.k-gaku.windup .rg-frame{animation:gkRattle .09s linear infinite alternate}
 .rg.k-mokei.windup .rg-left_arm{animation:rgLaUp .8s steps(5) forwards}
 .rg.k-mokei.windup .rg-right_arm{animation:rgRaUp .8s steps(5) forwards}
 .rg.k-mokei.windup .rg-lower,.rg.k-mokei.windup .rg-torso{animation:rgJit .11s steps(2) infinite alternate}
@@ -469,10 +482,11 @@ async function goScene(id){
 /* ===== おばけの絵（img が無いあいだは 仮の絵） ===== */
 const SHADOW_PATH='M-150,40 C-150,-120 -90,-200 0,-200 C90,-200 150,-120 150,40 L150,190 Q112,158 75,190 Q37,158 0,190 Q-37,158 -75,190 Q-112,158 -150,190 Z';
 /* rig の パーツを かさねた HTML（うごく ほう）。parts は うしろから じゅんに ならんでいる */
+const BACK={aura:1,frame:1};   /* かげの あいだも 黒く しない パーツ（うしろに おく） */
 function rigHTML(def){
  const r=def.rig,W=r.stage.width,H=r.stage.height,ps=Object.entries(r.parts);
  const im=([k,p])=>`<img class="rg-${k}" src="${r.dir+p[0]}" alt="" draggable="false" style="left:${p[1]}px;top:${p[2]}px;width:${p[3]}px;height:${p[4]}px;transform-origin:${p[5]??p[3]/2}px ${p[6]??p[4]/2}px">`;
- return `<div class="rg-st" style="left:${-W/2}px;top:${-H/2}px;width:${W}px;height:${H}px;transform:scale(${GHH/H})${r.tint?';--mi:'+r.tint:''}"><div class="rg-shake"><div class="rg-lunge"><div class="rg-float"><div class="rg-rig"><div class="rg-back"><div class="rg-miasma"></div>${ps.filter(e=>e[0]==='aura').map(im).join('')}</div><div class="rg-body">${ps.filter(e=>e[0]!=='aura').map(im).join('')}</div></div></div></div></div></div>`;
+ return `<div class="rg-st" style="left:${-W/2}px;top:${-H/2}px;width:${W}px;height:${H}px;transform:scale(${GHH/H})${r.tint?';--mi:'+r.tint:''}"><div class="rg-shake"><div class="rg-lunge"><div class="rg-float"><div class="rg-rig"><div class="rg-back"><div class="rg-miasma"></div>${ps.filter(e=>BACK[e[0]]).map(im).join('')}</div><div class="rg-body">${ps.filter(e=>!BACK[e[0]]).map(im).join('')}</div></div></div></div></div></div>`;
 }
 function clearGh(){$('ghL').innerHTML='';$('eyeL').innerHTML='';$('rigL').innerHTML='';st.gh=null}
 function trueSVG(def){

@@ -202,6 +202,27 @@ scenes: {
         lines: ['N：（かり）くすりの びんが ならんでいる。'] },
     },
   },
+  /* おんがくしつ：しょうぞうが（パーツで うごく おばけ）の どうさ かくにん用。
+     まだ ろうかから つながっていない。obake-camera.html?room=ongaku で ちょくせつ 入れる */
+  ongaku: {
+    name: 'おんがくしつ', sub: 'よるの がっこう',
+    img: 'img/obake-camera/bg-ongaku.jpg', view: 1350, amb: 'def', dark: true, thunder: [15, 30],
+    exits: [ { to: 'hall1', x: 590, y: 200, w: 205, h: 440, label: '← ろうかへ' } ],
+    ghost: 'shozo',
+    enter: [
+      'N：（かり）ポロン……。だれも いない ピアノが なった。',
+      'きみ：「（かり）かべの えが、こっちを みてる……！」',
+    ],
+    won: [
+      'N：（かり）しょうぞうがは、もとの かべに もどった。',
+      'きみ：「（かり）しょうこ、とれた……！」',
+    ],
+    revisit: ['N：（かり）おんがくしつ。もう しずかだ。'],
+    spots: {
+      piano: { x: 1580, y: 300, w: 500, h: 320, label: 'ピアノ',
+        lines: ['N：（かり）ふたの あいた グランドピアノ。'] },
+    },
+  },
 },
 
 /* ===== もちもの（なまえと、メモちょうに 出す せつめい） ===== */
@@ -235,9 +256,11 @@ common: {
        parts  layout.json の parts を そのまま。うしろに かさなる ものから じゅんに 書く。
               [ファイル名, left, top, width, height, かんせつの x, y]（かんせつ なしは 書かない）
               名前が aura / left_arm / right_arm / skirt / lower / head / torso なら、きまった うごきが つく
+              aura と frame（がくぶち）は、かげの あいだも 黒く ならない
        attack おそいかかる しゅんかんの 1まい絵（しろい 背景）。ちかづききったとき 画面いっぱいに 出る
               （こわさ「ひかえめ」の ときは 出ない）
        kind   うごきの しゅるい（なければ ふわふわ）。'mokei' ＝ かんせつが カクカク けいれんする
+              'gaku' ＝ かべの がくぶちが ゆれて、中の 人が うでを のばしてくる
        tint   うしろに ただよう もやの 色（なければ むらさき）*/
 ghosts: {
   mado: {
@@ -277,6 +300,22 @@ ghosts: {
         right_arm: ['right_arm.webp', 440, 226, 330, 333,  28,  32],
         torso:     ['torso.webp',     248, 200, 214, 284],
         head:      ['head.webp',      259,   0, 173, 233,  86, 215],
+      },
+      attack: 'attack.webp',
+    },
+  },
+  shozo: {
+    name: 'しょうぞうがの おばけ', img: null, color: '#d8d8e8',
+    hits: 3, approach: .10, x: 1650, y: 360, sway: 150, dash: 200, fq: 2.0, size: 1.1, face: .31,
+    rig: {
+      dir: 'img/obake-camera/shozo/', kind: 'gaku', tint: 'rgba(90,170,220,.5)',
+      stage: { width: 899, height: 992 },
+      parts: {
+        frame:     ['frame.webp',      69,   0, 711, 942, 355,  10],
+        left_arm:  ['left_arm.webp',    0, 471, 309, 521, 270,  45],
+        right_arm: ['right_arm.webp', 534, 478, 365, 505,  45,  45],
+        torso:     ['torso.webp',     275, 429, 313, 520],
+        head:      ['head.webp',      267, 133, 320, 358, 165, 330],
       },
       attack: 'attack.webp',
     },
