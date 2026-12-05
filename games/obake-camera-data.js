@@ -181,6 +181,27 @@ scenes: {
         lines: ['N：（かり）かがみに、じぶんの かおが うつっている。'] },
     },
   },
+  /* りかしつ：じんたいもけい（パーツで うごく おばけ）の どうさ かくにん用。
+     まだ ろうかから つながっていない。obake-camera.html?room=rika で ちょくせつ 入れる */
+  rika: {
+    name: 'りかしつ', sub: 'よるの がっこう',
+    img: 'img/obake-camera/bg-rika.jpg', view: 1300, amb: 'def', dark: true, thunder: [15, 30],
+    exits: [ { to: 'hall1', x: 590, y: 190, w: 210, h: 450, label: '← ろうかへ' } ],
+    ghost: 'jintai',
+    enter: [
+      'N：（かり）たなの よこで、カタ……と おとが した。',
+      'きみ：「（かり）じんたいもけいが、うごいた……！？」',
+    ],
+    won: [
+      'N：（かり）じんたいもけいは、もとの ばしょで うごかなくなった。',
+      'きみ：「（かり）しょうこ、とれた……！」',
+    ],
+    revisit: ['N：（かり）りかしつ。もう しずかだ。'],
+    spots: {
+      shelf: { x: 870, y: 130, w: 640, h: 450, label: 'たな',
+        lines: ['N：（かり）くすりの びんが ならんでいる。'] },
+    },
+  },
 },
 
 /* ===== もちもの（なまえと、メモちょうに 出す せつめい） ===== */
@@ -213,9 +234,11 @@ common: {
        stage  もとの 絵の 大きさ（layout.json の stage）
        parts  layout.json の parts を そのまま。うしろに かさなる ものから じゅんに 書く。
               [ファイル名, left, top, width, height, かんせつの x, y]（かんせつ なしは 書かない）
-              名前が aura / left_arm / right_arm / skirt / head / torso なら、きまった うごきが つく
+              名前が aura / left_arm / right_arm / skirt / lower / head / torso なら、きまった うごきが つく
        attack おそいかかる しゅんかんの 1まい絵（しろい 背景）。ちかづききったとき 画面いっぱいに 出る
-              （こわさ「ひかえめ」の ときは 出ない）*/
+              （こわさ「ひかえめ」の ときは 出ない）
+       kind   うごきの しゅるい（なければ ふわふわ）。'mokei' ＝ かんせつが カクカク けいれんする
+       tint   うしろに ただよう もやの 色（なければ むらさき）*/
 ghosts: {
   mado: {
     name: 'まどの おばけ', img: null, color: '#bfe8ff',
@@ -238,6 +261,22 @@ ghosts: {
         skirt:     ['skirt.webp',    247, 643,  555,  724, 280,  19],
         head:      ['head.webp',     379,  55,  282,  317, 144, 295],
         torso:     ['torso.webp',    406, 365,  232,  298],
+      },
+      attack: 'attack.webp',
+    },
+  },
+  jintai: {
+    name: 'じんたいもけい', img: null, color: '#b8d8e8',
+    hits: 3, approach: .10, x: 1700, y: 420, sway: 150, dash: 220, fq: 2.2, size: 1.05, face: .12,
+    rig: {
+      dir: 'img/obake-camera/jintai/', kind: 'mokei', tint: 'rgba(40,150,190,.55)',
+      stage: { width: 770, height: 1022 },
+      parts: {
+        lower:     ['lower.webp',     172, 463, 361, 559, 180,  20],
+        left_arm:  ['left_arm.webp',    0, 228, 274, 364, 250,  30],
+        right_arm: ['right_arm.webp', 440, 226, 330, 333,  28,  32],
+        torso:     ['torso.webp',     248, 200, 214, 284],
+        head:      ['head.webp',      259,   0, 173, 233,  86, 215],
       },
       attack: 'attack.webp',
     },

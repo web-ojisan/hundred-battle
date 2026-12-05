@@ -36,7 +36,7 @@ body.soft .shd{opacity:.5}
 .rg-st,.rg-st div,.rg-st img{position:absolute}
 .rg-st div{inset:0}
 .rg-st img{display:block}
-.rg-st .rg-miasma{inset:4% 13% 6%;background:radial-gradient(ellipse 40% 30% at 50% 22%,rgba(90,30,120,.55),transparent 70%),radial-gradient(ellipse 45% 55% at 50% 55%,rgba(20,0,30,.75),transparent 70%);filter:blur(30px);animation:rgMiasma 6s ease-in-out infinite alternate}
+.rg-st .rg-miasma{inset:4% 13% 6%;background:radial-gradient(ellipse 40% 30% at 50% 22%,var(--mi,rgba(90,30,120,.55)),transparent 70%),radial-gradient(ellipse 45% 55% at 50% 55%,rgba(20,0,30,.75),transparent 70%);filter:blur(30px);animation:rgMiasma 6s ease-in-out infinite alternate}
 .rg-back::before{content:"";position:absolute;inset:2% 6% 4%;background:radial-gradient(ellipse 50% 50% at 50% 45%,rgba(160,100,240,.6),transparent 70%);filter:blur(24px);opacity:0;transition:opacity .25s}
 .rg.sil .rg-back::before{opacity:1}   /* かげの あいだは うしろを むらさきに ひからせて、くらい 背景でも 形が わかるように */
 .rg-body{transition:filter .25s}
@@ -57,6 +57,20 @@ body.soft .rg.sil .rg-st{opacity:.6}
 @keyframes rgSkirt{0%{transform:rotate(-1deg)}100%{transform:rotate(1.3deg)}}
 @keyframes rgAura{0%{transform:scale(.96) skewX(-2deg);opacity:.6;filter:hue-rotate(0deg)}100%{transform:scale(1.06) skewX(2deg);opacity:1;filter:hue-rotate(-30deg)}}
 @keyframes rgMiasma{0%{transform:scale(.92) translateY(10px);opacity:.7}100%{transform:scale(1.08) translateY(-20px);opacity:1}}
+/* kind:'mokei'（じんたいもけい）：steps と きゅうな イージングで、かんせつが カクカク けいれんする かたい うごき */
+.rg.k-mokei .rg-float{animation:rgHover 2.4s steps(3) infinite alternate}
+.rg.k-mokei .rg-rig{animation:mkRig 5.1s steps(1) infinite}
+.rg.k-mokei .rg-head{animation:mkHead 3.4s steps(2) infinite}
+.rg.k-mokei .rg-left_arm{animation:mkLa 2.6s steps(2) infinite}
+.rg.k-mokei .rg-right_arm{animation:mkRa 3.1s cubic-bezier(.9,0,.1,1) infinite}
+.rg.k-mokei .rg-lower{animation:mkLower 2.8s steps(2) infinite alternate}
+.rg.k-mokei .rg-torso{animation:mkTorso 4.3s steps(1) infinite}
+@keyframes mkRig{0%,100%{opacity:.96;transform:none}71%{opacity:.5;transform:translateX(8px)}73%{opacity:.96;transform:none}}
+@keyframes mkHead{0%,28%{transform:rotate(-4deg)}34%,58%{transform:rotate(13deg)}62%{transform:rotate(-11deg)}68%{transform:rotate(-2deg)}74%,100%{transform:rotate(-4deg)}}
+@keyframes mkLa{0%,40%{transform:rotate(-3deg)}46%{transform:rotate(11deg)}52%{transform:rotate(-2deg)}58%,92%{transform:rotate(7deg)}100%{transform:rotate(-3deg)}}
+@keyframes mkRa{0%,100%{transform:rotate(3deg)}22%{transform:rotate(-12deg)}30%{transform:rotate(-4deg)}36%,70%{transform:rotate(-10deg)}78%{transform:rotate(5deg)}}
+@keyframes mkLower{0%{transform:rotate(-1.6deg)}100%{transform:rotate(1.6deg)}}
+@keyframes mkTorso{0%,100%{transform:none}47%{transform:rotate(2deg) translateX(3px)}50%{transform:none}83%{transform:rotate(-1.5deg)}85%{transform:none}}
 /* おそいかかり ①ため：ちかづききる 0.8びょう前から（ここで とれば まにあう） */
 .rg.windup .rg-lunge{animation:rgCrouch .8s cubic-bezier(.5,0,.2,1) forwards}
 .rg.windup .rg-left_arm{animation:rgLaUp .8s cubic-bezier(.5,0,.2,1) forwards}
@@ -65,6 +79,9 @@ body.soft .rg.sil .rg-st{opacity:.6}
 .rg.windup .rg-aura,.rg.windup .rg-miasma{animation:rgRage .8s ease-in forwards}
 .rg.windup .rg-rig{animation:none;opacity:1}
 .rg.windup .rg-shake{animation:rgShake .09s linear infinite}
+.rg.k-mokei.windup .rg-left_arm{animation:rgLaUp .8s steps(5) forwards}
+.rg.k-mokei.windup .rg-right_arm{animation:rgRaUp .8s steps(5) forwards}
+.rg.k-mokei.windup .rg-lower,.rg.k-mokei.windup .rg-torso{animation:rgJit .11s steps(2) infinite alternate}
 @keyframes rgCrouch{0%{transform:none}70%{transform:translateY(24px) scale(1.02)}100%{transform:translateY(14px) scale(1.12)}}
 @keyframes rgLaUp{0%{transform:rotate(0)}75%{transform:rotate(58deg)}100%{transform:rotate(66deg)}}
 @keyframes rgRaUp{0%{transform:rotate(0)}75%{transform:rotate(-58deg)}100%{transform:rotate(-66deg)}}
@@ -455,7 +472,7 @@ const SHADOW_PATH='M-150,40 C-150,-120 -90,-200 0,-200 C90,-200 150,-120 150,40 
 function rigHTML(def){
  const r=def.rig,W=r.stage.width,H=r.stage.height,ps=Object.entries(r.parts);
  const im=([k,p])=>`<img class="rg-${k}" src="${r.dir+p[0]}" alt="" draggable="false" style="left:${p[1]}px;top:${p[2]}px;width:${p[3]}px;height:${p[4]}px;transform-origin:${p[5]??p[3]/2}px ${p[6]??p[4]/2}px">`;
- return `<div class="rg-st" style="left:${-W/2}px;top:${-H/2}px;width:${W}px;height:${H}px;transform:scale(${GHH/H})"><div class="rg-shake"><div class="rg-lunge"><div class="rg-float"><div class="rg-rig"><div class="rg-back"><div class="rg-miasma"></div>${ps.filter(e=>e[0]==='aura').map(im).join('')}</div><div class="rg-body">${ps.filter(e=>e[0]!=='aura').map(im).join('')}</div></div></div></div></div></div>`;
+ return `<div class="rg-st" style="left:${-W/2}px;top:${-H/2}px;width:${W}px;height:${H}px;transform:scale(${GHH/H})${r.tint?';--mi:'+r.tint:''}"><div class="rg-shake"><div class="rg-lunge"><div class="rg-float"><div class="rg-rig"><div class="rg-back"><div class="rg-miasma"></div>${ps.filter(e=>e[0]==='aura').map(im).join('')}</div><div class="rg-body">${ps.filter(e=>e[0]!=='aura').map(im).join('')}</div></div></div></div></div></div>`;
 }
 function clearGh(){$('ghL').innerHTML='';$('eyeL').innerHTML='';$('rigL').innerHTML='';st.gh=null}
 function trueSVG(def){
@@ -472,7 +489,7 @@ const EYES=`<g filter="url(#gl)"><ellipse cx="-52" cy="-70" rx="17" ry="24" fill
 function placeGhost(id,x,y,scale,cls='gh'){
  const def=D.ghosts[id];
  if(def.rig){
-  const b=document.createElement('div');b.className=cls+' rg sil';b.innerHTML=rigHTML(def);$('rigL').appendChild(b);
+  const b=document.createElement('div');b.className=cls+' rg sil'+(def.rig.kind?' k-'+def.rig.kind:'');b.innerHTML=rigHTML(def);$('rigL').appendChild(b);
   const e=document.createElementNS('http://www.w3.org/2000/svg','g');$('eyeL').appendChild(e);
   if(def.rig.attack)$('atkImg').src=def.rig.dir+def.rig.attack;   /* さきに よみこんでおく */
   return{id,def,x,y,sc:scale,rot:0,trot:0,b,e,rev:0,rig:true};
