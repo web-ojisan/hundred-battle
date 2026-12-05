@@ -71,16 +71,12 @@ scenes: {
   },
   gate: {
     name: 'こうもんの まえ', sub: 'よるの 8じ',
-    bg: { color: '#101428', label: '（かり）まっくらな こうもん　ザーザーぶりの あめ' },
+    img: 'img/obake-camera/bg-gate.jpg',
     view: 1200, amb: 'outside',
-    props: [
-      { id: 'school', x: 760, y: 120, w: 880, h: 440, color: '#22283f', label: 'こうしゃ' },
-      { id: 'gate', x: 700, y: 600, w: 1000, h: 200, color: '#3a3f52', label: 'もん（すこし あいている）' },
-    ],
-    /* glows はマスクの外でも見える光 */
+    /* glows はマスクの外でも見える光（絵の こうしゃの まどに あわせてある） */
     glows: [
-      { id: 'win1', x: 900, y: 200, w: 90, h: 70, color: '#ffe9a8', on: true },
-      { id: 'win2', x: 1300, y: 330, w: 90, h: 70, color: '#c9f0ff', on: false },
+      { id: 'win1', x: 976, y: 343, w: 64, h: 32, color: '#ffe9a8', on: true },    /* 3かいの まど */
+      { id: 'win2', x: 1236, y: 419, w: 52, h: 32, color: '#c9f0ff', on: false },  /* 2かいの まど */
     ],
   },
   entrance: {
@@ -110,9 +106,9 @@ scenes: {
     name: '1かいの ろうか', sub: 'よるの がっこう',
     img: 'img/obake-camera/bg-rouka1.jpg', view: 1200, amb: 'rouka', dark: true, thunder: [12, 25],
     exits: [
-      { to: 'room1', x: 624, y: 296, w: 104, h: 388, label: '← きょうしつ1' },
-      { to: 'room2', x: 1672, y: 296, w: 104, h: 388, label: 'きょうしつ2 →' },
-      { to: 'hall2', x: 1040, y: 300, w: 320, h: 240, label: '↑ 2かいへ' },
+      { to: 'room1', x: 520, y: 330, w: 150, h: 260, label: '← きょうしつ1' },   /* ひだりの おくへ のびる ろうか */
+      { to: 'room2', x: 1048, y: 330, w: 100, h: 300, label: 'きょうしつ2' },     /* まん中の ドア */
+      { to: 'hall2', x: 1310, y: 470, w: 290, h: 260, label: '↑ 2かいへ' },       /* みぎの かいだん */
     ],
     first: [
       'N：（かり）1かいの ろうか。',
