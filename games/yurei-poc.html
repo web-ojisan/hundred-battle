@@ -103,6 +103,7 @@ body[data-state=whisper] .bubble::after{border-top-color:rgba(40,24,40,.85)}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 /* 呼び名の入力 */
 .nameList{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:0 auto 22px;max-width:340px}
+.nameHead{margin:0 0 8px;font-size:14px;opacity:.85}
 .nameOpt{padding:10px 18px;border-radius:999px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font-size:17px}
 .nameOpt[aria-checked=true]{background:#fff;color:#1b1330;border-color:#fff;font-weight:600}
 .back{margin-top:16px;background:none;color:#cfc6ff;font-size:14px;text-decoration:underline}
@@ -171,7 +172,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
     </div>
     <div id="stepName">
       <p style="margin-bottom:14px">なんて呼べばいい？</p>
-      <div class="nameList" id="nameList" role="radiogroup" aria-label="呼び名"></div>
+      <div id="nameBox"></div><!-- キャラごとの呼び名の一覧（パーティーでは2人分） -->
       <div class="goRow"><button class="go" id="goBtn">はじめる</button></div>
       <button class="back" id="backBtn">← ゆうれいを選びなおす</button>
     </div>
@@ -472,34 +473,34 @@ function speakTTS(P, text) {
 /* ================= 呼び名（開始画面でキャラごとの一覧から選ぶ） ================= */
 // 録音した名前つきセリフは img/yurei-names/<キャラ>/<id>-<場面>-<番号>.mp3 に置き（番号は lines の name_<場面> の並び順、1から）、
 // 一覧（names.json）の キャラ(girl/boy) → id → 場面(found/tap/lie) に録音の本数を書く。録音が無いセリフは読み上げで話す
-// パーティーでは選んだ呼び名を2人とも使う（録音が無いキャラは読み上げ）
+// パーティーでは呼び名をキャラごとに選ぶ
 const NAME_DIR = 'img/yurei-names/';
 const NAME_CHANCE = { found: 1, tap: 0.35, lie: 0.5 };  // その場面で名前つきセリフを使う確率
-let playerName = '';
-async function loadNameVoices(pick) {
-  playerName = pick ? pick.name : '';
-  for (const P of chars) P.nameVoices = {};
-  $('vName').textContent = playerName || '（なし）';
-  if (!pick) return;
+// picks：{ girl: {name,id}, boy: {name,id} }（キャラごとに選んだ呼び名）
+async function loadNameVoices(picks) {
+  for (const P of chars) { P.nameVoices = {}; P.playerName = (picks[P.key] && picks[P.key].name) || ''; }
+  const show = voiced => { $('vName').textContent = chars.map(P => P.playerName ? P.playerName + (voiced[P.key] ? '（声あり）' : '') : '（なし）').join(' / '); };
+  show({});
   try {
     const list = await (await fetch(NAME_DIR + 'names.json', { cache: 'no-cache' })).json();
-    let any = false;
+    const voiced = {};
     for (const P of chars) {
+      const pick = picks[P.key]; if (!pick) continue;
       const kinds = (list[P.key] && list[P.key][pick.id]) || {};
       for (const k in kinds) {
         P.nameVoices[k] = Array.from({ length: kinds[k] }, (_, i) => NAME_DIR + P.key + '/' + pick.id + '-' + k + '-' + (i + 1) + '.mp3');
-        preload(P.nameVoices[k]); any = true;
+        preload(P.nameVoices[k]); voiced[P.key] = true;
       }
     }
-    if (any) $('vName').textContent = playerName + '（声あり）';
+    show(voiced);
   } catch (e) {}
 }
 // 場面 kind（found/tap/lie）で名前つきセリフを使うなら { text, file } を返す（file が空なら読み上げ）
 function nameLine(P, kind) {
   const arr = P.lines['name_' + kind];
-  if (!playerName || !arr || Math.random() >= (NAME_CHANCE[kind] || 0)) return null;
+  if (!P.playerName || !arr || Math.random() >= (NAME_CHANCE[kind] || 0)) return null;
   const i = Math.random() * arr.length | 0;
-  return { text: arr[i].replace(/〇〇/g, playerName), file: (P.nameVoices[kind] || [])[i] || '' };
+  return { text: arr[i].replace(/〇〇/g, P.playerName), file: (P.nameVoices[kind] || [])[i] || '' };
 }
 
 function say(P, kind, scene) {
@@ -746,24 +747,32 @@ function tick() {
 function note(msg) { const n = $('note'); n.textContent = msg; n.style.display = 'block'; setTimeout(() => n.style.display = 'none', 7000); }
 
 // 開始画面：ゆうれいを選ぶ → 呼び名を選ぶ（先頭が選ばれている） → はじめる
-// パーティーの呼び名は、2人の一覧をあわせたものから選ぶ
-let pickedChara = '', pickedName = null;
-function selectName(n) {
-  pickedName = n;
-  for (const b of $('nameList').children) b.setAttribute('aria-checked', !!n && b.textContent === n.name);
+// パーティーでは、2人それぞれの一覧から呼び名を選ぶ
+const PICK_HEAD = { girl: '♀ おんなのこ が呼ぶ名前', boy: '♂ おとこのこ が呼ぶ名前' };
+let pickedChara = '', pickedNames = {};
+function selectName(key, n, list) {
+  pickedNames[key] = n;
+  for (const b of list.children) b.setAttribute('aria-checked', !!n && b.textContent === n.name);
 }
 document.querySelectorAll('.pick').forEach(btn => btn.addEventListener('click', () => {
-  pickedChara = btn.dataset.chara;
-  const keys = pickedChara === 'party' ? ['girl', 'boy'] : [pickedChara];
-  const names = keys.flatMap(k => CHARAS[k].names || []), box = $('nameList');
+  pickedChara = btn.dataset.chara; pickedNames = {};
+  const keys = pickedChara === 'party' ? ['girl', 'boy'] : [pickedChara], box = $('nameBox');
   box.textContent = '';
-  for (const n of names) {
-    const b = document.createElement('button');
-    b.className = 'nameOpt'; b.type = 'button'; b.setAttribute('role', 'radio'); b.textContent = n.name;
-    b.addEventListener('click', () => selectName(n));
-    box.appendChild(b);
+  for (const key of keys) {
+    const names = CHARAS[key].names || [];
+    if (keys.length > 1) { const h = document.createElement('p'); h.className = 'nameHead'; h.textContent = PICK_HEAD[key]; box.appendChild(h); }
+    const list = document.createElement('div');
+    list.className = 'nameList'; list.setAttribute('role', 'radiogroup');
+    list.setAttribute('aria-label', keys.length > 1 ? PICK_HEAD[key] : '呼び名');
+    for (const n of names) {
+      const b = document.createElement('button');
+      b.className = 'nameOpt'; b.type = 'button'; b.setAttribute('role', 'radio'); b.textContent = n.name;
+      b.addEventListener('click', () => selectName(key, n, list));
+      list.appendChild(b);
+    }
+    box.appendChild(list);
+    selectName(key, names[0] || null, list);
   }
-  selectName(names[0] || null);
   $('goBtn').dataset.chara = pickedChara;          // ボタンの色をキャラに合わせる
   $('start').classList.add('pickName');
 }));
@@ -785,7 +794,7 @@ async function begin(key) {
   try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch (e) {}
   unlockVoice();
   for (const P of chars) preload(Object.values(P.files).flat());   // 録音を先に読み込んでおく
-  loadNameVoices(pickedName);
+  loadNameVoices(pickedNames);
 
   if (motionReq) { try { if (await motionReq !== 'granted') note('傾きセンサーが許可されませんでした。キャラは画面中央に固定されます。'); } catch (e) {} }
   addEventListener('deviceorientation', onOri);
