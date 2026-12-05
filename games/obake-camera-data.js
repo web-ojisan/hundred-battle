@@ -58,23 +58,16 @@ window.OBAKE_DATA = {
 scenes: {
   day_hall: {
     name: 'ひるやすみの ろうか', sub: 'きんようび',
-    bg: { color: '#aab3bd', label: '（かり）ひるの ろうか　まどの そとは どんより くもりぞら' },
+    img: 'img/obake-camera/bg-hiru-rouka.jpg',
     view: 1200, amb: 'quiet', bright: true,
     props: [
-      { id: 'win', x: 760, y: 120, w: 880, h: 260, color: '#d5dbe2', label: 'まど（くもりぞら）' },
       { id: 'riku', x: 1330, y: 330, w: 170, h: 420, color: '#6c8fd1', label: 'リクくん（4ねんせい）' },
     ],
   },
   my_room: {
     name: 'じぶんの へや', sub: 'その よる',
-    bg: { color: '#15132b', label: '（かり）まっくらな へや' },
-    view: 1200, amb: 'room',
-    dark: { fixed: [1150, 560], r: .36 },   /* スタンドの あかりだけ */
-    props: [
-      { id: 'window', x: 1420, y: 140, w: 420, h: 300, color: '#2a3a5c', label: 'まど（あまつぶ）' },
-      { id: 'desk', x: 820, y: 600, w: 700, h: 80, color: '#6b4b32', label: 'つくえ' },
-      { id: 'lamp', x: 930, y: 420, w: 90, h: 180, color: '#e8d27a', label: 'スタンド' },
-    ],
+    img: 'img/obake-camera/bg-myroom.jpg',
+    view: 1200, amb: 'room',   /* 絵が スタンドの あかりだけなので dark は つけない */
   },
   gate: {
     name: 'こうもんの まえ', sub: 'よるの 8じ',
