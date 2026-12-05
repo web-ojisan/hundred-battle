@@ -16,7 +16,7 @@
      sfx       効果音 name: knock / piano / steps / click / rainstop
      rain      雨音 on:true / false
      wait      ms だけ待つ
-     hide/show 小道具（props）や光（glows）を消す／出す        {do:'show', id:'win2'}
+     hide/show 小道具（props）や光（glows）を消す／出す（props に img を書くと 絵で 出る）        {do:'show', id:'win2'}
      item      アイテムを光らせて見せる（読むパート用）         {do:'item', label:'…'}
      items_off 見せたアイテムを片づける
      light_btn 【かいちゅうでんとう】ボタンを出して、押されるまで待つ
@@ -61,7 +61,7 @@ scenes: {
     img: 'img/obake-camera/bg-hiru-rouka.jpg',
     view: 1200, amb: 'quiet', bright: true,
     props: [
-      { id: 'riku', x: 1330, y: 330, w: 170, h: 420, color: '#6c8fd1', label: 'リクくん（4ねんせい）' },
+      { id: 'riku', img: 'img/obake-camera/riku.webp', x: 1500, y: 290, w: 240, h: 600 },   /* リクくん（4ねんせい） */
     ],
   },
   my_room: {

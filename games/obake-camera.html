@@ -362,7 +362,8 @@ function sceneSVG(S,withLabels=true){
  if(S.img)o+=`<image href="${S.img}" x="0" y="0" width="2400" height="900" preserveAspectRatio="none"/>`;
  else{const b=S.bg||{};o+=`<rect width="2400" height="900" fill="${b.color||'#222'}"/>`;
   if(b.label&&withLabels)o+=`<text x="${S.view||1200}" y="70" text-anchor="middle" font-size="30" fill="rgba(255,255,255,.55)" ${F}>${esc(b.label)}</text>`}
- for(const p of S.props||[])o+=`<g data-prop="${p.id}"${P.flags['hide_'+st.sid+'_'+p.id]?' class="hid"':''}><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="10" fill="${p.color}" stroke="rgba(0,0,0,.45)" stroke-width="4"/>${p.label?`<text x="${p.x+p.w/2}" y="${p.y+p.h/2+12}" text-anchor="middle" font-size="30" fill="#fff" stroke="rgba(0,0,0,.6)" stroke-width="5" paint-order="stroke" ${F}>${esc(p.label)}</text>`:''}</g>`;
+ for(const p of S.props||[])if(p.img)o+=`<g data-prop="${p.id}"${P.flags['hide_'+st.sid+'_'+p.id]?' class="hid"':''}><image href="${p.img}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" preserveAspectRatio="xMidYMax meet"/></g>`;   /* 絵の ある 小道具（人など） */
+ else o+=`<g data-prop="${p.id}"${P.flags['hide_'+st.sid+'_'+p.id]?' class="hid"':''}><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="10" fill="${p.color}" stroke="rgba(0,0,0,.45)" stroke-width="4"/>${p.label?`<text x="${p.x+p.w/2}" y="${p.y+p.h/2+12}" text-anchor="middle" font-size="30" fill="#fff" stroke="rgba(0,0,0,.6)" stroke-width="5" paint-order="stroke" ${F}>${esc(p.label)}</text>`:''}</g>`;
  return o;
 }
 function renderScene(id){
