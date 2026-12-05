@@ -1,5 +1,5 @@
 {
-  "_説明": "呼び名ごとの録音音声の一覧。キャラ(girl/boy) → 呼び名のid → 録音がある場面(found/tap/lie)の配列。ファイルは このフォルダ/<キャラ>/<id>-<場面>.mp3（例: boy/masami-found.mp3）。無い場面は読み上げで話す",
-  "girl": { "keisuke": [], "yousuke": [], "yuudai": [], "susumu": [], "atsushi": [] },
-  "boy": { "masami": ["lie"], "masamiko": ["lie"], "sacchan": ["lie"] }
+  "_説明": "呼び名ごとの録音音声の一覧。キャラ(girl/boy) → 呼び名のid → 場面(found/tap/lie) → 録音の本数。ファイルは このフォルダ/<キャラ>/<id>-<場面>-<番号>.mp3（例: boy/masami-tap-2.mp3。番号はゲーム側の name_<場面> のセリフの並び順）。録音が無いセリフは読み上げで話す",
+  "girl": { "keisuke": {}, "yousuke": {}, "yuudai": {}, "susumu": {}, "atsushi": {} },
+  "boy": { "masami": { "lie": 1, "tap": 3 }, "masamiko": { "lie": 1, "tap": 3 }, "sacchan": { "lie": 1, "tap": 3 } }
 }

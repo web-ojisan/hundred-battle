@@ -266,7 +266,7 @@ const CHARAS = {
       lie:     ['ふぁ…横になると落ち着くな', '少しだけ、ゴロゴロさせてくれ', 'この枕、悪くないな', '…隣、空いてるけど？'],
       up:      ['よっと。…もう起きるのか', '…はいはい、起きますよ'],
       name_found: ['…やっと見つけたか、〇〇'],
-      name_tap:   ['〇〇。今日もおつかれ'],
+      name_tap:   ['〇〇。', 'あははっ…〇〇。', 'ふふっ…〇〇。'],   // 立っているときのタップ：ふつう／笑って／くすっと（録音あり）
       name_lie:   ['〇〇…'],                    // 寝そべりで近いとき、名前だけをささやく（録音あり）
     },
   },
@@ -398,27 +398,28 @@ function unlockVoice() {
   voiceEl.play().then(() => { voiceEl.pause(); voiceEl.muted = false; }).catch(() => { voiceEl.muted = false; });
 }
 /* ================= 呼び名（開始画面でキャラごとの一覧から選ぶ） ================= */
-// 録音した名前つきセリフは img/yurei-names/<キャラ>/<id>-<場面>.mp3 に置き、
-// 一覧（names.json）の キャラ(girl/boy) → id に、ある場面（found/tap/lie）を並べる。無い場面は読み上げで話す
+// 録音した名前つきセリフは img/yurei-names/<キャラ>/<id>-<場面>-<番号>.mp3 に置き（番号は lines の name_<場面> の並び順、1から）、
+// 一覧（names.json）の キャラ(girl/boy) → id → 場面(found/tap/lie) に録音の本数を書く。録音が無いセリフは読み上げで話す
 const NAME_DIR = 'img/yurei-names/';
 const NAME_CHANCE = { found: 1, tap: 0.35, lie: 0.5 };  // その場面で名前つきセリフを使う確率
-let playerName = '', nameVoices = {};                // nameVoices: { found: 'file.mp3', ... }（選んだ呼び名の録音）
+let playerName = '', nameVoices = {};                // nameVoices: { tap: ['file.mp3', ...], ... }（選んだ呼び名の録音）
 async function loadNameVoices(charaKey, pick) {
   playerName = pick ? pick.name : ''; nameVoices = {};
   $('vName').textContent = playerName || '（なし）';
   if (!pick) return;
   try {
     const list = await (await fetch(NAME_DIR + 'names.json', { cache: 'no-cache' })).json();
-    const kinds = (list[charaKey] && list[charaKey][pick.id]) || [];
-    for (const k of kinds) nameVoices[k] = NAME_DIR + charaKey + '/' + pick.id + '-' + k + '.mp3';
-    if (kinds.length) $('vName').textContent = playerName + '（声あり）';
+    const kinds = (list[charaKey] && list[charaKey][pick.id]) || {};
+    for (const k in kinds) nameVoices[k] = Array.from({ length: kinds[k] }, (_, i) => NAME_DIR + charaKey + '/' + pick.id + '-' + k + '-' + (i + 1) + '.mp3');
+    if (Object.keys(nameVoices).length) $('vName').textContent = playerName + '（声あり）';
   } catch (e) {}
 }
 // 場面 kind（found/tap/lie）で名前つきセリフを使うなら { text, file } を返す（file が空なら読み上げ）
 function nameLine(kind) {
   const arr = LINES['name_' + kind];
   if (!playerName || !arr || Math.random() >= (NAME_CHANCE[kind] || 0)) return null;
-  return { text: arr[0].replace(/〇〇/g, playerName), file: nameVoices[kind] || '' };
+  const i = Math.random() * arr.length | 0;
+  return { text: arr[i].replace(/〇〇/g, playerName), file: (nameVoices[kind] || [])[i] || '' };
 }
 
 function say(kind, scene) {
