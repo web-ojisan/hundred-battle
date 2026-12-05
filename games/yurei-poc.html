@@ -100,6 +100,10 @@ body[data-state=whisper] #bubble::after{border-top-color:rgba(40,24,40,.85)}
 #start h1{font-size:26px;margin:0 0 8px;font-weight:600}
 #start p{margin:0 0 22px;opacity:.8;max-width:30em}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
+/* 呼び名の入力 */
+.nameRow{display:block;margin:0 auto 18px;max-width:280px;font-size:14px;opacity:.9}
+.nameRow input{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px 14px;border-radius:12px;
+  border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:16px;text-align:center}
 /* ♀/♂ の開始ボタン */
 .goRow{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
 .go{padding:14px 26px;border-radius:999px;background:#b9a8ff;color:#1b1330;font-size:18px;font-weight:600}
@@ -150,6 +154,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   <div class="row"><span>状態</span><b id="vState">-</b></div>
   <div class="row"><span>ジャイロ</span><b id="vGyro">未取得</b></div>
   <button class="tool" id="calibBtn" style="width:100%;margin-top:8px">今の明るさを基準にする</button>
+  <div class="row" style="margin-top:8px"><span>呼び名</span><b id="vName">-</b></div>
+  <button class="tool" id="nameBtn" style="width:100%;margin-top:4px">呼び名を変える</button>
   <label><input type="checkbox" id="manual"> 明るさを手動で動かす（テスト用）</label>
   <input type="range" id="slider" min="0" max="255" value="128" aria-label="手動の明るさ">
 </div>
@@ -158,6 +164,9 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   <div>
     <h1>この部屋、だれかいる…？</h1>
     <p>背面カメラと傾きセンサーを使います。スマホを縦に持って、会いたいゆうれいの「はじめる」を押してください。部屋の電気を暗くすると、様子が変わります。</p>
+    <label class="nameRow">なんて呼べばいい？
+      <input id="nameIn" type="text" inputmode="kana" autocomplete="off" maxlength="12" placeholder="ひらがなで（とばしてもOK）">
+    </label>
     <div class="goRow">
       <button class="go" data-chara="girl" aria-label="女の子のゆうれいではじめる"><span class="sym">♀</span>はじめる</button>
       <button class="go" data-chara="boy" aria-label="男の子のゆうれいではじめる"><span class="sym">♂</span>はじめる</button>
@@ -200,6 +209,10 @@ const CHARAS = {
       found:   ['…あ、見つけてくれた？'],
       lie:     ['ふぁ…横になると落ち着くね', 'ちょっとだけ、ゴロゴロさせて？', 'この枕、ふかふかなんだよ〜', 'ねえ、となりで一緒にごろんってしよ？'],
       up:      ['よいしょっと。起きた起きた', 'あ、もう起きるの？'],
+      // 呼び名つきのセリフ（〇〇 が呼び名。その人の録音があるときだけ使う）
+      name_found: ['…あ、〇〇。見つけてくれたんだ'],
+      name_tap:   ['ねえ、〇〇。今日はどんな日だった？'],
+      name_lie:   ['〇〇…となりで一緒にごろんってしよ？'],
     },
   },
   boy: {
@@ -241,6 +254,9 @@ const CHARAS = {
       found:   ['…やっと見つけたか'],
       lie:     ['ふぁ…横になると落ち着くな', '少しだけ、ゴロゴロさせてくれ', 'この枕、悪くないな', '…隣、空いてるけど？'],
       up:      ['よっと。…もう起きるのか', '…はいはい、起きますよ'],
+      name_found: ['…やっと見つけたか、〇〇'],
+      name_tap:   ['〇〇。今日もおつかれ'],
+      name_lie:   ['〇〇…隣、空いてるけど？'],
     },
   },
 };
@@ -370,10 +386,45 @@ function unlockVoice() {
   voiceEl.src = first; voiceEl.muted = true;
   voiceEl.play().then(() => { voiceEl.pause(); voiceEl.muted = false; }).catch(() => { voiceEl.muted = false; });
 }
-function say(kind) {
+/* ================= 呼び名（録音がある人だけ、名前で呼ぶ） ================= */
+// 呼び名はこの端末の中だけに保存。録音の一覧（names.json）は呼び名そのものではなくハッシュで引く
+const NAME_DIR = 'img/yurei-names/';
+const NAME_CHANCE = { found: 1, tap: 0.35, lie: 0.5 };  // その場面で名前つきセリフを使う確率
+let playerName = '', nameVoices = null;              // nameVoices: { found: 'file.mp3', ... }（今のキャラの分）
+const normName = s => (s || '').normalize('NFKC').replace(/[\s　]/g, '').replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+async function nameKey(name) {
+  if (!name || !(crypto && crypto.subtle)) return '';
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('yurei:' + name));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+}
+async function loadNameVoices(charaKey) {
+  nameVoices = null;
+  $('vName').textContent = playerName || '（なし）';
+  try {
+    const key = await nameKey(playerName); if (!key) return;
+    const list = await (await fetch(NAME_DIR + 'names.json', { cache: 'no-cache' })).json();
+    const v = list[key] && list[key][charaKey];
+    if (v) { nameVoices = {}; for (const k in v) nameVoices[k] = NAME_DIR + v[k]; $('vName').textContent = playerName + '（声あり）'; }
+  } catch (e) {}
+}
+function setPlayerName(n) {
+  playerName = normName(n);
+  try { playerName ? localStorage.setItem('yurei.name', playerName) : localStorage.removeItem('yurei.name'); } catch (e) {}
+}
+try { playerName = localStorage.getItem('yurei.name') || ''; } catch (e) {}
+// 場面 kind（found/tap/lie）で名前つきセリフを使うなら { text, file } を返す
+function nameLine(kind) {
+  const file = nameVoices && nameVoices[kind], arr = LINES['name_' + kind];
+  if (!file || !arr || Math.random() >= (NAME_CHANCE[kind] || 0)) return null;
+  return { text: arr[0].replace(/〇〇/g, playerName), file };
+}
+
+function say(kind, scene) {
   const arr = LINES[kind]; if (!arr) return;
   if (intro === 'hidden') return;                  // 隠れている間は黙っている
-  const idx = Math.random() * arr.length | 0, text = arr[idx];
+  const nm = nameLine(scene || kind);
+  let idx = Math.random() * arr.length | 0, text = arr[idx];
+  if (nm) { text = nm.text; idx = -1; }
   lastSaid = text;
   bubble.textContent = text;
   bubble.classList.add('show');
@@ -382,7 +433,7 @@ function say(kind) {
   lastTalk = performance.now();
   stopVoice();
   if (!voiceOn) return;
-  const file = (CONFIG.voiceFiles[kind] || [])[idx];
+  const file = nm ? nm.file : (CONFIG.voiceFiles[kind] || [])[idx];
   if (file) {                                       // 録音した音声があればそれを流す
     voiceEl.src = file; voiceEl.volume = CONFIG.voice[state].volume;
     voiceEl.play().catch(() => {});
@@ -399,11 +450,11 @@ function say(kind) {
     speechSynthesis.speak(u);
   } catch (e) {}
 }
-chara.addEventListener('pointerdown', () => say(state));
+chara.addEventListener('pointerdown', () => say(state, 'tap'));
 
 /* ================= 横向き：消えて → 上から寝そべりで降りてくる ================= */
 let lying = false, lieTimers = [];
-lie.addEventListener('pointerdown', () => say(state));
+lie.addEventListener('pointerdown', () => say(state, 'tap'));
 const landMQ = matchMedia('(orientation: landscape)');
 function applyOrientation() {
   if (!started || !CONFIG.images.lie) return;
@@ -487,7 +538,7 @@ function frame() {
   // 見つけてもらえたか（キャラの中心が画面の内側に入ったら）
   if (intro && cx > innerWidth * .12 && cx < innerWidth * .88 && cy > 0 && cy < innerHeight) {
     const wasCalled = intro === 'called'; endIntro();
-    setTimeout(() => say(wasCalled ? 'found' : 'hello'), 500);
+    setTimeout(() => say(wasCalled ? 'found' : 'hello', 'found'), 500);
   }
   const showHint = off && intro !== 'hidden';      // 呼ぶまでは矢印も出さない
   hint.style.display = showHint ? 'block' : 'none';
@@ -581,6 +632,8 @@ let begun = false;
 async function begin(key) {
   if (begun) return; begun = true;                // 2回押し防止
   loadChara(key);
+  setPlayerName($('nameIn').value);
+  loadNameVoices(key);
   // iPhone：ジャイロの許可と音声の準備は、タップ直後（await の前）に行う
   let motionReq = null;
   try {
@@ -612,6 +665,12 @@ async function begin(key) {
 $('voiceBtn').addEventListener('click', e => { voiceOn = !voiceOn; e.target.textContent = '声: ' + (voiceOn ? 'ON' : 'OFF'); if (!voiceOn) stopVoice(); });
 $('centerBtn').addEventListener('click', () => { recenter(); say(state); });
 $('panelBtn').addEventListener('click', () => $('panel').classList.toggle('open'));
+$('nameIn').value = playerName;
+$('nameBtn').addEventListener('click', () => {
+  const n = prompt('なんて呼べばいい？（ひらがな。空にすると名前で呼ばない）', playerName);
+  if (n === null) return;
+  setPlayerName(n); loadNameVoices(document.body.dataset.chara || 'girl');
+});
 $('calibBtn').addEventListener('click', () => { const l = measure(); if (l != null) { base = Math.max(20, l); setState('normal'); } });
 manual.addEventListener('change', () => { if (manual.checked) slider.value = Math.round(base || 128); });
 }
