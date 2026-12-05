@@ -584,7 +584,8 @@ const CMD={
  sfx:s=>{(sfx[s.name]||(()=>{}))();return sleep(s.name==='steps'?1600:s.name==='knock'?1300:500)},
  rain:s=>{if(rain)rain.stop(!s.on);return sleep(200)},
  wait:s=>sleep(s.ms||500),
- hide:s=>{P.flags['hide_'+st.sid+'_'+s.id]=true;document.querySelectorAll(`[data-prop="${s.id}"],[data-glow="${s.id}"]`).forEach(e=>e.classList.add('hid'));return sleep(300)},
+ hide:s=>{P.flags['hide_'+st.sid+'_'+s.id]=true;const es=document.querySelectorAll(`[data-prop="${s.id}"],[data-glow="${s.id}"]`);   /* ふわっと きえる */
+  es.forEach(e=>{e.style.transition='opacity .9s';e.style.opacity=0});return sleep(900).then(()=>es.forEach(e=>{e.classList.add('hid');e.style.transition=e.style.opacity=''}))},
  show:s=>{document.querySelectorAll(`[data-prop="${s.id}"],[data-glow="${s.id}"]`).forEach(e=>e.classList.remove('hid'));tone(330,1.2,'sine',.05);return sleep(600)},
  item:s=>{const d=document.createElement('div');d.className='it';d.innerHTML=`${ICONS[s.icon]||''}<div>${esc(s.label)}</div>`;$('items').appendChild(d);tone(880,.5,'sine',.07);tone(1320,.6,'sine',.05,.08);
   if(!P.items.includes(s.icon))P.items.push(s.icon);return sleep(500)},
