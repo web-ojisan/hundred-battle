@@ -261,11 +261,18 @@ common: {
               （こわさ「ひかえめ」の ときは 出ない）
        kind   うごきの しゅるい（なければ ふわふわ）。'mokei' ＝ かんせつが カクカク けいれんする
               'gaku' ＝ かべの がくぶちが ゆれて、中の 人が うでを のばしてくる
+              'yura' ＝ 1まい絵が ういて ゆっくり ゆれるだけ（おそってこない おばけ用）
        tint   うしろに ただよう もやの 色（なければ むらさき）*/
 ghosts: {
   mado: {
     name: 'まどの おばけ', img: null, color: '#bfe8ff',
-    hits: 1, approach: 0, x: 890, y: 210, sway: 200, dash: 0, fq: 1.4, size: .95, face: .38,
+    hits: 1, approach: 0, x: 890, y: 225, sway: 200, dash: 0, fq: 1.4, size: .78, face: .42,
+    /* 男の子の れい：1まい絵。おそってこないので、ういて すこし ゆれるだけ */
+    rig: {
+      dir: 'img/obake-camera/', kind: 'yura', tint: 'rgba(120,190,230,.45)',
+      stage: { width: 786, height: 1081 },
+      parts: { figure: ['mado.webp', 0, 0, 786, 1081, 393, 1081] },
+    },
   },
   keshikeshi: {
     name: 'ケシケシ', img: null, color: '#ffd3e2',
@@ -405,7 +412,7 @@ scripts: {
     'N：『みえない ものも、うつる ことが ある』',
     'きみ：「……カメラ。」',
     'N：【カメラ】を タッチして、のぞいてみよう。',
-    { do: 'ghost', id: 'mado', at: [890, 210], scale: 1.15 },
+    { do: 'ghost', id: 'mado', at: [890, 225], scale: .82 },
     { do: 'camera_btn', look: [890, 230] },
     'きみ：「で……でたあああ！」',
     { do: 'tilt' },

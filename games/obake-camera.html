@@ -71,6 +71,11 @@ body.soft .rg.sil .rg-st{opacity:.6}
 @keyframes mkRa{0%,100%{transform:rotate(3deg)}22%{transform:rotate(-12deg)}30%{transform:rotate(-4deg)}36%,70%{transform:rotate(-10deg)}78%{transform:rotate(5deg)}}
 @keyframes mkLower{0%{transform:rotate(-1.6deg)}100%{transform:rotate(1.6deg)}}
 @keyframes mkTorso{0%,100%{transform:none}47%{transform:rotate(2deg) translateX(3px)}50%{transform:none}83%{transform:rotate(-1.5deg)}85%{transform:none}}
+/* kind:'yura'（男の子の れい）：1まい絵が ふわっと ういて、ゆっくり ゆれるだけ */
+.rg.k-yura .rg-float{animation:rgHover 3.4s ease-in-out infinite alternate}
+.rg.k-yura .rg-rig{animation:none;opacity:.94}
+.rg.k-yura .rg-figure{animation:yuSway 4.6s ease-in-out infinite alternate}
+@keyframes yuSway{from{transform:rotate(-2.2deg) translateX(-6px)}to{transform:rotate(2.2deg) translateX(6px)}}
 /* kind:'gaku'（しょうぞうが）：くぎに かかった がくぶちが ゆっくり ゆれ、中の 人が ぬっと うでを のばす */
 .rg.k-gaku .rg-float{transform-origin:50% 0;animation:gkSwing 3.6s ease-in-out infinite alternate}
 .rg.k-gaku .rg-head{animation:gkHead 5.2s cubic-bezier(.7,0,.3,1) infinite}
