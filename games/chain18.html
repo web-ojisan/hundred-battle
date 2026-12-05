@@ -343,6 +343,28 @@ body.palette #pal{display:grid}
 .pc.x{font-size:11px;color:var(--muted)}
 body.barrier #board{box-shadow:0 0 0 2px #7fd8ff,0 0 18px rgba(127,216,255,.45)}
 .en.guard{animation:guard .55s}
+/* barrier block: a round shield over the board, attacks hit it and bounce back */
+#shield{position:fixed;z-index:22;pointer-events:none;border-radius:50%;opacity:0;
+  background:radial-gradient(circle,rgba(127,216,255,0) 52%,rgba(127,216,255,.16) 70%,rgba(160,232,255,.5) 94%,rgba(255,255,255,.95) 98%,rgba(127,216,255,0) 100%);
+  box-shadow:0 0 30px 6px rgba(127,216,255,.55),inset 0 0 40px 8px rgba(127,216,255,.35)}
+#shield::before{content:"";position:absolute;inset:6%;border-radius:50%;opacity:.55;
+  background:repeating-radial-gradient(circle,rgba(200,244,255,0) 0 18px,rgba(200,244,255,.35) 19px 20px),
+    repeating-conic-gradient(rgba(200,244,255,.28) 0 2deg,rgba(200,244,255,0) 2deg 30deg);
+  -webkit-mask:radial-gradient(circle,#000 40%,transparent 72%);mask:radial-gradient(circle,#000 40%,transparent 72%)}
+#shield::after{content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 0deg,rgba(255,255,255,0) 0 70%,rgba(255,255,255,.75) 80%,rgba(255,255,255,0) 90%);
+  -webkit-mask:radial-gradient(circle,transparent 88%,#000 92%,transparent 100%);mask:radial-gradient(circle,transparent 88%,#000 92%,transparent 100%)}
+#shield.hit::after{animation:spin .8s linear infinite}
+#shield.hit{animation:shieldup 1.15s cubic-bezier(.2,.8,.3,1) forwards,shieldhit .35s ease-out .38s}
+@keyframes shieldup{0%{opacity:0;transform:scale(.2)}22%{opacity:1;transform:scale(1.08)}34%{transform:scale(1)}75%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.12)}}
+@keyframes shieldhit{0%{filter:brightness(2.4) saturate(1.4)}100%{filter:none}}
+.shot{position:fixed;z-index:23;pointer-events:none;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;
+  background:radial-gradient(circle,#fff 0 25%,var(--sc,#ff6a3d) 45%,rgba(255,106,61,0) 72%);filter:drop-shadow(0 0 8px var(--sc,#ff6a3d))}
+.ripple{position:fixed;z-index:23;pointer-events:none;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;
+  border:3px solid #dff6ff;box-shadow:0 0 14px 4px rgba(127,216,255,.85);animation:ripple .55s ease-out forwards}
+@keyframes ripple{0%{transform:scale(.3);opacity:1}100%{transform:scale(6);opacity:0}}
+.spark{position:fixed;z-index:23;pointer-events:none;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#e9fbff;box-shadow:0 0 8px 2px #7fd8ff}
+body.jolt #board{animation:shake .3s}
 @keyframes guard{35%{transform:translateY(8px);filter:drop-shadow(0 0 10px #7fd8ff) brightness(.8)}100%{transform:none}}
 #fx{position:fixed;inset:0;z-index:20;pointer-events:none;opacity:0;transition:opacity .4s;overflow:hidden}
 body.fever #fx{opacity:1}
@@ -448,7 +470,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 
   <section class="boardwrap" id="wrap">
     <div id="board">
-      <div id="lid" aria-live="off"><span class="lk">🔒</span><div class="plate"><span class="lvl">FEVER Lv<em id="lidLv">1</em></span><i></i><span>ダメージ×<em id="lidMul">2</em></span><i></i><span class="left">あと<em id="lidLeft">3</em>手</span></div><span class="lk">🔒</span></div>
+      <div id="lid" aria-live="off"><span class="lk">🔒</span><div class="plate"><span class="lvl">FEVER Lv<em id="lidLv">1</em></span><i></i><span>ダメージ×<em id="lidMul">2</em></span><i></i><span class="left">あと<em id="lidLeft">4</em>手</span></div><span class="lk">🔒</span></div>
       <div id="trow"></div>
       <div id="stamp"></div>
       <svg id="path"><polyline id="poly" points=""/></svg>
@@ -472,7 +494,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 </main>
 <div id="vname" role="status"></div>
 <div id="bossinfo" role="dialog" aria-modal="true" aria-label="ボスの技"><div class="card" id="bossinfoC"></div></div>
-<div id="skmsg" aria-live="polite"></div><div id="fx" aria-hidden="true"></div><div id="fxflash" aria-hidden="true"></div>
+<div id="skmsg" aria-live="polite"></div><div id="fx" aria-hidden="true"></div><div id="fxflash" aria-hidden="true"></div><div id="shield" aria-hidden="true"></div>
 
 <script>
 (function(){
@@ -616,9 +638,9 @@ function syncLock(){
 function flvNow(){ return S.fever>0&&!S.over?Math.max(1,S.flv||1):0; }
 function TH(){ return S.nc===3?10:8; }      // chain length that earns one rainbow-convert
 function canUse(k){ return k==='rb'?S.stock>=1:k==='bar'?S.bar>0||S.charge>=COST.bar:S.charge>=COST[k]; }
-// colors a barrier blocks: the chain's gem color; any rainbow in the chain blocks every color
+// colors a barrier blocks: the chain's gem color; any rainbow in the chain, or fever, blocks every color
 function barColors(list){
-  if(list.some(function(g){return g.color===RAINBOW})) return [0,1,2,3,4];
+  if(S.fever>0||list.some(function(g){return g.color===RAINBOW})) return [0,1,2,3,4];
   var cs=[]; list.forEach(function(g){ if(g.color!==RAINBOW&&cs.indexOf(g.color)<0) cs.push(g.color); });
   return cs.length?cs:[0,1,2,3,4];
 }
@@ -704,6 +726,59 @@ function rage(i){
     bl.appendChild(p); setTimeout(function(){ p.remove(); },820);
   },k*110); });
   sfx(function(t){ osc(sfxGain,'sawtooth',180,90,t,.09,.35); osc(sfxGain,'square',260,130,t+.12,.06,.3); noise(sfxGain,t+.05,.07,.4,'bandpass',1800); });
+}
+/* barrier block: a shield dome rises over the board, each blocked attack flies in, rings on the shield and bounces back */
+var GEMHEX=['#ff6f6f','#5aa9ff','#4fd67a','#ffcf3d','#b78cff','#ffffff'];
+function shieldFx(blocked,gems){
+  var bd=$('board'), sh=$('shield'); if(!bd||!sh) return;
+  var br=bd.getBoundingClientRect(), cx=br.left+br.width/2, cy=br.top+br.height/2;
+  var d=Math.min(br.width,br.height)*1.02, R=d/2, still=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  sh.style.width=sh.style.height=d+'px'; sh.style.left=(cx-R)+'px'; sh.style.top=(cy-R)+'px';
+  sh.className=''; void sh.offsetWidth; sh.className='hit';
+  sfx(function(t){
+    osc(sfxGain,'sine',220,660,t,.12,.25); noise(sfxGain,t,.08,.3,'bandpass',3000);        // shield up
+    var h=t+.4;                                                                             // the hit and the bounce
+    osc(sfxGain,'sine',1320,880,h,.14,.4); osc(sfxGain,'triangle',660,1320,h+.03,.09,.35);
+    osc(sfxGain,'square',2640,1760,h,.03,.18); noise(sfxGain,h,.16,.2,'highpass',6000);
+    osc(sfxGain,'sine',520,1560,h+.12,.08,.3);
+  });
+  function ring(x,y,delay){ setTimeout(function(){
+    var rp=document.createElement('div'); rp.className='ripple'; rp.style.left=x+'px'; rp.style.top=y+'px'; document.body.appendChild(rp);
+    setTimeout(function(){ rp.remove(); },600);
+    if(still) return;
+    for(var k=0;k<8;k++){
+      var sp=document.createElement('div'), a=Math.PI*2*k/8+Math.random()*.4, v=40+Math.random()*40;
+      sp.className='spark'; sp.style.left=x+'px'; sp.style.top=y+'px'; document.body.appendChild(sp);
+      var an=sp.animate([{transform:'translate(0,0)',opacity:1},{transform:'translate('+Math.cos(a)*v+'px,'+Math.sin(a)*v+'px)',opacity:0}],{duration:450,easing:'ease-out'});
+      (function(e){ an.onfinish=function(){ e.remove(); }; })(sp);
+    }
+  },delay); }
+  // enemy attacks: a shot from the enemy to the shield's rim, then back
+  blocked.forEach(function(i,n){
+    var el=enemiesEl.children[i]; if(!el) return;
+    var er=el.getBoundingClientRect(), ex=er.left+er.width/2, ey=er.top+er.height/2;
+    var dx=ex-cx, dy=ey-cy, len=Math.hypot(dx,dy)||1, hx=cx+dx/len*R, hy=cy+dy/len*R, delay=n*90;
+    var col=S.enemies[i].color, shot=document.createElement('div');
+    shot.className='shot'; shot.style.left=ex+'px'; shot.style.top=ey+'px';
+    shot.style.setProperty('--sc',GEMHEX[col]||'#ff6a3d'); document.body.appendChild(shot);
+    var mx=hx-ex, my=hy-ey;
+    var an=shot.animate([
+      {transform:'translate(0,0) scale(.6)',opacity:0},
+      {transform:'translate(0,0) scale(1)',opacity:1,offset:.08},
+      {transform:'translate('+mx+'px,'+my+'px) scale(1.3)',opacity:1,offset:.45,easing:'cubic-bezier(.1,.7,.3,1)'},
+      {transform:'translate('+(mx*.05)+'px,'+(my*.05)+'px) scale(.9)',opacity:1,offset:.92},
+      {transform:'translate(0,0) scale(.4)',opacity:0}],
+      {duration:still?300:880,delay:delay,easing:'cubic-bezier(.5,0,.9,.5)',fill:'both'});
+    an.onfinish=function(){ shot.remove(); };
+    ring(hx,hy,delay+(still?135:400));
+    setTimeout(function(){ anim(i,'guard'); floatDmg(i,'はじいた！'); },delay+(still?280:800));
+  });
+  // bombs that went off under the barrier: a ring on each gem
+  (gems||[]).forEach(function(g,n){
+    var r=g.el.getBoundingClientRect(); ring(r.left+r.width/2,r.top+r.height/2,380+n*60);
+  });
+  setTimeout(function(){ document.body.classList.remove('jolt'); void document.body.offsetWidth; document.body.classList.add('jolt'); },400);
+  setTimeout(function(){ document.body.classList.remove('jolt'); },760);
 }
 function floatDmg(i,text){
   var el=enemiesEl.children[i]; if(!el) return;
@@ -820,15 +895,15 @@ function rbGems(){
 }
 /* one tick per player turn; a fuse that runs out hits the player unless a barrier covers that gem's color */
 function tickBombs(gd){
-  var hit=0, guard=0;
+  var hit=0, guard=0, gg=[];
   bombGems().forEach(function(g){
     g.bomb--;
     if(g.bomb>0){ drawBomb(g); return; }
-    if(gd&&gd.indexOf(g.color)>=0) guard++; else hit++;
+    if(gd&&gd.indexOf(g.color)>=0){ guard++; gg.push(g); } else hit++;
     g.bcol=-1; g.nod=false; drawBomb(g);
     g.el.classList.remove('boom'); void g.el.offsetWidth; g.el.classList.add('boom');
   });
-  return {hit:hit,guard:guard};
+  return {hit:hit,guard:guard,gems:gg};
 }
 function allRainbow(list){return list.length>0&&list.every(function(g){return g.color===RAINBOW})}
 function sumLv(list){return Math.min(MAXLV,list.reduce(function(a,g){return a+g.lv},0))}
@@ -1019,7 +1094,7 @@ function skillMsg(){
   if(skill==='row') return {k:'row',t:pick?'◀ ▶ どっちにずらす？':'ずらす段のジェムをタップ'};
   if(skill==='col') return {k:'col',t:pick?'▲ ▼ どっちにずらす？':'ずらす列のジェムをタップ'};
   if(S.bar&&chain.length) return {k:'bar',t:'バリア：'+(barColors(chain).length>1?'すべての色':'この色')+'の攻撃を防ぐ'};
-  if(S.bar) return {k:'bar',t:'バリアON　消した色の攻撃を防ぐ（虹入りは全色）'};
+  if(S.bar) return {k:'bar',t:S.fever>0?'バリアON　フィーバー中はすべての色の攻撃を防ぐ':'バリアON　消した色の攻撃を防ぐ（虹入りは全色）'};
   return null;
 }
 function placeMsg(){
@@ -1646,8 +1721,8 @@ function enemyTurn(){
   if(!atk.length&&!boom.hit&&!boom.guard&&plant<0){ updEnemies(); return Promise.resolve(); }
   var blocked=gd?atk.filter(function(i){ return gd.indexOf(S.enemies[i].color)>=0; }):[];
   atk=atk.filter(function(i){ return blocked.indexOf(i)<0; });
-  blocked.forEach(function(i){ anim(i,'guard'); floatDmg(i,'ガード'); });
-  if(blocked.length||boom.guard) sfx(function(t){ osc(sfxGain,'sine',1320,880,t,.1,.3); osc(sfxGain,'triangle',660,990,t+.04,.06,.25); });
+  var shielded=blocked.length||boom.guard;
+  if(shielded) shieldFx(blocked,boom.gems);
   if(plant>=0){
     anim(plant,'atk'); floatDmg(plant,planted?'爆弾×'+planted:MOVE_NAME[mv]+'×'+wiped);
     sfx(function(t){ osc(sfxGain,'square',880,220,t,.08,.35); noise(sfxGain,t+.05,.1,.2,'highpass',2000); });
@@ -1672,7 +1747,7 @@ function enemyTurn(){
   if(total) $('hint').textContent=(boom.hit?'爆弾':'攻撃')+'を受けた（被弾 +'+total+'）';
   if(msg.length) oneMsg(plant>=0||boom.hit?'bomb':'bar',msg.join('　'),plant>=0?1800:1300);
   else if(!total) oneMsg('bar','バリアで攻撃を防いだ！');
-  return wait(plant>=0?900:650);
+  return wait(plant>=0?(shielded?1300:900):shielded?1250:650);
 }
 
 /* ---------- resolve a chain (one player turn) ---------- */
@@ -1728,9 +1803,9 @@ function resolve(){
     if(wasFever) S.fever--;
     if(n>=18){
       // another 18 chain while fever is running only raises the level (max 3); the moves left stay as they are.
-      // an 18 on fever's last move (or outside fever) starts a fresh 3-move fever at Lv1
+      // an 18 on fever's last move (or outside fever) starts a fresh 4-move fever at Lv1
       S.c18++;
-      if(wasFever&&S.fever>0) S.flv=Math.min(3,(S.flv||1)+1); else { S.flv=1; S.fever=3; }
+      if(wasFever&&S.fever>0) S.flv=Math.min(3,(S.flv||1)+1); else { S.flv=1; S.fever=4; }
       var ff=$('fxflash'); ff.classList.remove('go'); void ff.offsetWidth; ff.classList.add('go');
       feverSfx(S.flv);
       flash($('banner'),S.flv>=3?'MAX FEVER':S.flv===2?'FEVER ×2.5':'18 CHAIN');
