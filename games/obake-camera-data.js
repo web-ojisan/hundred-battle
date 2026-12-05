@@ -5,6 +5,7 @@
    ■ セリフの書き方（scripts の中の文字列）
      "N：…"            ナレーション（名前なし）
      "きみ：「…」"      話す人の名前つき（「」は表示のときに外します）
+                       ※「きみ」は しゅじんこう。タイトルで きめた なまえ（さいしょは けいすけ）で 表示します
      "（…）"            ト書き。そのまま小さく表示します（表示したくない演出は命令だけにする）
      【…】              ボタン名などの強調（黄色）
      1行は20文字以内。長いと画面で折り返します（空白のところで折り返し）。
@@ -15,7 +16,7 @@
      sfx       効果音 name: knock / piano / steps / click / rainstop
      rain      雨音 on:true / false
      wait      ms だけ待つ
-     hide/show 小道具（props）や光（glows）を消す／出す        {do:'show', id:'win2'}
+     hide/show 小道具（props）や光（glows）を消す／出す（props に img を書くと 絵で 出る）        {do:'show', id:'win2'}
      item      アイテムを光らせて見せる（読むパート用）         {do:'item', label:'…'}
      items_off 見せたアイテムを片づける
      light_btn 【かいちゅうでんとう】ボタンを出して、押されるまで待つ
@@ -57,36 +58,25 @@ window.OBAKE_DATA = {
 scenes: {
   day_hall: {
     name: 'ひるやすみの ろうか', sub: 'きんようび',
-    bg: { color: '#aab3bd', label: '（かり）ひるの ろうか　まどの そとは どんより くもりぞら' },
+    img: 'img/obake-camera/bg-hiru-rouka.jpg',
     view: 1200, amb: 'quiet', bright: true,
     props: [
-      { id: 'win', x: 760, y: 120, w: 880, h: 260, color: '#d5dbe2', label: 'まど（くもりぞら）' },
-      { id: 'riku', x: 1330, y: 330, w: 170, h: 420, color: '#6c8fd1', label: 'リクくん（4ねんせい）' },
+      { id: 'riku', img: 'img/obake-camera/riku.webp', x: 1500, y: 290, w: 240, h: 600 },   /* リクくん（4ねんせい） */
     ],
   },
   my_room: {
     name: 'じぶんの へや', sub: 'その よる',
-    bg: { color: '#15132b', label: '（かり）まっくらな へや' },
-    view: 1200, amb: 'room',
-    dark: { fixed: [1150, 560], r: .36 },   /* スタンドの あかりだけ */
-    props: [
-      { id: 'window', x: 1420, y: 140, w: 420, h: 300, color: '#2a3a5c', label: 'まど（あまつぶ）' },
-      { id: 'desk', x: 820, y: 600, w: 700, h: 80, color: '#6b4b32', label: 'つくえ' },
-      { id: 'lamp', x: 930, y: 420, w: 90, h: 180, color: '#e8d27a', label: 'スタンド' },
-    ],
+    img: 'img/obake-camera/bg-myroom.jpg',
+    view: 1200, amb: 'room',   /* 絵が スタンドの あかりだけなので dark は つけない */
   },
   gate: {
     name: 'こうもんの まえ', sub: 'よるの 8じ',
-    bg: { color: '#101428', label: '（かり）まっくらな こうもん　ザーザーぶりの あめ' },
+    img: 'img/obake-camera/bg-gate.jpg',
     view: 1200, amb: 'outside',
-    props: [
-      { id: 'school', x: 760, y: 120, w: 880, h: 440, color: '#22283f', label: 'こうしゃ' },
-      { id: 'gate', x: 700, y: 600, w: 1000, h: 200, color: '#3a3f52', label: 'もん（すこし あいている）' },
-    ],
-    /* glows はマスクの外でも見える光 */
+    /* glows はマスクの外でも見える光（絵の こうしゃの まどに あわせてある） */
     glows: [
-      { id: 'win1', x: 900, y: 200, w: 90, h: 70, color: '#ffe9a8', on: true },
-      { id: 'win2', x: 1300, y: 330, w: 90, h: 70, color: '#c9f0ff', on: false },
+      { id: 'win1', x: 976, y: 343, w: 64, h: 32, color: '#ffe9a8', on: true },    /* 3かいの まど */
+      { id: 'win2', x: 1236, y: 419, w: 52, h: 32, color: '#c9f0ff', on: false },  /* 2かいの まど */
     ],
   },
   entrance: {
@@ -116,9 +106,9 @@ scenes: {
     name: '1かいの ろうか', sub: 'よるの がっこう',
     img: 'img/obake-camera/bg-rouka1.jpg', view: 1200, amb: 'rouka', dark: true, thunder: [12, 25],
     exits: [
-      { to: 'room1', x: 624, y: 296, w: 104, h: 388, label: '← きょうしつ1' },
-      { to: 'room2', x: 1672, y: 296, w: 104, h: 388, label: 'きょうしつ2 →' },
-      { to: 'hall2', x: 1040, y: 300, w: 320, h: 240, label: '↑ 2かいへ' },
+      { to: 'room1', x: 520, y: 330, w: 150, h: 260, label: '← きょうしつ1' },   /* ひだりの おくへ のびる ろうか */
+      { to: 'room2', x: 1048, y: 330, w: 100, h: 300, label: 'きょうしつ2' },     /* まん中の ドア */
+      { to: 'hall2', x: 1310, y: 470, w: 290, h: 260, label: '↑ 2かいへ' },       /* みぎの かいだん */
     ],
     first: [
       'N：（かり）1かいの ろうか。',

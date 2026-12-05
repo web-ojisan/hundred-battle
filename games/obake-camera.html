@@ -160,6 +160,8 @@ body.battle #hud{display:flex}
 #start{background:radial-gradient(ellipse at 50% 20%,#2e2a63,#0d0b22 70%)}
 #start .card,#endOv .card{text-align:center;border:0;background:none}
 #start h1,#endOv h1{font-family:'Mochiy Pop One';font-weight:400;font-size:clamp(30px,6vw,52px);line-height:1.15;margin:0;color:var(--moon);text-wrap:balance}
+.pname{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 6px;font-weight:800;color:var(--moon)}
+.pname input{width:9em;min-height:48px;padding:0 14px;border-radius:24px;border:3px solid var(--moon);background:#fffdf3;color:#2a2140;font:inherit;font-size:22px;text-align:center}
 .back{display:inline-block;margin-top:18px;color:var(--moon);font-weight:800;text-decoration:none;opacity:.85}
 .start{min-height:64px;padding:0 40px;border-radius:32px;background:var(--pink);color:#fff;font-family:'Mochiy Pop One';font-size:24px;box-shadow:0 6px 0 #b14f80;margin:8px}
 .start.sub{background:var(--moon);color:#2a2140;box-shadow:0 6px 0 #b89a4e}
@@ -251,6 +253,7 @@ body.battle #hud{display:flex}
   <div class="ov on" id="start"><div class="card">
     <h1>おばけカメラ</h1>
     <p>あめの よるの がっこうで、<br>おばけの しょうこ しゃしんを とろう。</p>
+    <label class="pname">しゅじんこうの なまえ<input id="nameIn" maxlength="6" autocomplete="off" enterkeyhint="done"></label>
     <button class="start" id="newBtn">はじめから</button><button class="start sub hid" id="contBtn">つづきから</button>
     <p class="note">しさくばん（ここまで：プロローグ〜1かいの きょうしつ）</p>
     <a class="back" href="../index.html">← ゲームせんたくにもどる</a>
@@ -273,13 +276,15 @@ const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ===== 進行状態（ここ1か所で管理してセーブ） ===== */
 const SAVE_KEY='obake-camera-adv-v1';
-const newProg=set=>({v:1,script:'intro',at:0,room:null,items:[],nums:[],cleared:[],sora:false,photos:{},last:null,flags:{},set:set||{scare:'normal',lefty:false}});
+const DEF_NAME='けいすけ';
+const heroName=()=>(P.set.name||'').trim()||DEF_NAME;
+const newProg=set=>({v:1,script:'intro',at:0,room:null,items:[],nums:[],cleared:[],sora:false,photos:{},last:null,flags:{},set:set||{scare:'normal',lefty:false,name:DEF_NAME}});
 let P=newProg();
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(P))}catch(e){}}
 function loadSave(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(s&&s.v===1){const r=Object.assign(newProg(),s);if(!Array.isArray(r.nums))r.nums=[];return r}}catch(e){}return null}
 const soft=()=>P.set.scare==='soft';
 function applySet(){body.classList.toggle('soft',soft());body.classList.toggle('lefty',!!P.set.lefty);
- document.querySelectorAll('input[name=scare]').forEach(r=>r.checked=r.value===P.set.scare);$('optLeft').checked=!!P.set.lefty}
+ document.querySelectorAll('input[name=scare]').forEach(r=>r.checked=r.value===P.set.scare);$('optLeft').checked=!!P.set.lefty;$('nameIn').value=heroName()}
 
 /* ===== 音（ファイルなし・Web Audio でその場で作る） ===== */
 let ac=null,rain=null;
@@ -357,7 +362,8 @@ function sceneSVG(S,withLabels=true){
  if(S.img)o+=`<image href="${S.img}" x="0" y="0" width="2400" height="900" preserveAspectRatio="none"/>`;
  else{const b=S.bg||{};o+=`<rect width="2400" height="900" fill="${b.color||'#222'}"/>`;
   if(b.label&&withLabels)o+=`<text x="${S.view||1200}" y="70" text-anchor="middle" font-size="30" fill="rgba(255,255,255,.55)" ${F}>${esc(b.label)}</text>`}
- for(const p of S.props||[])o+=`<g data-prop="${p.id}"${P.flags['hide_'+st.sid+'_'+p.id]?' class="hid"':''}><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="10" fill="${p.color}" stroke="rgba(0,0,0,.45)" stroke-width="4"/>${p.label?`<text x="${p.x+p.w/2}" y="${p.y+p.h/2+12}" text-anchor="middle" font-size="30" fill="#fff" stroke="rgba(0,0,0,.6)" stroke-width="5" paint-order="stroke" ${F}>${esc(p.label)}</text>`:''}</g>`;
+ for(const p of S.props||[])if(p.img)o+=`<g data-prop="${p.id}"${P.flags['hide_'+st.sid+'_'+p.id]?' class="hid"':''}><image href="${p.img}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" preserveAspectRatio="xMidYMax meet"/></g>`;   /* 絵の ある 小道具（人など） */
+ else o+=`<g data-prop="${p.id}"${P.flags['hide_'+st.sid+'_'+p.id]?' class="hid"':''}><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="10" fill="${p.color}" stroke="rgba(0,0,0,.45)" stroke-width="4"/>${p.label?`<text x="${p.x+p.w/2}" y="${p.y+p.h/2+12}" text-anchor="middle" font-size="30" fill="#fff" stroke="rgba(0,0,0,.6)" stroke-width="5" paint-order="stroke" ${F}>${esc(p.label)}</text>`:''}</g>`;
  return o;
 }
 function renderScene(id){
@@ -416,7 +422,7 @@ function parseLine(s){
 }
 function say(s){
  const{who,text,dir}=parseLine(s);const box=$('box');
- $('who').textContent=who;$('who').className='who'+(who==='リク'?' riku':'');box.className='box'+(dir?' dir':'');
+ $('who').textContent=who==='きみ'?heroName():who;$('who').className='who'+(who==='リク'?' riku':'');box.className='box'+(dir?' dir':'');
  let html='',em=false;for(const ch of text){if(ch==='【')em=true;const c=`<span class="c">${esc(ch)}</span>`;html+=em?`<em>${c}</em>`:c;if(ch==='】')em=false}
  $('line').innerHTML=html;$('talk').classList.add('on');st.talking=true;
  const cs=[...$('line').querySelectorAll('.c')];let i=0,done=false;
@@ -667,6 +673,7 @@ async function useExit(i){
 function resetView(){['photoOv','noteOv','endOv','tcall'].forEach(id=>$(id).classList.remove('on'));clearItems();
  st.battle=null;st.explore=null;st.shine=null;st.pass=null;st.free=false;body.classList.remove('battle');['lightBtn','camBtn','photoBtn'].forEach(id=>$(id).classList.remove('on','pulse'));$('exCount').classList.remove('on');$('guide').classList.remove('on')}
 function begin(fromSave){
+ P.set.name=$('nameIn').value.trim()||DEF_NAME;
  startAudio();$('start').classList.remove('on');resetView();
  if(!fromSave){P=newProg(P.set);save()}
  updAlbum();updMemo();
@@ -676,6 +683,8 @@ function begin(fromSave){
 /* ===== 設定・ボタン ===== */
 document.querySelectorAll('input[name=scare]').forEach(r=>r.onchange=()=>{P.set.scare=r.value;applySet();save()});
 $('optLeft').onchange=e=>{P.set.lefty=e.target.checked;applySet();save()};
+$('nameIn').onchange=e=>{P.set.name=e.target.value.trim()||DEF_NAME;e.target.value=P.set.name;save()};
+$('nameIn').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 $('setBtn').onclick=()=>$('setOv').classList.add('on');
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.ov').classList.remove('on'));
 $('newBtn').onclick=()=>begin(false);
