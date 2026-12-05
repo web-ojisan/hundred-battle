@@ -1,5 +1,5 @@
 {
-  "_説明": "呼び名ごとの録音音声の一覧。キャラ(girl/boy) → 呼び名のid → 場面(found/tap/lie) → 録音の本数。ファイルは このフォルダ/<キャラ>/<id>-<場面>-<番号>.mp3（例: boy/masami-tap-2.mp3。番号はゲーム側の name_<場面> のセリフの並び順）。録音が無いセリフは読み上げで話す",
-  "girl": { "keisuke": { "tap": 1 }, "yousuke": { "tap": 1 }, "yuudai": { "tap": 1 }, "susumu": { "tap": 1 }, "atsushi": { "tap": 1 } },
+  "_説明": "呼び名ごとの録音音声の一覧。キャラ(girl/boy) → 呼び名のid → 場面(found/tap/lie) → 録音の本数。ファイルは このフォルダ/<キャラ>/<id>-<場面>-<番号>.mp3（例: boy/masami-tap-2.mp3。番号はゲーム側の name_<場面> のセリフの並び順）。録音が無いセリフは読み上げで話す。girl の <id>-sleepy-1.mp3（眠そう）と <id>-breath-1.mp3（吐息まじり）は取り込みだけで、まだゲームでは使っていない",
+  "girl": { "keisuke": { "lie": 1, "tap": 1 }, "yousuke": { "lie": 1, "tap": 1 }, "yuudai": { "lie": 1, "tap": 1 }, "susumu": { "lie": 1, "tap": 1 }, "atsushi": { "lie": 1, "tap": 1 } },
   "boy": { "masami": { "lie": 1, "tap": 3 }, "masamiko": { "lie": 1, "tap": 3 }, "sacchan": { "lie": 1, "tap": 3 } }
 }
