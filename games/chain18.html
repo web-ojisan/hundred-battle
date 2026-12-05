@@ -137,6 +137,8 @@ body.fever #hint{color:var(--gold)}
 .pv svg{display:block;width:100%;height:100%}
 
 .boardwrap{flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center;position:relative}
+/* no double-tap zoom anywhere (the board itself takes no browser gestures at all) */
+html,body,button{touch-action:manipulation}
 #board{position:relative;touch-action:none;border-radius:14px;background:var(--panel);overflow:hidden;
   box-shadow:0 0 0 1px var(--line);transition:box-shadow .4s}
 body.fever #board{box-shadow:0 0 0 2px var(--gold),0 0 28px rgba(255,226,122,.25)}
@@ -477,6 +479,9 @@ var S={stage:1,nc:3,waves:[[]],wave:0,enemies:[],target:0,hits:0,whits:[0],used:
 for(var i=0;i<18;i++) segs.appendChild(document.createElement('i'));
 for(var j=0;j<COLS;j++){ var pc=document.createElement('div'); pc.className='col'; prev.appendChild(pc); }
 
+// double-tap / pinch zoom guard for browsers that ignore the viewport tag (iOS Safari, Android 'force zoom')
+document.addEventListener('dblclick',function(e){ e.preventDefault(); },{passive:false});
+document.addEventListener('gesturestart',function(e){ e.preventDefault(); },{passive:false});
 function rnd(){return PAL[Math.random()*NC|0]}
 function r5(){return Math.random()*5|0}
 function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
