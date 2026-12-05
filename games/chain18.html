@@ -472,7 +472,7 @@ var BOSS='<svg viewBox="0 0 100 100"><polygon points="24,26 12,0 40,16" fill="cu
 
 var grid=[], queue=[], cell=0, chain=[], busy=false, dragging=false, muted=false, ac=null;
 var skill=null, pick=null, grp=null;   // grp: the group いろかえ will recolor
-var S={stage:1,nc:3,waves:[[]],wave:0,enemies:[],target:0,hits:0,whits:[0],used:0,fever:0,flv:0,best:0,c18:0,charge:6,stock:0,bar:0,over:null};
+var S={stage:1,nc:3,waves:[[]],wave:0,enemies:[],target:0,hits:0,whits:[0],used:0,fever:0,flv:0,best:0,c18:0,charge:7,stock:0,bar:0,over:null};
 
 for(var i=0;i<18;i++) segs.appendChild(document.createElement('i'));
 for(var j=0;j<COLS;j++){ var pc=document.createElement('div'); pc.className='col'; prev.appendChild(pc); }
@@ -1615,7 +1615,7 @@ function startStage(n){
   var d=makeStage(n);
   PAL=d.pal; NC=PAL.length;
   S={stage:n,nc:d.nc,pal:d.pal,waves:d.waves,wave:0,enemies:d.waves[0],target:0,hits:0,whits:d.waves.map(function(){return 0}),
-     used:0,fever:0,flv:0,best:0,c18:0,charge:6,stock:0,bar:0,over:null,tre:n%5===0};
+     used:0,fever:0,flv:0,best:0,c18:0,charge:7,stock:0,bar:0,over:null,tre:n%5===0};
   S.tcol=treColor();
   setMarks();
   chain=[]; dragging=false; skill=null; pick=null; grp=null; busy=false;
