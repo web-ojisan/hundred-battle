@@ -491,6 +491,25 @@ function pickColor(ec,avoid){ var c; do{ c=ec[Math.random()*ec.length|0]; }while
 function chgify(e){ e.chg=true; e.hp=e.maxhp=Math.round(e.maxhp*0.8/10)*10; }
 /* 💢 enemy (stage 3+): an 18 chain makes it angry and its count drops to 1, so the player can line its hit up with others for one barrier */
 function angrify(list){ var c=list.filter(function(e){ return !e.boss&&!e.chg&&!e.angry; }); if(c.length) c[Math.random()*c.length|0].angry=true; }
+/* boss attack cycles: [move, turns until it fires]. the move after the current one is shown by the boss's counter.
+   hit: normal hit (2) / weak: bombs on every gem of the boss's weakness color, fuse 5 / scatter: 2 bombs on each color, fuse 1-5 at random /
+   wave: 2 bombs on each other color, fuses 2 / 3 / 4 / erase: removes the biggest same-color group (rainbows stay) /
+   rberase: removes every rainbow gem (none on the board: normal hit) */
+var BOSSES={
+  bomber: {name:'ばくだんま',  cyc:[['wave',2],['weak',3],['hit',2]]},
+  brute:  {name:'ちからもち',  cyc:[['hit',2],['hit',2],['scatter',3]]},
+  breaker:{name:'こわしや',    cyc:[['erase',2],['hit',3],['erase',2],['wave',3]]},
+  rbeater:{name:'にじくい',    cyc:[['rberase',2],['scatter',3],['hit',2]]}
+};
+var MOVE_ICON={hit:'👊',weak:'💣',scatter:'🎲',wave:'⏳',erase:'✂️',rberase:'🌈'};
+var MOVE_NAME={hit:'こうげき',weak:'弱点ボム',scatter:'ばらまきボム',wave:'じかんさボム',erase:'けずり',rberase:'にじくい'};
+function giveBoss(e,n){
+  var pool=n<=5?['bomber','brute']:n<=10?['bomber','brute','breaker']:['bomber','brute','breaker','rbeater'];
+  var k=n<3?null:pool[Math.random()*pool.length|0];
+  e.kit=k; e.bname=k?BOSSES[k].name:'ボス';
+  e.cyc=k?BOSSES[k].cyc.map(function(x){return x.slice()}):[['hit',n===1?3:2]];
+  e.ci=0; e.cd=e.cdMax=e.cyc[0][1];
+}
 function makeStage(n){
   var pal=n<=3?[0,1,2]:[0,1,2,3,4], W=n<=3?3:5;
   // the boss color is decided first: its gems (barrier / bombs) and its weakness gems must always be on the board
@@ -504,11 +523,11 @@ function makeStage(n){
     var list=[], k=1+0.15*w, c=-1, i;
     if(w===W-1){
       if(n>=2) list.push(E(pickColor(ec,bc),r10(base*0.7*k),3));
-      list.push(E(bc,r10(base*4),n===1?3:2,true));
+      var bo=E(bc,r10(base*4),n===1?3:2,true); giveBoss(bo,n); list.push(bo);
       if(n>=2) list.push(E(pickColor(ec,bc),r10(base*0.7*k),3));
       if(n>=3&&Math.random()<0.5) angrify(list);
     }else if(n>=2&&w===W-2){
-      for(i=0;i<5;i++){ c=pickColor(ec,c); var m=E(c,r10(base*0.45*k),5); m.mob=true; list.push(m); }
+      for(i=0;i<5;i++){ c=pickColor(ec,c); var m=E(c,r10(base*0.22*k),5); m.mob=true; list.push(m); }
       var nch=1+(Math.random()*2|0), slots=[0,1,2,3,4].sort(function(){return Math.random()-.5}).slice(0,nch);
       slots.forEach(function(j){ chgify(list[j]); });
       if(n>=3&&Math.random()<0.5) angrify(list);
@@ -599,7 +618,7 @@ function updEnemies(){
     el.classList.toggle('target',i===S.target&&e.hp>0);
     el.querySelector('.hp b').textContent=e.hp;
     el.querySelector('.bar i').style.width=(e.hp/e.maxhp*100)+'%';
-    el.querySelector('.cd b').innerHTML=e.cd+(e.boss&&bombsOn()&&!e.alt?'<span class="bm">💣</span>':'');
+    el.querySelector('.cd b').innerHTML=e.cd+(e.cyc&&e.cyc.length>1?'<span class="bm">'+MOVE_ICON[e.cyc[e.ci][0]]+'</span>':'');
     el.classList.toggle('soon',e.cd<=1&&e.hp>0);
   });
 }
@@ -671,9 +690,8 @@ function bombGems(){
   for(var r=0;r<ROWS;r++) for(var c=0;c<COLS;c++){ var g=grid[r]&&grid[r][c]; if(g&&g.bomb) out.push(g); }
   return out;
 }
-/* boss bomb techniques (bottom row is left alone while fever shuts it):
-   'weak' : 5 bombs on the boss's own weakness color, all fuse 3; those gems deal no damage while they carry the bomb
-   'wave' : 2 bombs on each color other than the weakness, fuses 3 / 4 / 5 by color so they go off in waves */
+/* boss bomb moves (bottom row is left alone while fever shuts it); see BOSSES for what each one does.
+   bombs that go off on the same turn count as one hit together */
 function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.random()*(i+1)|0, t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
 function gemsOf(col){
   var out=[];
@@ -682,15 +700,38 @@ function gemsOf(col){
 }
 function plantBombs(e,kind){
   var put=[], wk=WEAK[e.color];
-  if(kind==='weak') gemsOf(wk).slice(0,5).forEach(function(g){ put.push([g,3,true]); });
+  if(kind==='weak') gemsOf(wk).forEach(function(g){ put.push([g,5,false]); });
+  else if(kind==='scatter') PAL.forEach(function(col){ gemsOf(col).slice(0,2).forEach(function(g){ put.push([g,1+(Math.random()*5|0),false]); }); });
   else shuffle(PAL.filter(function(c){ return c!==wk; })).slice(0,3).forEach(function(col,k){
-    gemsOf(col).slice(0,2).forEach(function(g){ put.push([g,3+k,false]); });
+    gemsOf(col).slice(0,2).forEach(function(g){ put.push([g,2+k,false]); });
   });
   put.forEach(function(p,k){
     var g=p[0]; g.bomb=p[1]; g.nod=p[2]; g.bcol=e.color;
     setTimeout(function(){ drawBomb(g); g.el.classList.remove('born'); void g.el.offsetWidth; g.el.classList.add('born'); tone(4+k,true); },120+k*90);
   });
   return put.length;
+}
+/* boss board moves: pop the given gems (no explosion for bombs on them) and refill */
+function wipe(list){
+  list.forEach(function(g,i){
+    grid[g.r][g.c]=null;
+    setTimeout(function(){ g.el.classList.add('pop'); },i*20);
+    setTimeout(function(){ g.el.remove(); },i*20+260);
+  });
+  fall(); treasure(true); ensureMoves();
+}
+function bigGroup(){
+  var best=[], seen={}, R=liveRows();
+  for(var r=0;r<R;r++) for(var c=0;c<COLS;c++){
+    var g=grid[r][c]; if(!g||g.color===RAINBOW||seen[r*COLS+c]) continue;
+    var grp=groupOf(g); grp.forEach(function(q){ seen[q.r*COLS+q.c]=1; });
+    if(grp.length>best.length||(grp.length===best.length&&Math.random()<.5)) best=grp;
+  }
+  return best;
+}
+function rbGems(){
+  var out=[]; for(var r=0;r<liveRows();r++) for(var c=0;c<COLS;c++){ var g=grid[r][c]; if(g&&g.color===RAINBOW) out.push(g); }
+  return out;
 }
 /* one tick per player turn; a fuse that runs out hits the player unless a barrier covers that gem's color */
 function tickBombs(gd){
@@ -704,7 +745,6 @@ function tickBombs(gd){
   });
   return {hit:hit,guard:guard};
 }
-function bombsOn(){ return S.stage>=3; }
 function allRainbow(list){return list.length>0&&list.every(function(g){return g.color===RAINBOW})}
 function sumLv(list){return Math.min(MAXLV,list.reduce(function(a,g){return a+g.lv},0))}
 function place(g,r,c,instant){
@@ -826,10 +866,10 @@ function drawPath(){
   var pts=chain.map(function(g){return ((g.c+.5)*cell)+','+((g.r+.5)*cell)}).join(' ');
   poly.setAttribute('points',pts);
 }
-/* what a chain is worth: per-color counts, rainbow count, and the multiplier (length x merged rainbow x fever) */
+/* what a chain is worth: per-color counts, rainbow count, and the multiplier (length x best rainbow in the chain x fever) */
 function chainStat(list){
   var cnt=[0,0,0,0,0], rbN=0, gm=1;
-  list.forEach(function(g){ if(g.color===RAINBOW){ rbN++; gm*=gmult(g.lv); } else if(!(g.bomb&&g.nod)) cnt[g.color]++; });
+  list.forEach(function(g){ if(g.color===RAINBOW){ rbN++; gm=Math.max(gm,gmult(g.lv)); } else if(!(g.bomb&&g.nod)) cnt[g.color]++; });
   return {cnt:cnt,rbN:rbN,bonus:(1+(list.length-3)*0.08)*gm*FMULT[flvNow()]};
 }
 /* live preview while dragging: damage before weakness/resist */
@@ -1478,29 +1518,32 @@ function merge(){
 /* ---------- enemy turn: counters tick once per attack the player makes ---------- */
 function enemyTurn(){
   var gd=S.guard; S.guard=null;
-  var boom=tickBombs(gd), atk=[], plant=-1;
+  var boom=tickBombs(gd), atk=[], plant=-1, mv='', planted=0, wiped=0;
   S.enemies.forEach(function(e,i){
     if(e.hp<=0) return;
     e.cd--;
     if(e.cd<=0){
-      e.cd=e.cdMax;
-      // from stage 3 the boss alternates: plant bombs, then a normal hit, then bombs again...
-      if(e.boss&&bombsOn()&&!e.alt){ e.alt=true; plant=i; e.tech=e.tech==='weak'?'wave':e.tech==='wave'?'weak':(Math.random()<.5?'weak':'wave'); }
-      else { if(e.boss) e.alt=false; atk.push(i); }
+      // the boss runs its cycle; the next move's count starts right away
+      if(e.cyc){ var m=e.cyc[e.ci][0]; e.ci=(e.ci+1)%e.cyc.length; e.cd=e.cyc[e.ci][1]; if(m==='hit') atk.push(i); else { plant=i; mv=m; } }
+      else { e.cd=e.cdMax; atk.push(i); }
     }
   });
-  var planted=0;
-  if(plant>=0){ planted=plantBombs(S.enemies[plant],S.enemies[plant].tech); if(!planted){ atk.push(plant); plant=-1; } }
+  if(plant>=0){
+    var be=S.enemies[plant];
+    if(mv==='erase'||mv==='rberase'){ var wl=mv==='erase'?bigGroup():rbGems(); wiped=wl.length; if(wiped) wipe(wl); }
+    else planted=plantBombs(be,mv);
+    if(!planted&&!wiped){ atk.push(plant); plant=-1; }
+  }
   if(!atk.length&&!boom.hit&&!boom.guard&&plant<0){ updEnemies(); return Promise.resolve(); }
   var blocked=gd?atk.filter(function(i){ return gd.indexOf(S.enemies[i].color)>=0; }):[];
   atk=atk.filter(function(i){ return blocked.indexOf(i)<0; });
   blocked.forEach(function(i){ anim(i,'guard'); floatDmg(i,'ガード'); });
   if(blocked.length||boom.guard) sfx(function(t){ osc(sfxGain,'sine',1320,880,t,.1,.3); osc(sfxGain,'triangle',660,990,t+.04,.06,.25); });
   if(plant>=0){
-    anim(plant,'atk'); floatDmg(plant,'爆弾×'+planted);
+    anim(plant,'atk'); floatDmg(plant,planted?'爆弾×'+planted:MOVE_NAME[mv]+'×'+wiped);
     sfx(function(t){ osc(sfxGain,'square',880,220,t,.08,.35); noise(sfxGain,t+.05,.1,.2,'highpass',2000); });
   }
-  var total=boom.hit;
+  var total=boom.hit?1:0;
   atk.forEach(function(i){ total+=S.enemies[i].boss?BOSS_HIT:1; });
   if(total){
     S.hits+=total;
@@ -1512,10 +1555,11 @@ function enemyTurn(){
   }
   hud();
   var msg=[];
-  if(boom.hit) msg.push('爆弾が爆発！');
+  if(boom.hit) msg.push('爆弾が爆発！'+(boom.hit>1?'（'+boom.hit+'個まとめて被弾1）':''));
   if(boom.guard) msg.push('バリアで爆弾'+boom.guard+'個を防いだ');
   if(blocked.length) msg.push(blocked.length+'体の攻撃をバリアで防いだ');
-  if(plant>=0) msg.push(S.enemies[plant].tech==='weak'?'弱点の色に爆弾'+planted+'個！ ダメージ封じ':'爆弾'+planted+'個！ 3・4・5手で順に爆発');
+  if(plant>=0) msg.push(mv==='weak'?'弱点の色ぜんぶに爆弾'+planted+'個！ 5手で爆発':mv==='scatter'?'爆弾'+planted+'個をばらまいた！ 1〜5手でバラバラに爆発':
+    mv==='wave'?'爆弾'+planted+'個！ 2・3・4手で順に爆発':mv==='erase'?'いちばん長いつながり'+wiped+'個をけずられた！':'虹ジェム'+wiped+'個を食べられた！');
   if(total) $('hint').textContent=(boom.hit?'爆弾':'攻撃')+'を受けた（被弾 +'+total+'）';
   if(msg.length) oneMsg(plant>=0||boom.hit?'bomb':'bar',msg.join('　'),plant>=0?1800:1300);
   else if(!total) oneMsg('bar','バリアで攻撃を防いだ！');
@@ -1569,8 +1613,10 @@ function resolve(){
     var wasFever=S.fever>0;
     if(wasFever) S.fever--;
     if(n>=18){
-      // another 18 chain while fever is running raises the level (max 3) and stacks 3 more moves (2 left -> 1 + 3 = 4)
-      S.c18++; S.flv=wasFever?Math.min(3,(S.flv||1)+1):1; S.fever+=3;
+      // another 18 chain while fever is running only raises the level (max 3); the moves left stay as they are.
+      // an 18 on fever's last move (or outside fever) starts a fresh 3-move fever at Lv1
+      S.c18++;
+      if(wasFever&&S.fever>0) S.flv=Math.min(3,(S.flv||1)+1); else { S.flv=1; S.fever=3; }
       var ff=$('fxflash'); ff.classList.remove('go'); void ff.offsetWidth; ff.classList.add('go');
       feverSfx(S.flv);
       flash($('banner'),S.flv>=3?'MAX FEVER':S.flv===2?'FEVER ×2.5':'18 CHAIN');
@@ -1597,7 +1643,9 @@ function resolve(){
         S.wave++; S.enemies=S.waves[S.wave]; S.target=0;
         buildEnemies(true);
         if(S.tre){ var oc=S.tcol; S.tcol=treColor(); treasure(true); if(S.tcol!==oc) setTimeout(function(){ oneMsg('rb','たからの段の色が変わった！',1300); },700); }
-        flash($('banner'),S.wave===S.waves.length-1?'BOSS':'WAVE '+(S.wave+1));
+        var boss=S.enemies.filter(function(e){return e.boss})[0];
+        flash($('banner'),boss?boss.bname:'WAVE '+(S.wave+1));
+        if(boss&&boss.cyc.length>1) setTimeout(function(){ oneMsg('bomb',boss.bname+'：'+boss.cyc.map(function(x){return MOVE_ICON[x[0]]+MOVE_NAME[x[0]]}).join(' → ')+' をくり返す',2600); },700);
         tone(5); setTimeout(function(){tone(8)},90);
         return wait(500);
       }
@@ -1641,6 +1689,7 @@ function start(d){
     S=d.S; if(!Array.isArray(S.pal)) S.pal=[0,1,2,3,4].slice(0,S.nc);
     // older saves could leave out the boss color or its weakness: put them back on the board
     S.waves[S.waves.length-1].forEach(function(e){ if(e.boss) [e.color,WEAK[e.color]].forEach(function(c){ if(S.pal.indexOf(c)<0) S.pal.push(c); }); });
+    S.waves.forEach(function(l){ l.forEach(function(e){ if(e.boss&&!e.cyc){ var hp=e.hp, cd=e.cd; giveBoss(e,S.stage); e.cd=Math.min(cd,e.cd); e.hp=hp; } }); });
     S.nc=S.pal.length; PAL=S.pal; NC=PAL.length; S.enemies=S.waves[S.wave]; if(typeof S.flv!=='number') S.flv=S.fever>0?1:0; setMarks();
     build(d.cells);
     (d.bombs||[]).forEach(function(b){ var g=grid[b[0]]&&grid[b[0]][b[1]]; if(g&&g.color!==RAINBOW){ g.bomb=b[2]; g.bcol=b[3]; g.nod=!!b[4]; drawBomb(g); } });
