@@ -267,7 +267,7 @@ const CHARAS = {
       up:      ['よっと。…もう起きるのか', '…はいはい、起きますよ'],
       name_found: ['…やっと見つけたか、〇〇'],
       name_tap:   ['〇〇。今日もおつかれ'],
-      name_lie:   ['〇〇…隣、空いてるけど？'],
+      name_lie:   ['〇〇…'],                    // 寝そべりで近いとき、名前だけをささやく（録音あり）
     },
   },
 };
@@ -456,7 +456,7 @@ chara.addEventListener('pointerdown', () => say(state, 'tap'));
 
 /* ================= 横向き：消えて → 上から寝そべりで降りてくる ================= */
 let lying = false, lieTimers = [];
-lie.addEventListener('pointerdown', () => say(state, 'tap'));
+lie.addEventListener('pointerdown', () => say(state, 'lie'));   // 寝そべり中のタップは、近い距離の名前呼びになることがある
 const landMQ = matchMedia('(orientation: landscape)');
 function applyOrientation() {
   if (!started || !CONFIG.images.lie) return;
