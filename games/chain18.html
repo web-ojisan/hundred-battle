@@ -284,6 +284,27 @@ body.f3 #lid::before{animation-duration:1.1s}
 #over{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;
   background:rgba(13,27,38,.88);z-index:6;text-align:center;padding:16px}
 #over.show{display:flex}
+/* boss schedule: long-press the boss; tap anywhere to close */
+#bossinfo{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(5,12,18,.72)}
+#bossinfo.show{display:flex}
+#bossinfo .card{width:min(420px,100%);max-height:100%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  padding:14px 14px 10px;box-shadow:0 10px 40px rgba(0,0,0,.6);animation:enter .25s}
+#bossinfo h3{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:800;font-size:18px;margin-bottom:2px}
+#bossinfo h3 .nb{width:28px;height:28px}
+#bossinfo .sub{font-size:11px;color:var(--muted);margin-bottom:10px}
+#bossinfo ol{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+#bossinfo li{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:8px;padding:7px 9px;border-radius:10px;
+  background:rgba(255,255,255,.04);border:1px solid transparent}
+#bossinfo li.now{border-color:var(--gold);background:rgba(255,226,122,.1)}
+#bossinfo li .ic{font-size:20px;text-align:center}
+#bossinfo li b{display:block;font-size:13px}
+#bossinfo li small{display:block;font-size:10px;color:var(--muted);line-height:1.35}
+#bossinfo li .tn{font-size:10px;color:var(--muted);white-space:nowrap;text-align:right}
+#bossinfo li .tn em{font-style:normal;font-family:var(--display);font-weight:800;font-size:16px;color:var(--ink)}
+#bossinfo li.now .tn em{color:var(--gold)}
+#bossinfo .loop{font-size:10px;color:var(--muted);text-align:center;margin:6px 0 2px}
+#bossinfo .note{font-size:11px;line-height:1.5;margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(255,154,213,.1);border:1px solid rgba(255,154,213,.4)}
+#bossinfo .close{display:block;margin:10px auto 0;font-size:12px;padding:8px 18px}
 #over.lose h2{color:var(--g0)}
 .hits.danger b{color:var(--g0)}
 .hits b small{font-size:11px;font-weight:500;color:var(--muted);margin-left:1px}
@@ -450,6 +471,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   </section>
 </main>
 <div id="vname" role="status"></div>
+<div id="bossinfo" role="dialog" aria-modal="true" aria-label="ボスの技"><div class="card" id="bossinfoC"></div></div>
 <div id="skmsg" aria-live="polite"></div><div id="fx" aria-hidden="true"></div><div id="fxflash" aria-hidden="true"></div>
 
 <script>
@@ -524,6 +546,12 @@ var BOSSES={
 var BOSS_TUNE={hp:4, hpGrow:0.05, cut:[[21,2],[11,1]]};
 function bossCut(n){ for(var i=0;i<BOSS_TUNE.cut.length;i++) if(n>=BOSS_TUNE.cut[i][0]) return BOSS_TUNE.cut[i][1]; return 0; }
 var MOVE_ICON={hit:'👊',weak:'💣',scatter:'🎲',wave:'⏳',erase:'✂️',rberase:'🌈'};
+var MOVE_DESC={hit:'プレイヤーを攻撃（被弾2）。ボスの色のバリアで防げる',
+  weak:'弱点の色のジェム全部に爆弾。5手で爆発',
+  scatter:'全色2個ずつに爆弾。1〜5手でバラバラに爆発',
+  wave:'弱点以外の色に2個ずつ爆弾。2・3・4手で順に爆発',
+  erase:'同じ色でいちばん大きいつながりを消す（虹ジェムは残る）',
+  rberase:'虹ジェムを全部消す。虹が無ければ攻撃（被弾2）'};
 var MOVE_NAME={hit:'こうげき',weak:'弱点ボム',scatter:'ばらまきボム',wave:'じかんさボム',erase:'けずり',rberase:'にじくい'};
 function giveBoss(e,n){
   var pool=n<=5?['bomber','brute']:n<=10?['bomber','brute','breaker','heart']:['bomber','brute','breaker','rbeater','heart'];
@@ -683,7 +711,39 @@ function floatDmg(i,text){
   el.appendChild(f);
   setTimeout(function(){ f.remove(); },950);
 }
+/* long-press the boss: its whole attack schedule, any time */
+var lpT=0, lpFired=false, lpX=0, lpY=0;
+enemiesEl.addEventListener('pointerdown',function(e){
+  var b=e.target.closest?e.target.closest('.en'):null; lpFired=false; clearTimeout(lpT);
+  if(!b) return; var en=S.enemies[+b.getAttribute('data-i')];
+  if(!en||!en.boss||!en.cyc) return;
+  lpX=e.clientX; lpY=e.clientY;
+  lpT=setTimeout(function(){ lpFired=true; if(navigator.vibrate) try{ navigator.vibrate(15); }catch(err){} showBossInfo(en); },420);
+});
+enemiesEl.addEventListener('pointermove',function(e){ if(lpT&&Math.abs(e.clientX-lpX)+Math.abs(e.clientY-lpY)>12) clearTimeout(lpT); });
+['pointerup','pointercancel','pointerleave'].forEach(function(t){ enemiesEl.addEventListener(t,function(){ clearTimeout(lpT); }); });
+enemiesEl.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+function showBossInfo(e){
+  var w=WEAK[e.color], n=e.cyc.length;
+  var h='<h3><span class="nb c'+e.color+' boss">'+BOSS+'</span>'+e.bname+'</h3>'
+    +'<div class="sub">弱点 <span class="c'+w+'" style="display:inline-block;width:12px;height:12px;vertical-align:-2px">'+SHAPE[w]+'</span>　上から順にくり返す（金色が次の技）</div><ol>';
+  // turns from now until each move fires, counting around the cycle from the next one
+  var when=[], t=e.cd;
+  for(var k=0;k<n;k++){ var ix=(e.ci+k)%n; if(k) t+=e.cyc[ix][1]; when[ix]=t; }
+  e.cyc.forEach(function(x,i){
+    h+='<li class="'+(i===e.ci?'now':'')+'"><span class="ic">'+MOVE_ICON[x[0]]+'</span><span><b>'+MOVE_NAME[x[0]]+'</b><small>'+MOVE_DESC[x[0]]+'</small></span>'
+      +'<span class="tn">あと<em>'+when[i]+'</em>手</span></li>';
+  });
+  h+='</ol>';
+  if(n>1) h+='<div class="loop">↻ 最後まで行ったら最初にもどる</div>';
+  h+='<div class="sub" style="margin:6px 0 0">同じ手に爆発した爆弾は、何個でもまとめて被弾1。爆弾はその色のバリアで防げる。</div>';
+  if(e.heart) h+='<div class="note">💗 ハートの枠をひと筆でなぞると、こころがひらいて3手のあいだダメージが通る（それまでダメージ1/4）。枠の上は色がちがってもつながる。</div>';
+  h+='<button type="button" class="close">とじる</button>';
+  $('bossinfoC').innerHTML=h; $('bossinfo').classList.add('show');
+}
+$('bossinfo').addEventListener('click',function(){ $('bossinfo').classList.remove('show'); });
 enemiesEl.addEventListener('click',function(e){
+  if(lpFired){ lpFired=false; return; }
   var b=e.target.closest?e.target.closest('.en'):null; if(!b||S.over) return;
   var i=+b.getAttribute('data-i');
   if(S.enemies[i]&&S.enemies[i].hp>0){ S.target=i; lockSfx(); updEnemies(); }
@@ -1701,8 +1761,8 @@ function resolve(){
         if(S.tre){ var oc=S.tcol; S.tcol=treColor(); treasure(true); if(S.tcol!==oc) setTimeout(function(){ oneMsg('rb','たからの段の色が変わった！',1300); },700); }
         var boss=S.enemies.filter(function(e){return e.boss})[0];
         flash($('banner'),boss?boss.bname:'WAVE '+(S.wave+1));
-        if(boss&&boss.heart){ newStamp(); setTimeout(function(){ oneMsg('rb','💗ハートの枠をひと筆でなぞると、こころがひらく（それまでダメージ1/4・枠の上は色がちがってもつながる）',3400); },700); }
-        else if(boss&&boss.cyc.length>1) setTimeout(function(){ oneMsg('bomb',boss.bname+'：'+boss.cyc.map(function(x){return MOVE_ICON[x[0]]+MOVE_NAME[x[0]]}).join(' → ')+' をくり返す',2600); },700);
+        if(boss&&boss.heart){ newStamp(); setTimeout(function(){ oneMsg('rb','💗ハートの枠をひと筆でなぞると、こころがひらく（それまでダメージ1/4・枠の上は色がちがってもつながる・ボス長押しで技を確認）',3400); },700); }
+        else if(boss&&boss.cyc.length>1) setTimeout(function(){ oneMsg('bomb',boss.bname+'：'+boss.cyc.map(function(x){return MOVE_ICON[x[0]]+MOVE_NAME[x[0]]}).join(' → ')+' をくり返す（長押しで確認）',2600); },700);
         tone(5); setTimeout(function(){tone(8)},90);
         return wait(500);
       }
