@@ -160,6 +160,27 @@ scenes: {
         lines: ['N：（かり）とけいの はりは、8じを さしている。'] },
     },
   },
+  /* トイレ：花子さん（パーツで うごく おばけ）の どうさ かくにん用。
+     まだ ろうかから つながっていない。obake-camera.html?room=toilet で ちょくせつ 入れる */
+  toilet: {
+    name: '3がいの トイレ', sub: 'よるの がっこう',
+    img: 'img/obake-camera/bg-toilet.jpg', view: 1450, amb: 'toilet', dark: true, thunder: [15, 30],
+    exits: [ { to: 'hall1', x: 600, y: 200, w: 200, h: 440, label: '← ろうかへ' } ],
+    ghost: 'hanako',
+    enter: [
+      'N：（かり）3ばんめの ドアが、ひとりでに あいた。',
+      'きみ：「（かり）は、はなこさん……？」',
+    ],
+    won: [
+      'N：（かり）はなこさんは、しずかに きえていった。',
+      'きみ：「（かり）しょうこ、とれた……！」',
+    ],
+    revisit: ['N：（かり）トイレ。もう しずかだ。'],
+    spots: {
+      mirror: { x: 860, y: 160, w: 400, h: 240, label: 'かがみ',
+        lines: ['N：（かり）かがみに、じぶんの かおが うつっている。'] },
+    },
+  },
 },
 
 /* ===== もちもの（なまえと、メモちょうに 出す せつめい） ===== */
@@ -184,7 +205,17 @@ common: {
    hits：シャッターを何回 当てたら かげが はがれるか（ふつうは3）
    approach：ちかづく はやさ（0 だと ちかづかない）
    x, y：バトルの まんなか / sway：左右に ゆれる はば / fq：ゆれる はやさ
-   size：おおきさ（1 で たかさ 400）/ face：かおの たかさ（0=あたま 1=あし）*/
+   size：おおきさ（1 で たかさ 400）/ face：かおの たかさ（0=あたま 1=あし）
+
+   ■ パーツで うごく おばけ（rig）
+     rig を 書くと、1まい絵の かわりに パーツを かさねて うごかす。
+       dir    パーツ画像の フォルダ
+       stage  もとの 絵の 大きさ（layout.json の stage）
+       parts  layout.json の parts を そのまま。うしろに かさなる ものから じゅんに 書く。
+              [ファイル名, left, top, width, height, かんせつの x, y]（かんせつ なしは 書かない）
+              名前が aura / left_arm / right_arm / skirt / head / torso なら、きまった うごきが つく
+       attack おそいかかる しゅんかんの 1まい絵（しろい 背景）。ちかづききったとき 画面いっぱいに 出る
+              （こわさ「ひかえめ」の ときは 出ない）*/
 ghosts: {
   mado: {
     name: 'まどの おばけ', img: null, color: '#bfe8ff',
@@ -193,6 +224,23 @@ ghosts: {
   keshikeshi: {
     name: 'ケシケシ', img: null, color: '#ffd3e2',
     hits: 3, approach: .10, x: 1200, y: 430, sway: 220, dash: 240, fq: 2.2, size: 1, face: .38,
+  },
+  hanako: {
+    name: 'トイレの はなこさん', img: null, color: '#c9b8e8',
+    hits: 3, approach: .10, x: 1900, y: 430, sway: 160, dash: 200, fq: 2.2, size: 1, face: .16,
+    rig: {
+      dir: 'img/obake-camera/hanako/',
+      stage: { width: 1080, height: 1438 },
+      parts: {
+        aura:      ['aura.webp',      28,  33, 1038, 1358],
+        left_arm:  ['left_arm.webp',  64, 368,  357,  465, 315,  32],
+        right_arm: ['right_arm.webp', 621, 365,  391,  454,  44,  32],
+        skirt:     ['skirt.webp',    247, 643,  555,  724, 280,  19],
+        head:      ['head.webp',     379,  55,  282,  317, 144, 295],
+        torso:     ['torso.webp',    406, 365,  232,  298],
+      },
+      attack: 'attack.webp',
+    },
   },
 },
 
