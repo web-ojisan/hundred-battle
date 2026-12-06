@@ -214,9 +214,13 @@ const CHARAS = {
       call:    ['img/yurei/voice/call-1.mp3'],
       call2:   ['img/yurei/voice/call2-1.mp3'],
       found:   ['img/yurei/voice/found-1.mp3'],
+      found_tail: [],                                  // 名前のあとにつなぐ「…見つけてくれたんだ」（録音待ち）
       lie:     ['img/yurei/voice/lie-1.mp3', 'img/yurei/voice/lie-2.mp3', 'img/yurei/voice/lie-3.mp3', 'img/yurei/voice/lie-4.mp3'],
       up:      ['img/yurei/voice/up-1.mp3', 'img/yurei/voice/up-2.mp3'],
     },
+    // 名前入りセリフを「名前の録音＋決まり文句の録音」で組み立てる場面。場面 → 決まり文句の種類（lines / voiceFiles のキー）
+    // こうしておくと、呼び名を増やすときは名前だけ（name_tap）録れば済む
+    nameJoin: { found: 'found_tail' },
     names: [{ name: 'けいすけ', id: 'keisuke' }, { name: 'ようすけ', id: 'yousuke' }, { name: 'ゆうだい', id: 'yuudai' }, { name: 'すすむ', id: 'susumu' }, { name: 'あつし', id: 'atsushi' }],
     lines: {
       normal:  ['あ、見つかっちゃった。ずっとこの部屋にいたんだよ', 'ねえ、今日はどんな日だった？', 'この部屋、居心地いいよね〜', 'そんなにじっと見られると、照れるんだけど'],
@@ -232,6 +236,7 @@ const CHARAS = {
       up:      ['よいしょっと。起きた起きた', 'あ、もう起きるの？'],
       // 呼び名つきのセリフ（〇〇 が呼び名。録音があればそれを流し、無ければ読み上げる）
       name_found: ['…あ、〇〇。見つけてくれたんだ'],
+      found_tail: ['…見つけてくれたんだ'],          // 名前の録音（name_tap）→少し間→これ、とつないで流す（nameJoin を参照）
       name_tap:   ['〇〇。'],                    // 立っているときのタップ：名前だけ呼ぶ（録音あり）
       name_lie:   ['〇〇…'],                    // 寝そべりで近いとき、名前だけをささやく（録音あり）
     },
@@ -449,21 +454,31 @@ function stopVoice(P) {
   if (ttsOwner === P) { try { speechSynthesis.cancel(); } catch (e) {} ttsOwner = null; }
 }
 const stopAll = () => chars.forEach(stopVoice);
+// url は1つ、または配列（配列なら JOIN_GAP 秒ずつ間をあけて続けて流す：名前＋決まり文句 など）
+const JOIN_GAP = 0.2;
 function playFile(P, url, vol) {
-  if (!actx) { const a = new Audio(url); a.volume = vol; a.play().catch(() => {}); P.audio = a; return; }  // Web Audio が無い端末
+  const urls = [].concat(url);
+  if (!actx) {                                     // Web Audio が無い端末
+    const next = i => { if (i >= urls.length || P.audio !== a) return; a.src = urls[i]; a.onended = () => setTimeout(() => next(i + 1), JOIN_GAP * 1000); a.play().catch(() => {}); };
+    const a = new Audio(); a.volume = vol; P.audio = a; next(0); return;
+  }
   if (actx.state !== 'running') actx.resume().catch(() => {});
   const tok = P.voiceTok = {};
-  loadBuf(url).then(buf => {
+  Promise.all(urls.map(loadBuf)).then(bufs => {
     if (P.voiceTok !== tok || !voiceOn) return;
-    const src = actx.createBufferSource(); src.buffer = buf;
     const g = actx.createGain(); g.gain.value = vol;
-    src.connect(g);
     if (actx.createStereoPanner) {
       const pn = actx.createStereoPanner(); pn.pan.value = P.pan;
       g.connect(pn); pn.connect(actx.destination); P.panNode = pn;
     } else g.connect(actx.destination);
-    src.onended = () => { if (P.src === src) { P.src = null; P.panNode = null; } };
-    src.start(0); P.src = src;
+    let t = actx.currentTime;
+    const srcs = bufs.map(buf => {
+      const s = actx.createBufferSource(); s.buffer = buf; s.connect(g);
+      s.start(t); t += buf.duration + JOIN_GAP; return s;
+    });
+    const src = { stop() { srcs.forEach(s => { try { s.stop(); } catch (e) {} }); } };
+    srcs[srcs.length - 1].onended = () => { if (P.src === src) { P.src = null; P.panNode = null; } };
+    P.src = src;
   }).catch(() => {});
 }
 // 読み上げ（録音の無いセリフ）は重ねられないので、ほかのキャラが話している間は順番待ち（待ちは1つまで）
@@ -509,18 +524,29 @@ async function loadNameVoices(picks) {
     show(voiced);
   } catch (e) {}
 }
-// 場面 kind（found/tap/lie）で名前つきセリフを使うなら { text, file } を返す（file が空なら読み上げ）
-function nameLine(P, kind) {
+// 場面 kind（found/tap/lie）で名前つきセリフを使うなら { text, file } を返す（file が空なら読み上げ。配列なら続けて流す）
+// plain：名前なしで話す場合のセリフの種類。名前入りの録音が無く、名前なしの録音があるときはそちらを優先する（null を返す）
+function nameLine(P, kind, plain) {
   const arr = P.lines['name_' + kind];
   if (!P.playerName || !arr || Math.random() >= (NAME_CHANCE[kind] || 0)) return null;
   const i = Math.random() * arr.length | 0;
-  return { text: arr[i].replace(/〇〇/g, P.playerName), file: (P.nameVoices[kind] || [])[i] || '' };
+  const file = (P.nameVoices[kind] || [])[i];
+  if (file) return { text: arr[i].replace(/〇〇/g, P.playerName), file };
+  // 名前の録音＋決まり文句の録音をつなぐ
+  const tk = P.C.nameJoin && P.C.nameJoin[kind], tails = tk && (P.files[tk] || []);
+  const names = P.nameVoices.tap || [];
+  if (tails && tails.length && names.length) {
+    const j = Math.random() * tails.length | 0;
+    return { text: P.playerName + '。' + P.lines[tk][j], file: [names[0], tails[j]] };
+  }
+  if (plain && (P.files[plain] || []).length) return null;
+  return { text: arr[i].replace(/〇〇/g, P.playerName), file: '' };
 }
 
 function say(P, kind, scene) {
   const arr = P.lines[kind]; if (!arr) return;
   if (P.intro === 'hidden') return;                // 隠れている間は黙っている
-  const nm = nameLine(P, scene || kind);
+  const nm = nameLine(P, scene || kind, kind);
   let idx = Math.random() * arr.length | 0, text = arr[idx];
   if (nm) { text = nm.text; idx = -1; }
   P.lastSaid = text;
