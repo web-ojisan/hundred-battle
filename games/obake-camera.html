@@ -335,9 +335,9 @@ body.battle #hud{display:flex}
     <button class="close" data-close>とじる</button></div></div>
   <div class="ov" id="tcall"><div><h1 id="tcallText"></h1><div class="hint">タッチで つぎへ</div></div></div>
   <div class="ov" id="endOv"><div class="card">
-    <h1>つづく……</h1>
-    <p>しさくばんは ここまで。<br>このさきの ろうかと きょうしつは じゅんびちゅう。</p>
-    <button class="start" id="againBtn">はじめから</button><br>
+    <h1 id="endH">つづく……</h1>
+    <p id="endP"></p>
+    <button class="start sub hid" id="endCont">つづきから</button><button class="start" id="againBtn">はじめから</button><br>
     <a class="back" href="../index.html">← ゲームせんたくにもどる</a>
   </div></div>
   <div class="ov on" id="start"><div class="card">
@@ -345,7 +345,7 @@ body.battle #hud{display:flex}
     <p>あめの よるの がっこうで、<br>おばけの しょうこ しゃしんを とろう。</p>
     <label class="pname">しゅじんこうの なまえ<input id="nameIn" maxlength="6" autocomplete="off" enterkeyhint="done"></label>
     <button class="start" id="newBtn">はじめから</button><button class="start sub hid" id="contBtn">つづきから</button>
-    <p class="note">しさくばん（ここまで：プロローグ〜1かいの きょうしつ）</p>
+    <p class="note" id="endsNote"></p>
     <a class="back" href="../index.html">← ゲームせんたくにもどる</a>
   </div></div>
   <div id="fade">…</div>
@@ -368,12 +368,18 @@ const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 const SAVE_KEY='obake-camera-adv-v1';
 const DEF_NAME='けいすけ';
 const heroName=()=>(P.set.name||'').trim()||DEF_NAME;
-const newProg=set=>({v:1,script:'intro',at:0,room:null,items:[],nums:[],cleared:[],sora:false,photos:{},last:null,flags:{},set:set||{scare:'normal',lefty:false,name:DEF_NAME}});
+const newProg=set=>({v:1,script:'intro',at:0,room:null,items:[],nums:[],cleared:[],sora:false,fails:0,photos:{},last:null,flags:{},set:set||{scare:'normal',lefty:false,name:DEF_NAME}});
 let P=newProg();
 /* どうさ かくにん用：obake-camera.html?room=toilet で その へやから はじめる（この ときは セーブしない） */
 const QROOM=new URLSearchParams(location.search).get('room');
 function save(){if(QROOM)return;try{localStorage.setItem(SAVE_KEY,JSON.stringify(P))}catch(e){}}
 function loadSave(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(s&&s.v===1){const r=Object.assign(newProg(),s);if(!Array.isArray(r.nums))r.nums=[];return r}}catch(e){}return null}
+/* みた エンディング（はじめから に しても のこる） */
+const ENDS_KEY='obake-camera-ends-v1',END_IDS=['normal','mimawari','riku'];
+let ENDS={};try{ENDS=JSON.parse(localStorage.getItem(ENDS_KEY)||'{}')||{}}catch(e){}
+function saveEnds(){try{localStorage.setItem(ENDS_KEY,JSON.stringify(ENDS))}catch(e){}updEnds()}
+function updEnds(){const n=END_IDS.filter(k=>ENDS[k]).length;
+ $('endsNote').textContent=`しさくばん（エンディングは 3つ。みた かず ${n}/3）`+(ENDS.normal&&!ENDS.riku?'　ヒント：おどりばの すみ、1かいと 2かいの くらい ところを てらしてみよう。':'')}
 const soft=()=>P.set.scare==='soft';
 function applySet(){body.classList.toggle('soft',soft());body.classList.toggle('lefty',!!P.set.lefty);
  document.querySelectorAll('input[name=scare]').forEach(r=>r.checked=r.value===P.set.scare);$('optLeft').checked=!!P.set.lefty;$('nameIn').value=heroName()}
@@ -398,6 +404,8 @@ const sfx={
  piano(){tone(784,1.8,'triangle',.11);tone(523,2.2,'triangle',.11,.28);tone(1568,1,'sine',.02,.28)},
  steps(){for(let i=0;i<7;i++)tone(130,.09,'triangle',.22*(1-i/8),i*.38)},
  whoosh(){noise(.9,.12,700)},
+ kira(){[1568,2093,2637].forEach((f,i)=>tone(f,.5,'sine',.07,i*.09))},
+ kora(){noise(.5,.5,1800);tone(240,.5,'sawtooth',.14);tone(180,.6,'sawtooth',.12,.12)},
  thunder(far){const k=soft()?.4:1;if(far){noise(2.6,.5*k,160)}else{noise(.25,.5*k,3000);noise(3,.9*k,220,.1)}}
 };
 /* あまおと：へやごとに vol:大きさ / lp:こもり具合 / drip:窓を叩くつぶ / wet:ひびき / echo:効果音のひびき */
@@ -454,7 +462,7 @@ function sceneSVG(S,withLabels=true){
  if(S.img)o+=`<image href="${S.img}" x="0" y="0" width="2400" height="900" preserveAspectRatio="none"/>`;
  else{const b=S.bg||{};o+=`<rect width="2400" height="900" fill="${b.color||'#222'}"/>`;
   if(b.label&&withLabels)o+=`<text x="${S.view||1200}" y="70" text-anchor="middle" font-size="30" fill="rgba(255,255,255,.55)" ${F}>${esc(b.label)}</text>`}
- for(const p of S.props||[])if(p.img)o+=`<g data-prop="${p.id}"${P.flags['hide_'+st.sid+'_'+p.id]?' class="hid"':''}><image href="${p.img}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" preserveAspectRatio="xMidYMax meet"/></g>`;   /* 絵の ある 小道具（人など） */
+ for(const p of S.props||[])if(p.img)o+=`<g data-prop="${p.id}"${P.flags['hide_'+st.sid+'_'+p.id]||p.off?' class="hid"':''}><image href="${p.img}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" preserveAspectRatio="xMidYMax meet"/></g>`;   /* 絵の ある 小道具（人など） */
  else o+=`<g data-prop="${p.id}"${P.flags['hide_'+st.sid+'_'+p.id]?' class="hid"':''}><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="10" fill="${p.color}" stroke="rgba(0,0,0,.45)" stroke-width="4"/>${p.label?`<text x="${p.x+p.w/2}" y="${p.y+p.h/2+12}" text-anchor="middle" font-size="30" fill="#fff" stroke="rgba(0,0,0,.6)" stroke-width="5" paint-order="stroke" ${F}>${esc(p.label)}</text>`:''}</g>`;
  return o;
 }
@@ -462,6 +470,7 @@ function renderScene(id){
  const S=D.scenes[id];st.sid=id;
  $('bgL').innerHTML=sceneSVG(S);
  $('spotL').innerHTML=Object.entries(S.spots||{}).map(([k,d])=>{const cx=d.x+d.w/2,py=Math.max(70,d.y-14);
+  if(d.hidden)return `<g class="spot" data-spot="${k}"><rect x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}" fill="transparent"/></g>`;   /* かくし場所：ふだを 出さない */
   return `<g class="spot" data-spot="${k}"><rect x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}" fill="transparent"/><g class="plate"><rect x="${cx-110}" y="${py-56}" width="220" height="52" rx="26" fill="#ffe9a8" stroke="#2a2140" stroke-width="4"/><text x="${cx}" y="${py-20}" text-anchor="middle" font-size="26" fill="#2a2140" ${F}>${esc(d.label)} <tspan class="ck"></tspan></text></g></g>`}).join('');
  $('glowL').innerHTML=(S.glows||[]).map(g=>`<g data-glow="${g.id}" class="${g.on?'':'hid'}"><rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="8" fill="${g.color}" filter="url(#gl)" opacity=".85"/>${g.label?`<text x="${g.x+g.w/2}" y="${g.y+g.h/2+9}" text-anchor="middle" font-size="24" fill="#063" ${F}>${esc(g.label)}</text>`:''}</g>`).join('');
  /* ドアの ふだ：マスクの下に おくので、ライトで てらしたときだけ 見える */
@@ -594,14 +603,20 @@ function litRect(d){if(!d||!st.light.on||st.mode!=='look')return false;
  return Math.hypot(px-st.light.x,py-st.light.y)<lightR()*.5}
 function spotAt(x,y,needLit){
  if(!st.explore)return null;const[px,py]=toPano(x,y);
- for(const k of st.explore.spots){const d=cur().spots[k];
-  if(px>=d.x-30&&px<=d.x+d.w+30&&py>=d.y-90&&py<=d.y+d.h+30&&(!needLit||litSpot(k)))return k}
+ for(const k of st.explore.spots){const d=cur().spots[k],m=d.hidden?12:30,mt=d.hidden?12:90;   /* かくし場所は あたりを せまく */
+  if(px>=d.x-m&&px<=d.x+d.w+m&&py>=d.y-mt&&py<=d.y+d.h+m&&(!needLit||litSpot(k)))return k}
  return null;
 }
 async function inspect(k){
  const ex=st.explore;if(!ex||ex.busy)return;ex.busy=true;
  const d=cur().spots[k],got=P.flags['got_'+st.sid+'_'+k];sfx.click();
  for(const l of (got&&d.again?d.again:d.lines))await say(l);
+ /* しらべると 出てくる おばけ（とらなくても すすめる）。まけたら なにも もらえず、また しらべられる */
+ if(!got&&d.ghost&&!P.cleared.includes(d.ghost)){
+  const my=runId,r=await encounter(d.ghost);if(my!==runId)return;
+  if(r==='lose'){clearGh();for(const l of D.common.lose)await say(l);if(await failed(my))return;ex.busy=false;return}
+  for(const l of d.won||[])await say(l);
+ }
  if(!got&&(d.give||d.num)){
   P.flags['got_'+st.sid+'_'+k]=true;
   if(d.give&&!P.items.includes(d.give)){P.items.push(d.give);const it=D.items[d.give]||{label:d.give};sfx.win();toast(`<b>${esc(it.label)}を てにいれた！</b>`,2400)}
@@ -671,7 +686,7 @@ $('shutter').addEventListener('pointerdown',e=>{
 /* ===== 写真 ===== */
 function photoSVG(ph){
  const S=D.scenes[ph.sid],def=D.ghosts[ph.gid];
- return `<svg viewBox="${ph.vb.map(v=>v.toFixed(1)).join(' ')}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">${sceneSVG(S,false)}<g transform="translate(${ph.x.toFixed(1)} ${ph.y.toFixed(1)}) rotate(${ph.rot.toFixed(1)}) scale(${ph.sc.toFixed(3)})">${trueSVG(def)}</g><rect x="${ph.vb[0]}" y="${ph.vb[1]}" width="${ph.vb[2]}" height="${ph.vb[3]}" fill="#fff" opacity=".12"/></svg>`;
+ return `<svg viewBox="${ph.vb.map(v=>v.toFixed(1)).join(' ')}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">${sceneSVG(S,false)}${ph.extra?`<image href="${ph.extra.img}" x="${(ph.x+ph.extra.dx-ph.extra.w/2).toFixed(1)}" y="${(ph.y+ph.extra.dy-ph.extra.h/2).toFixed(1)}" width="${ph.extra.w}" height="${ph.extra.h}" opacity=".9"/>`:''}<g transform="translate(${ph.x.toFixed(1)} ${ph.y.toFixed(1)}) rotate(${ph.rot.toFixed(1)}) scale(${ph.sc.toFixed(3)})">${trueSVG(def)}</g><rect x="${ph.vb[0]}" y="${ph.vb[1]}" width="${ph.vb[2]}" height="${ph.vb[3]}" fill="#fff" opacity=".12"/></svg>`;
 }
 function showPhoto(gid){const ph=P.photos[gid];if(!ph)return;const tmp=document.createElement('div');tmp.innerHTML=photoSVG(ph);const sv=tmp.firstChild;sv.id='photoSvg';$('photoSvg').replaceWith(sv);
  $('photoCap').textContent=`${D.scenes[ph.sid].name}で とった しゃしん`;$('photoOv').classList.add('on')}
@@ -731,7 +746,7 @@ const CMD={
  async battle(s){
   const gd=$('guide');if(s.guide){gd.innerHTML=s.guide.map(l=>esc(l).replace(/【(.*?)】/g,'<em>【$1】</em>')).join('<br>');gd.classList.add('on')}
   const r=await startBattle(s.ghost,{tutorial:!!s.tutorial});gd.classList.remove('on');
-  if(r==='win'&&!P.cleared.includes(s.ghost))P.cleared.push(s.ghost);save();return r},
+  if(r==='win'){if(!P.cleared.includes(s.ghost))P.cleared.push(s.ghost);P.fails=0}save();return r},   /* とれたら にげかえり回数は 0に もどる */
  async photo_btn(){const b=$('photoBtn');b.classList.add('on','pulse');await waitClick(b);b.classList.remove('on','pulse');sfx.shutter();showPhoto(P.last);await sleep(700)},
  photo_off:()=>{$('photoOv').classList.remove('on')},
  note:s=>{$('notebook').innerHTML=`<h3>${esc(s.title||'')}</h3>`+s.lines.map((l,i)=>`<p style="animation-delay:${.4+i*.7}s">${esc(l)}</p>`).join('');$('noteOv').classList.add('on');return sleep(600+s.lines.length*700)},
@@ -742,7 +757,15 @@ const CMD={
   $('tcallText').innerHTML=t.map((c,i)=>i===last?`<span class="n">${peek}${esc(c)}</span>`:c==='\n'?'<br>':esc(c)).join('');
   const o=$('tcall');o.classList.add('on');tone(392,1.4,'triangle',.08);tone(587,1.6,'triangle',.07,.4);tone(784,2,'triangle',.06,.8);
   await sleep(3800);await waitClick(o);o.classList.remove('on')},
- end:()=>new Promise(()=>{$('endOv').classList.add('on')})
+ flash:()=>{const f=$('flash');f.className='';void f.offsetWidth;f.className='go';return sleep(350)},
+ /* すきな 絵を しゃしんとして 出す。box：絵の どこを うつすか [x,y,w,h]（絵の ピクセル）。img なしは まっしろ */
+ pic:s=>{const b=s.box||[0,0,100,100],tmp=document.createElement('div');
+  tmp.innerHTML=`<svg viewBox="${b.join(' ')}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" fill="${s.img?'#3a4668':'#f6f3ea'}"/>${s.img?`<image href="${s.img}" x="0" y="0" width="${s.size[0]}" height="${s.size[1]}"/>`:''}</svg>`;
+  const sv=tmp.firstChild;sv.id='photoSvg';$('photoSvg').replaceWith(sv);$('photoCap').textContent=s.cap||'';$('photoOv').classList.add('on');sfx.shutter();return sleep(700)},
+ /* さいごに とった しゃしんの うしろに、もうひとり うつりこませる */
+ photo_add:s=>{const ph=P.photos[P.last];if(ph){ph.extra={img:s.img,dx:s.dx,dy:s.dy,w:s.w,h:s.h};save()}},
+ end:s=>new Promise(()=>{$('endH').textContent=s.title||'つづく……';$('endP').innerHTML=esc(s.text||'').replace(/\n/g,'<br>');
+  $('endCont').classList.toggle('hid',!s.cont);if(s.id){ENDS[s.id]=1;saveEnds()}$('endOv').classList.add('on')})
 };
 
 /* ===== 進行役：スクリプトを上から じゅんに 実行 ===== */
@@ -756,6 +779,7 @@ async function run(name,from=0){
   if(s.do==='scene'||s.do==='title'||s.do==='end'){P.script=name;P.at=i;save()}
   if(s.do==='scene'){await goScene(s.id);continue}
   if(s.do==='goto'){goTo(s.id);return}
+  if(s.do==='branch'){run(s.has.every(i=>P.items.includes(i))?s.to:s.else);return}   /* もちものが ぜんぶ そろっていれば to、なければ else */
   const f=CMD[s.do];if(!f){console.warn('しらない命令',s);continue}
   await f(s);
  }
@@ -773,11 +797,25 @@ async function roam(id,my){
   await CMD.banner({text:S.banner||`${def.name}が あらわれた！`});if(my!==runId)return;
   const r=await CMD.battle({ghost:gid,guide:S.guide});if(my!==runId)return;
   if(r==='lose'){clearGh();
-   if(!await steps(S.lose||D.common.lose,my))return;goTo(S.back||S.exits[0].to);return}
+   if(!await steps(S.lose||D.common.lose,my))return;P.room=S.back||S.exits[0].to;if(await failed(my))return;goTo(P.room);return}
   if(!await steps(S.won,my))return;
  }else if(!P.flags['seen_'+id]){if(!await steps(S.first,my))return}
  else if(S.revisit){if(!await steps(S.revisit,my))return}
  P.flags['seen_'+id]=true;save();startFree(S);
+}
+/* おばけと であう（へやに 入ったとき と おなじ ながれ） */
+async function encounter(gid){
+ const def=D.ghosts[gid];st.gh=placeGhost(gid,def.x,def.y,(def.size||1)*.35);
+ setMode('cam');st.tcx=def.x;st.tcy=def.y;sfx.appear();await sleep(900);
+ await CMD.banner({text:`${def.name}が あらわれた！`});
+ return CMD.battle({ghost:gid});
+}
+/* にげかえった 回数：3回目・4回目は よこく、5回目で みまわりさんエンド。true を返したら エンディングへ うつった */
+async function failed(my){
+ P.fails=(P.fails||0)+1;save();
+ if(P.fails>=5){stopFree();run('end_mimawari');return true}
+ const l=D.common['warn'+P.fails];if(l&&!await steps(l,my))return true;
+ return false;
 }
 function startFree(S){
  st.free=true;st.explore={spots:Object.keys(S.spots||{}),need:Infinity,done:new Set(),res:()=>{},busy:false};
@@ -790,6 +828,7 @@ function stopFree(){st.free=false;st.explore=null;document.querySelectorAll('.ex
 async function useExit(i){
  const S=cur(),x=S.exits&&S.exits[i];if(!x||!st.free||st.talking||(st.explore&&st.explore.busy))return;
  if(x.need&&!P.flags[x.need]&&!P.items.includes(x.need)){st.explore.busy=true;await say(x.msg||'N：まだ いけない みたいだ。');if(st.explore)st.explore.busy=false;return}
+ if(x.script){sfx.step();stopFree();run(x.script);return}   /* ドアの さきが イベント（おくじょう など） */
  if(!D.scenes[x.to]){toast('（この さきは まだ じゅんびちゅう）',2000);return}
  sfx.step();goTo(x.to);
 }
@@ -799,7 +838,8 @@ function resetView(){['photoOv','noteOv','endOv','tcall'].forEach(id=>$(id).clas
 function begin(fromSave){
  P.set.name=$('nameIn').value.trim()||DEF_NAME;
  startAudio();$('start').classList.remove('on');resetView();
- if(QROOM&&D.scenes[QROOM]){P=newProg(P.set);P.flags.light=true;P.items=['light','note','camera'];P.script='hub';P.room=QROOM}
+ if(QROOM&&D.scenes[QROOM]){P=newProg(P.set);P.flags.light=true;P.items=['light','note','camera'];P.script='hub';P.room=QROOM;
+  if(new URLSearchParams(location.search).get('clue'))P.items.push('nafuda','shugo','uwabaki')}   /* ?clue=1：かくしエンドの 手がかりを もった じょうたいで はじめる */
  else if(!fromSave){P=newProg(P.set);save()}
  updAlbum();updMemo();
  if(P.script==='hub'&&P.room&&D.scenes[P.room])goTo(P.room);else run(P.script,P.at);
@@ -815,6 +855,9 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.o
 $('newBtn').onclick=()=>begin(false);
 $('contBtn').onclick=()=>begin(true);
 $('againBtn').onclick=()=>{$('endOv').classList.remove('on');begin(false)};
+/* みまわりさんエンドの あと：にげかえり回数を 0に して、もとの ばしょから つづける */
+$('endCont').onclick=()=>{P.fails=0;P.script='hub';if(!D.scenes[P.room])P.room='hall1';save();resetView();goTo(P.room)};
+updEnds();
 {const sv=loadSave();if(sv){P=sv;if(P.at>0||P.script==='hub')$('contBtn').classList.remove('hid')}applySet()}
 
 /* ===== まいフレーム ===== */
