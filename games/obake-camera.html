@@ -107,7 +107,8 @@ body.soft .rg-sh{opacity:.55}
 @keyframes rgRage{to{transform:scale(1.3);opacity:1;filter:grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6) brightness(.9)}}
 @keyframes rgShake{0%{transform:translate(0,0)}25%{transform:translate(-6px,4px)}50%{transform:translate(5px,-5px)}75%{transform:translate(-4px,-3px)}100%{transform:translate(3px,5px)}}
 /* おそいかかり ②とっしん：1まい絵が 画面いっぱいに せまる → まっか → 暗転 */
-.rg.atk .rg-st{opacity:0}
+.rg.atk .rg-st,.rg.atk .rg-sh{opacity:0}
+.rg.windup .rg-sh{animation:rgShake .09s linear infinite}   /* かげの ときも ためで ふるえる */
 #atk{position:absolute;inset:0;z-index:11;display:grid;place-items:center;overflow:hidden;opacity:0;pointer-events:none;background:#efe9ea}
 #atk img{height:92%;max-width:96%;object-fit:contain;mix-blend-mode:multiply}
 #atk.go{opacity:1;animation:atkBlood 1.5s ease-in forwards}
@@ -532,7 +533,7 @@ function placeGhost(id,x,y,scale,cls='gh'){
 function drawGhost(g){
  if(g.rig){g.b.style.transform=`translate(${g.x.toFixed(1)}px,${g.y.toFixed(1)}px) rotate(${g.rot.toFixed(1)}deg) scale(${g.sc.toFixed(3)})`;g.b.classList.toggle('hide',!(g.rev>0||g.shown||g.peeled));return}
  const tr=`translate(${g.x.toFixed(1)} ${g.y.toFixed(1)}) rotate(${g.rot.toFixed(1)}) scale(${g.sc.toFixed(3)})`;g.b.setAttribute('transform',tr);g.e.setAttribute('transform',tr);
- const r=g.rev>0;g.b.querySelector('.tru').style.opacity=r?1:'';g.b.querySelector('.shd').style.opacity=r?0:'';g.e.style.visibility=r||g.peeled?'hidden':''}
+ const r=g.rev>0||g.shown;g.b.querySelector('.tru').style.opacity=r?1:'';g.b.querySelector('.shd').style.opacity=r?0:'';g.e.style.visibility=r||g.peeled?'hidden':''}
 
 /* ===== セリフ ===== */
 function parseLine(s){
@@ -681,7 +682,8 @@ $('shutter').addEventListener('pointerdown',e=>{
  if(st.focus>=1||now-st.full<=GRACE*1000){
   b.hp=Math.max(0,b.hp-1);b.z=Math.max(0,b.z-.42);b.surp=.6;st.focus=0;st.full=-1e9;sfx.hit();hud();
   if(b.hp<=0){takePhoto(b);endBattle(true);return}
-  toast(`<b>ショット！</b>あと ${b.hp}かい`,1300);
+  const first=!b.g.shown;b.g.shown=true;   /* 1かい あたったら かげが はがれて、そのあとは ずっと 本当の すがたで せまってくる */
+  toast(first?`<b>ショット！</b>しょうたいが 見えた…！ あと ${b.hp}かい`:`<b>ショット！</b>あと ${b.hp}かい`,first?1800:1300);
  }else{sfx.oops();toast(b.opt.tutorial?'<b>もういちど！</b>':'ブレちゃった！ わっかに いれて じーっと…',1500)}
 });
 
