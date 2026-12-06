@@ -30,18 +30,18 @@ body.soft .shd{opacity:.5}
 .gh.peel .tru{opacity:1}
 .gh.gone{opacity:0!important;transition:opacity 1.6s}
 /* パーツで うごく おばけ（rig）：もとの絵の座標のまま かさねて、かんせつごとに うごかす。
-   かげの あいだ（.sil）は まっくろの シルエット。フラッシュ・さつえい成功で 色が 出る */
+   さいしょは ケシケシと おなじ ただの かげ（SVG）で 出て、パーツの 絵は かくしておく（.hide）。
+   フラッシュの 一しゅんと、1かい あてた あとは 本当の すがたが 出る。
+   おもさ たいさく：うごく パーツの 上に filter（ぼかし・黒ぬり）を かけない */
 #rigL{pointer-events:none}
 .rg{position:absolute;left:0;top:0;width:0;height:0}
 .rg-st,.rg-st div,.rg-st img{position:absolute}
 .rg-st div{inset:0}
 .rg-st img{display:block}
-.rg-st .rg-miasma{inset:4% 13% 6%;background:radial-gradient(ellipse 40% 30% at 50% 22%,var(--mi,rgba(90,30,120,.55)),transparent 70%),radial-gradient(ellipse 45% 55% at 50% 55%,rgba(20,0,30,.75),transparent 70%);filter:blur(30px);animation:rgMiasma 6s ease-in-out infinite alternate}
-.rg-back::before{content:"";position:absolute;inset:2% 6% 4%;background:radial-gradient(ellipse 50% 50% at 50% 45%,rgba(160,100,240,.6),transparent 70%);filter:blur(24px);opacity:0;transition:opacity .25s}
-.rg.sil .rg-back::before{opacity:1}   /* かげの あいだは うしろを むらさきに ひからせて、くらい 背景でも 形が わかるように */
-.rg-body{transition:filter .25s}
-.rg.sil .rg-body{filter:brightness(0)}
-body.soft .rg.sil .rg-st{opacity:.6}
+.rg.hide .rg-st,.rg:not(.hide) .rg-sh{display:none}
+.rg-sh{position:absolute;left:-200px;top:-250px;width:400px;height:500px}
+body.soft .rg-sh{opacity:.55}
+.rg-st .rg-miasma{inset:-2% 5% 0%;background:radial-gradient(ellipse 46% 36% at 50% 22%,var(--mi,rgba(90,30,120,.55)),transparent),radial-gradient(ellipse 50% 60% at 50% 55%,rgba(20,0,30,.7),rgba(20,0,30,.35) 45%,transparent);animation:rgMiasma 6s ease-in-out infinite alternate}
 .rg-float{animation:rgHover 3s ease-in-out infinite alternate}
 .rg-rig{animation:rgGhost 7.3s linear infinite}
 .rg-head{animation:rgHead 4.6s ease-in-out infinite}
@@ -55,7 +55,7 @@ body.soft .rg.sil .rg-st{opacity:.6}
 @keyframes rgLa{0%{transform:rotate(-3deg)}100%{transform:rotate(7deg) translateY(-4px)}}
 @keyframes rgRa{0%{transform:rotate(3deg)}100%{transform:rotate(-9deg)}}
 @keyframes rgSkirt{0%{transform:rotate(-1deg)}100%{transform:rotate(1.3deg)}}
-@keyframes rgAura{0%{transform:scale(.96) skewX(-2deg);opacity:.6;filter:hue-rotate(0deg)}100%{transform:scale(1.06) skewX(2deg);opacity:1;filter:hue-rotate(-30deg)}}
+@keyframes rgAura{0%{transform:scale(.96) skewX(-2deg);opacity:.6}100%{transform:scale(1.06) skewX(2deg);opacity:1}}
 @keyframes rgMiasma{0%{transform:scale(.92) translateY(10px);opacity:.7}100%{transform:scale(1.08) translateY(-20px);opacity:1}}
 /* kind:'mokei'（じんたいもけい）：steps と きゅうな イージングで、かんせつが カクカク けいれんする かたい うごき */
 .rg.k-mokei .rg-float{animation:rgHover 2.4s steps(3) infinite alternate}
@@ -517,10 +517,12 @@ const EYES=`<g filter="url(#gl)"><ellipse cx="-52" cy="-70" rx="17" ry="24" fill
 function placeGhost(id,x,y,scale,cls='gh'){
  const def=D.ghosts[id];
  if(def.rig){
-  const b=document.createElement('div');b.className=cls+' rg sil'+(def.rig.kind?' k-'+def.rig.kind:'');b.innerHTML=rigHTML(def);$('rigL').appendChild(b);
-  const e=document.createElementNS('http://www.w3.org/2000/svg','g');$('eyeL').appendChild(e);
+  /* かげの あいだは ケシケシと おなじ かげ＋赤い目（こわくなさそうに 見せておく）。
+     SVG の ぼかしを うごかすと まいフレーム かきなおしに なって おもいので、おなじ 見た目を 1まいの 絵（kage.webp）に して パーツと おなじ そう（#rigL）に おく */
+  const b=document.createElement('div');b.className=cls+' rg hide'+(def.rig.kind?' k-'+def.rig.kind:'');
+  b.innerHTML=`<img class="rg-sh" src="img/obake-camera/kage.webp" alt="" draggable="false">`+rigHTML(def);$('rigL').appendChild(b);
   if(def.rig.attack)$('atkImg').src=def.rig.dir+def.rig.attack;   /* さきに よみこんでおく */
-  return{id,def,x,y,sc:scale,rot:0,trot:0,b,e,rev:0,rig:true};
+  return{id,def,x,y,sc:scale,rot:0,trot:0,b,rev:0,rig:true};
  }
  const b=document.createElementNS('http://www.w3.org/2000/svg','g');b.setAttribute('class',cls);b.innerHTML=`<g class="shd">${shadowSVG(def)}</g><g class="tru">${trueSVG(def)}</g>`;
  const e=document.createElementNS('http://www.w3.org/2000/svg','g');e.setAttribute('class',cls);e.innerHTML=`<g class="eyes">${EYES}</g>`;
@@ -528,7 +530,7 @@ function placeGhost(id,x,y,scale,cls='gh'){
  return{id,def,x,y,sc:scale,rot:0,trot:0,b,e,rev:0};
 }
 function drawGhost(g){
- if(g.rig){g.b.style.transform=`translate(${g.x.toFixed(1)}px,${g.y.toFixed(1)}px) rotate(${g.rot.toFixed(1)}deg) scale(${g.sc.toFixed(3)})`;g.b.classList.toggle('sil',!(g.rev>0||g.peeled));return}
+ if(g.rig){g.b.style.transform=`translate(${g.x.toFixed(1)}px,${g.y.toFixed(1)}px) rotate(${g.rot.toFixed(1)}deg) scale(${g.sc.toFixed(3)})`;g.b.classList.toggle('hide',!(g.rev>0||g.shown||g.peeled));return}
  const tr=`translate(${g.x.toFixed(1)} ${g.y.toFixed(1)}) rotate(${g.rot.toFixed(1)}) scale(${g.sc.toFixed(3)})`;g.b.setAttribute('transform',tr);g.e.setAttribute('transform',tr);
  const r=g.rev>0;g.b.querySelector('.tru').style.opacity=r?1:'';g.b.querySelector('.shd').style.opacity=r?0:'';g.e.style.visibility=r||g.peeled?'hidden':''}
 
@@ -883,7 +885,7 @@ function frame(now){
   if(sh.t>.5){st.shine=null;sh.res()}}
  /* 通りすぎる かげ */
  if(st.pass){const p=st.pass,k=cl((now-p.t0)/p.ms,0,1),e=k<.5?2*k*k:1-(-2*k+2)**2/2;p.g.x=p.from[0]+(p.to[0]-p.from[0])*e;p.g.y=p.from[1]+(p.to[1]-p.from[1])*e+Math.sin(k*Math.PI)*-30;drawGhost(p.g);
-  if(k>=1){p.g.b.remove();p.g.e.remove();st.pass=null;p.res()}}
+  if(k>=1){p.g.b.remove();if(p.g.e)p.g.e.remove();st.pass=null;p.res()}}
  const b=st.battle;let lock=false;const dir=$('dir');
  if(b&&!b.pause){
   const def=b.def,g=b.g;b.surp=Math.max(0,(b.surp||0)-dt);
@@ -904,12 +906,13 @@ function frame(now){
    if(!soft()){stage.classList.remove('shake');void stage.offsetWidth;stage.classList.add('shake');const hu=$('hurt');hu.classList.remove('go');void hu.offsetWidth;hu.classList.add('go');const wa=$('wa');wa.classList.remove('go');void wa.offsetWidth;wa.classList.add('go')}
    hud();if(st.life<=0)endBattle(false);else toast('<b>ゆうきが へった！</b>',1300)}}
   $('near').style.opacity=def.approach&&b.z>.72&&!soft()?.45+.3*Math.sin(t*12):0;
-  const[sx,sy]=toScreen(g.x,g.y+((def.face??.35)-.5)*GHH*g.sc),dx=sx-w/2,dy=sy-h/2,dd=Math.hypot(dx,dy),rr=lensR();
+  const face=g.rig&&!(g.shown||g.peeled)?.33:(def.face??.35);   /* かげの あいだは 赤い目の たかさを ねらう */
+  const[sx,sy]=toScreen(g.x,g.y+(face-.5)*GHH*g.sc),dx=sx-w/2,dy=sy-h/2,dd=Math.hypot(dx,dy),rr=lensR();
   if(b.surp<=0)lock=dd<Math.min(w,h)*.15*EASY.lockR*(.8+g.sc*.5);
   if(dd>rr){const a=Math.atan2(dy,dx);dir.style.transform=`translate(${Math.cos(a)*(rr-30)}px,${Math.sin(a)*(rr-30)}px) rotate(${a+Math.PI/2}rad)`;dir.classList.add('on')}else dir.classList.remove('on');
  }else dir.classList.remove('on');
  if(st.gh){const g=st.gh;g.rot+=(g.trot-g.rot)*Math.min(1,dt*2);g.rev=Math.max(0,g.rev-dt);drawGhost(g);
-  if(b&&g.rev<=0)g.b.style.opacity=b.surp>0?(Math.random()<.5?.35:.9):(Math.random()<.03?.55:1);else g.b.style.opacity=''}
+  const op=b&&g.rev<=0?String(b.surp>0?(Math.random()<.5?.35:.9):(Math.random()<.03?.55:1)):'';g.b.style.opacity=op}
  const was=st.focus>=1;
  st.focus=cl(st.focus+(lock?dt/EASY.lockT:-dt*EASY.unlock),0,1);
  if(!was&&st.focus>=1)sfx.lock();
@@ -920,7 +923,7 @@ function frame(now){
 }
 renderScene('day_hall');setMode('look',true);requestAnimationFrame(frame);
 /* テスト・デバッグ用 */
-window.__obake={st,get P(){return P},run,D};
+window.__obake={st,get P(){return P},run,D,startBattle,setMode,goScene};
 }
 </script>
 <script>window.PAUSE_UI_CONFIG = { trigger: '#pauseBtn' };</script>
