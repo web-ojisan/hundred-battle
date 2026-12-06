@@ -572,6 +572,9 @@ var SHAPE=[
 var FACE='<circle cx="36" cy="50" r="7" fill="#0d1b26"/><circle cx="64" cy="50" r="7" fill="#0d1b26"/><path d="M38 70q12 8 24 0" stroke="#0d1b26" stroke-width="5" fill="none" stroke-linecap="round"/>';
 var BODY='<path d="M50 10c26 0 40 20 40 43 0 25-16 39-40 39S10 78 10 53C10 30 24 10 50 10z" fill="currentColor"/>';
 var BLOB='<svg viewBox="0 0 100 100">'+BODY+FACE+'</svg>';
+/* monster art per colour (0 火 ひのこ / 1 水 しずく / 2 木 きのこ / 3 光 ほたる石 / 4 闇 こうもり), drawn feet-down in a square;
+   wrapped in an svg so the size, bob and dimming rules made for the old blob apply unchanged */
+function MON(e){ return e.boss?BOSS:'<svg viewBox="0 0 100 100"><image href="img/chain18/m'+e.color+'.webp" width="100" height="100"/></svg>'; }
 var ANG='<span class="ang"><svg viewBox="0 0 24 24"><g fill="none" stroke-linecap="round"><g stroke="#0d1b26" stroke-width="6"><path d="M9 2.5v3.5a3 3 0 0 1-3 3H2.5"/><path d="M15 2.5v3.5a3 3 0 0 0 3 3h3.5"/><path d="M9 21.5V18a3 3 0 0 0-3-3H2.5"/><path d="M15 21.5V18a3 3 0 0 1 3-3h3.5"/></g><g stroke="#ff4d5e" stroke-width="3.2"><path d="M9 2.5v3.5a3 3 0 0 1-3 3H2.5"/><path d="M15 2.5v3.5a3 3 0 0 0 3 3h3.5"/><path d="M9 21.5V18a3 3 0 0 0-3-3H2.5"/><path d="M15 21.5V18a3 3 0 0 1 3-3h3.5"/></g></g></svg></span>';
 var BOSS='<svg viewBox="0 0 100 100"><polygon points="24,26 12,0 40,16" fill="currentColor"/><polygon points="76,26 88,0 60,16" fill="currentColor"/>'+BODY+FACE+'</svg>';
 
@@ -709,7 +712,7 @@ function updWave(){
   $('waveT').textContent=S.waves.length;
   var nx=S.waves[S.wave+1];
   $('nextw').innerHTML=nx?nx.map(function(e){
-    return '<span class="nb c'+e.color+(e.boss?' boss':'')+(e.chg?' chg':'')+'">'+(e.boss?BOSS:BLOB)+(e.angry?ANG:'')+'</span>';
+    return '<span class="nb c'+e.color+(e.boss?' boss':'')+(e.chg?' chg':'')+'">'+MON(e)+(e.angry?ANG:'')+'</span>';
   }).join(''):'<span>なし（これが最後）</span>';
 }
 function buildEnemies(enter){
@@ -718,7 +721,7 @@ function buildEnemies(enter){
     var w=WEAK[e.color];
     h+='<button type="button" class="en c'+e.color+(e.boss?' boss':'')+(e.mob?' mob':'')+(e.angry?' angry':'')+(enter?' enter':'')+'" data-i="'+i+'">'
       +'<span class="top"><span class="cd">あと<b></b></span><span class="weak c'+w+'">弱点'+SHAPE[w]+'</span></span>'
-      +'<span class="blob">'+(e.boss?BOSS:BLOB)+(e.chg?'<span class="bolt"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#ffe27a" stroke="#0d1b26" stroke-width="1.6" stroke-linejoin="round"/></svg></span>':'')+(e.angry?ANG:'')+'<span class="lock"><i></i><i></i><i></i><i></i></span></span><span class="shadow"></span>'
+      +'<span class="blob">'+MON(e)+(e.chg?'<span class="bolt"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#ffe27a" stroke="#0d1b26" stroke-width="1.6" stroke-linejoin="round"/></svg></span>':'')+(e.angry?ANG:'')+'<span class="lock"><i></i><i></i><i></i><i></i></span></span><span class="shadow"></span>'
       +'<span class="info"><span class="hp"><b></b>/'+e.maxhp+'</span><span class="bar"><i></i></span>'+'</span></button>';
   });
   enemiesEl.innerHTML=h; lastTgt=-1; drawStamp();
