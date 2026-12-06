@@ -203,6 +203,11 @@ const CHARAS = {
     },
     voiceName: null,                                         // 声の名前の希望（正規表現）。無ければ日本語の声のどれか
     // 選べる呼び名（先頭が最初から選ばれている）。id は録音ファイル名に使う（下の「呼び名」を参照）
+    // 録音したセリフ音声。lines の同じ種類・同じ順番のセリフに対応（無いセリフは読み上げで話す）
+    voiceFiles: {
+      normal: ['img/yurei/voice/normal-1.mp3', 'img/yurei/voice/normal-2.mp3', 'img/yurei/voice/normal-3.mp3', 'img/yurei/voice/normal-4.mp3'],
+      blush:  ['img/yurei/voice/blush-1.mp3', 'img/yurei/voice/blush-2.mp3'],
+    },
     names: [{ name: 'けいすけ', id: 'keisuke' }, { name: 'ようすけ', id: 'yousuke' }, { name: 'ゆうだい', id: 'yuudai' }, { name: 'すすむ', id: 'susumu' }, { name: 'あつし', id: 'atsushi' }],
     lines: {
       normal:  ['あ、見つかっちゃった。ずっとこの部屋にいたんだよ', 'ねえ、今日はどんな日だった？', 'この部屋、居心地いいよね〜', 'そんなにじっと見られると、照れるんだけど'],
