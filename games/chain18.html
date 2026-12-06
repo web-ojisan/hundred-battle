@@ -143,8 +143,29 @@ html,body,button{touch-action:manipulation}
   box-shadow:0 0 0 1px var(--line);transition:box-shadow .4s}
 body.fever #board{box-shadow:0 0 0 2px var(--gold),0 0 28px rgba(255,226,122,.25)}
 body.skill #board{box-shadow:0 0 0 2px var(--ink)}
-#path{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}
-#path polyline{fill:none;stroke:var(--c);stroke-linecap:round;stroke-linejoin:round;opacity:.55}
+/* chain path: drawn over the gems — soft glow, colour body, white core, light flowing along it, a dot on each gem */
+#path,#guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
+#path polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#path .glow{stroke:var(--c);opacity:.35;filter:blur(3px)}
+#path .body{stroke:var(--c)}
+#path .core{stroke:#fff;opacity:.9}
+#path .flow{stroke:#fff;animation:flow .6s linear infinite}
+#path circle{fill:#fff;stroke:var(--c)}
+@keyframes flow{to{stroke-dashoffset:calc(var(--cell) * -.5)}}
+/* next-step guides: once the finger leaves the last gem's centre, a dotted line to every gem it can take next;
+   the one nearest the finger's direction turns solid and rings its gem */
+#guide line{stroke:var(--c);stroke-linecap:round}
+#guide .cand{opacity:.6}
+#guide .best{filter:drop-shadow(0 0 4px var(--c))}
+#guide circle{fill:none;stroke:var(--c)}
+#guide circle.dot{fill:var(--c);stroke:none}
+#guide circle.ring{animation:gring .7s ease-in-out infinite alternate}
+@keyframes gring{from{opacity:.55}to{opacity:1}}
+/* gem sparkle: only on the board, each gem on its own beat (--tw) */
+.tw{display:none}
+.gem .tw{display:block;transform-box:fill-box;transform-origin:center;transform:scale(0);animation:tw 3.2s ease-in-out infinite;animation-delay:var(--tw,0s)}
+@keyframes tw{0%,70%,100%{transform:scale(0) rotate(0)}80%{transform:scale(1) rotate(45deg)}90%{transform:scale(.2) rotate(90deg)}}
+.rbcut{position:absolute;inset:0}
 .gem{position:absolute;left:0;top:0;width:var(--cell);height:var(--cell);z-index:2;
   transition:transform .3s cubic-bezier(.3,1.25,.5,1);will-change:transform;pointer-events:none}
 .gem .in{position:absolute;inset:9%;transition:transform .12s,opacity .15s,filter .15s}
@@ -431,7 +452,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 @media (prefers-reduced-motion:reduce){
   .en .blob svg{animation:none}
   #fx::before,#fx::after,body.f3 #fx{animation:none}#fxflash.go{animation-duration:.2s}
-  .rb{animation:none}.gem{transition-duration:.01s}#banner.go{animation-duration:.6s}
+  .rb{animation:none}.gem{transition-duration:.01s}.gem .tw,#path .flow,#guide circle.ring{animation:none}#banner.go{animation-duration:.6s}
 }
 </style>
 </head>
@@ -473,7 +494,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
       <div id="lid" aria-live="off"><span class="lk">🔒</span><div class="plate"><span class="lvl">FEVER Lv<em id="lidLv">1</em></span><i></i><span>ダメージ×<em id="lidMul">2</em></span><i></i><span class="left">あと<em id="lidLeft">4</em>手</span></div><span class="lk">🔒</span></div>
       <div id="trow"></div>
       <div id="stamp"></div>
-      <svg id="path"><polyline id="poly" points=""/></svg>
+      <svg id="path"></svg><svg id="guide"></svg>
       <div id="over"><h2 id="overT"></h2><p id="overP"></p><dl id="overD"></dl><div class="obtn"><button id="overR" type="button">もう一度</button><button id="overB" type="button">次のステージへ</button></div><a class="back" href="../index.html">← ゲームせんたくにもどる</a></div>
     </div>
     <div id="banner"></div>
@@ -510,17 +531,37 @@ var CHG_KO=2;   // charge from beating a ⚡ enemy
 var MAXHITS=8;  // game over at this many hits
 var BOSS_HIT=2; // a boss's normal attack counts as this many hits
 var $=function(id){return document.getElementById(id)};
-var board=$('board'), wrap=$('wrap'), poly=$('poly'), segs=$('segs'), prev=$('prev'), enemiesEl=$('enemies');
+var board=$('board'), wrap=$('wrap'), pathEl=$('path'), guideEl=$('guide'), segs=$('segs'), prev=$('prev'), enemiesEl=$('enemies');
 var root=document.documentElement;
 var COLVAR=['var(--g0)','var(--g1)','var(--g2)','var(--g3)','var(--g4)','#ffffff'];
-var HI='<ellipse cx="37" cy="31" rx="17" ry="9" fill="#fff" opacity=".32" transform="rotate(-25 37 31)"/>';
+/* faceted gems: the colour's own shape (kept for colour-blind play), cut into a table + side facets lit from the upper left */
+function f1(n){ return Math.round(n*10)/10; }
+function pts(a){ return a.map(function(p){ return f1(p[0])+','+f1(p[1]); }).join(' '); }
+function ngon(n,r){ var a=[]; for(var i=0;i<n;i++){ var t=-Math.PI/2+i*2*Math.PI/n; a.push([50+r*Math.cos(t),50+r*Math.sin(t)]); } return a; }
+function gemCut(o,cx,cy,k,round,body){
+  var LX=-.55, LY=-.83, inn=o.map(function(p){ return [cx+(p[0]-cx)*k,cy+(p[1]-cy)*k]; }), s='', edges='', n=o.length;
+  if(body==='circle') s+='<circle cx="50" cy="50" r="43" fill="#0d1b26" opacity=".5"/><circle cx="50" cy="50" r="41" fill="currentColor"/>';
+  else if(body) s+='<polygon points="'+pts(o)+'" fill="#0d1b26" opacity=".5" stroke="#0d1b26" stroke-width="'+(round+5)+'" stroke-linejoin="round"/>'
+    +'<polygon points="'+pts(o)+'" fill="currentColor" stroke="currentColor" stroke-width="'+round+'" stroke-linejoin="round"/>';
+  for(var i=0;i<n;i++){
+    var a=o[i], b=o[(i+1)%n], mx=(a[0]+b[0])/2-cx, my=(a[1]+b[1])/2-cy, d=(mx*LX+my*LY)/(Math.hypot(mx,my)||1);
+    s+='<polygon points="'+pts([a,b,inn[(i+1)%n],inn[i]])+'" fill="'+(d>0?'#fff':'#000')+'" opacity="'+f1((d>0?d*.5:-d*.4)*100)/100+'"/>';
+    edges+='M'+f1(a[0])+' '+f1(a[1])+'L'+f1(inn[i][0])+' '+f1(inn[i][1]);
+  }
+  s+='<polygon points="'+pts(inn)+'" fill="#fff" opacity=".12"/>'
+    +'<path d="'+edges+'M'+pts(inn).replace(/ /g,'L')+'Z" fill="none" stroke="#fff" stroke-width="1.2" opacity=".35" stroke-linejoin="round"/>';
+  var p=inn.reduce(function(m,q){ return q[0]*LX+q[1]*LY>m[0]*LX+m[1]*LY?q:m; }), x=p[0], y=p[1];
+  s+='<path class="tw" fill="#fff" d="M'+f1(x)+' '+f1(y-11)+'Q'+f1(x+1.6)+' '+f1(y-1.6)+' '+f1(x+11)+' '+f1(y)+'Q'+f1(x+1.6)+' '+f1(y+1.6)+' '+f1(x)+' '+f1(y+11)
+    +'Q'+f1(x-1.6)+' '+f1(y+1.6)+' '+f1(x-11)+' '+f1(y)+'Q'+f1(x-1.6)+' '+f1(y-1.6)+' '+f1(x)+' '+f1(y-11)+'Z"/>';
+  return '<svg viewBox="0 0 100 100">'+s+'</svg>';
+}
 var SHAPE=[
-  '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="currentColor"/>'+HI+'</svg>',
-  '<svg viewBox="0 0 100 100"><polygon points="50,10 90,50 50,90 10,50" fill="currentColor" stroke="currentColor" stroke-width="10" stroke-linejoin="round"/>'+HI+'</svg>',
-  '<svg viewBox="0 0 100 100"><polygon points="50,16 88,82 12,82" fill="currentColor" stroke="currentColor" stroke-width="12" stroke-linejoin="round"/></svg>',
-  '<svg viewBox="0 0 100 100"><rect x="11" y="11" width="78" height="78" rx="18" fill="currentColor"/>'+HI+'</svg>',
-  '<svg viewBox="0 0 100 100"><polygon points="50,10 85,30 85,70 50,90 15,70 15,30" fill="currentColor" stroke="currentColor" stroke-width="10" stroke-linejoin="round"/>'+HI+'</svg>',
-  '<div class="rb"></div>'
+  gemCut(ngon(16,41),50,50,.56,0,'circle'),                                                   // 火: brilliant
+  gemCut([[50,9],[91,50],[50,91],[9,50]],50,50,.5,8,1),                                         // 水: diamond
+  gemCut([[50,14],[89,82],[11,82]],50,(14+82+82)/3,.45,10,1),                                   // 木: triangle
+  gemCut([[28,11],[72,11],[89,28],[89,72],[72,89],[28,89],[11,72],[11,28]],50,50,.6,6,1),       // 光: emerald cut
+  gemCut(ngon(6,41),50,50,.55,8,1),                                                            // 闇: hexagon
+  '<div class="rb"></div><div class="rbcut">'+gemCut(ngon(16,46),50,50,.56,0,0)+'</div>'       // rainbow: facets over the spinning colours
 ];
 var FACE='<circle cx="36" cy="50" r="7" fill="#0d1b26"/><circle cx="64" cy="50" r="7" fill="#0d1b26"/><path d="M38 70q12 8 24 0" stroke="#0d1b26" stroke-width="5" fill="none" stroke-linecap="round"/>';
 var BODY='<path d="M50 10c26 0 40 20 40 43 0 25-16 39-40 39S10 78 10 53C10 30 24 10 50 10z" fill="currentColor"/>';
@@ -833,6 +874,7 @@ function mkGem(color,lv){
   lv=lv||1;
   var el=document.createElement('div');
   el.className='gem c'+color;
+  el.style.setProperty('--tw',(-Math.random()*3.2).toFixed(2)+'s');
   el.innerHTML='<div class="in">'+gemHTML(color,lv)+'</div>';
   board.appendChild(el);
   return {color:color,lv:lv,el:el,r:0,c:0};
@@ -926,7 +968,6 @@ function layout(){
   board.style.height=(cell*ROWS)+'px';
   prev.style.width=(cell*COLS)+'px';
   board.style.setProperty('--cell',cell+'px');
-  poly.setAttribute('stroke-width',Math.round(cell*.2));
   for(var r=0;r<ROWS;r++) for(var c=0;c<COLS;c++){ var g=grid[r]&&grid[r][c]; if(g) place(g,r,c,true); }
   drawPath();
   if(arrowsEl) { arrowsEl.dataset.k=''; drawArrows(); }
@@ -1046,9 +1087,45 @@ function ensureMoves(){
 }
 
 /* ---------- view ---------- */
+function gx(g){ return (g.c+.5)*cell; }
+function gy(g){ return (g.r+.5)*cell; }
 function drawPath(){
-  var pts=chain.map(function(g){return ((g.c+.5)*cell)+','+((g.r+.5)*cell)}).join(' ');
-  poly.setAttribute('points',pts);
+  var p=chain.map(function(g){ return f1(gx(g))+','+f1(gy(g)); }).join(' '), h='';
+  if(chain.length>1) h='<polyline class="glow" points="'+p+'" stroke-width="'+f1(cell*.26)+'"/>'
+    +'<polyline class="body" points="'+p+'" stroke-width="'+f1(cell*.13)+'"/>'
+    +'<polyline class="core" points="'+p+'" stroke-width="'+f1(cell*.045)+'"/>'
+    +'<polyline class="flow" points="'+p+'" stroke-width="'+f1(cell*.07)+'" stroke-dasharray="'+f1(cell*.04)+' '+f1(cell*.46)+'"/>';
+  chain.forEach(function(g){ h+='<circle cx="'+f1(gx(g))+'" cy="'+f1(gy(g))+'" r="'+f1(cell*.075)+'" stroke-width="'+f1(cell*.035)+'"/>'; });
+  pathEl.innerHTML=h;
+  drawGuide();
+}
+/* next-step guides (look only: the hit test stays the 42% circle in cellAt) */
+var finger=null;   // board-local finger position while dragging
+function drawGuide(){
+  var h='', n=chain.length, last=chain[n-1];
+  if(dragging&&last&&finger){
+    var vx=finger[0]-gx(last), vy=finger[1]-gy(last), vl=Math.hypot(vx,vy);
+    if(vl>cell*.15){
+      var list=[], best=null, bc=.4;
+      for(var dr=-1;dr<=1;dr++) for(var dc=-1;dc<=1;dc++){
+        var r=last.r+dr, c=last.c+dc;
+        if((!dr&&!dc)||r<0||c<0||r>=liveRows()||c>=COLS) continue;
+        var g=grid[r][c]; if(!g||chain.indexOf(g)>=0||!match(last,g)) continue;
+        var cs=(dc*vx+dr*vy)/(Math.hypot(dc,dr)*vl);
+        if(cs>bc){ bc=cs; best=g; }
+        list.push(g);
+      }
+      list.forEach(function(g){
+        var ux=g.c-last.c, uy=g.r-last.r, ul=Math.hypot(ux,uy); ux/=ul; uy/=ul;
+        var a0=cell*.34, a1=ul*cell-cell*.3, b=g===best, x0=gx(last), y0=gy(last);
+        h+='<line class="'+(b?'best':'cand')+'" x1="'+f1(x0+ux*a0)+'" y1="'+f1(y0+uy*a0)+'" x2="'+f1(x0+ux*a1)+'" y2="'+f1(y0+uy*a1)+'" stroke-width="'+f1(cell*(b?.11:.06))+'"'
+          +(b?'':' stroke-dasharray="'+f1(cell*.01)+' '+f1(cell*.1)+'"')+'/>';
+        h+=b?'<circle class="ring" cx="'+f1(gx(g))+'" cy="'+f1(gy(g))+'" r="'+f1(cell*.46)+'" stroke-width="'+f1(cell*.05)+'"/>'
+           :'<circle class="dot" cx="'+f1(x0+ux*(a1+cell*.06))+'" cy="'+f1(y0+uy*(a1+cell*.06))+'" r="'+f1(cell*.05)+'"/>';
+      });
+    }
+  }
+  guideEl.innerHTML=h;
 }
 /* what a chain is worth: per-color counts, rainbow count, and the multiplier (length x best rainbow in the chain x fever) */
 function chainStat(list){
@@ -1604,6 +1681,7 @@ function cellAt(e,strict){
   }
   return grid[r][c];
 }
+function boardXY(e){ var b=board.getBoundingClientRect(); return [e.clientX-b.left,e.clientY-b.top]; }
 function outside(e){
   var b=board.getBoundingClientRect(), m=8;
   return e.clientX<b.left-m||e.clientX>b.right+m||e.clientY<b.top-m||e.clientY>b.bottom+m;
@@ -1622,12 +1700,13 @@ board.addEventListener('pointerdown',function(e){
   e.preventDefault();
   if(skill){ useSkill(g); return; }
   try{board.setPointerCapture(e.pointerId)}catch(err){}
-  dragging=true; chain=[g]; tone(1); refresh();
+  dragging=true; chain=[g]; finger=boardXY(e); tone(1); refresh();
 });
 board.addEventListener('pointermove',function(e){
   if(!dragging) return;
   e.preventDefault();
   if(outside(e)){ cancelChain(); return; }
+  finger=boardXY(e); drawGuide();
   var g=cellAt(e,true); if(!g) return;
   var n=chain.length, last=chain[n-1];
   if(g===last) return;
@@ -1675,7 +1754,7 @@ function merge(){
   busy=true;
   var list=chain.slice(), keep=list[list.length-1], total=sumLv(list);
   chain=[];
-  poly.setAttribute('points','');
+  drawPath();
   list.forEach(function(g,i){
     g.el.classList.remove('sel');
     if(g===keep) return;
@@ -1760,7 +1839,7 @@ function resolve(){
     g.el.classList.remove('sel');
     setTimeout(function(){ g.el.classList.add('pop'); tone(i+1,true); }, i*STEP);
   });
-  poly.setAttribute('points','');
+  drawPath();
   for(var r0=0;r0<ROWS;r0++) for(var c0=0;c0<COLS;c0++) if(grid[r0][c0]) grid[r0][c0].el.classList.remove('dim');
 
   return wait(n*STEP+230).then(function(){
