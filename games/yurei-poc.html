@@ -214,7 +214,7 @@ const CHARAS = {
       call:    ['img/yurei/voice/call-1.mp3'],
       call2:   ['img/yurei/voice/call2-1.mp3'],
       found:   ['img/yurei/voice/found-1.mp3'],
-      found_tail: [],                                  // 名前のあとにつなぐ「…見つけてくれたんだ」（録音待ち）
+      found_tail: ['img/yurei/voice/found-tail-1.mp3', 'img/yurei/voice/found-tail-2.mp3', 'img/yurei/voice/found-tail-3.mp3'],  // 名前のあとにつなぐ決まり文句
       lie:     ['img/yurei/voice/lie-1.mp3', 'img/yurei/voice/lie-2.mp3', 'img/yurei/voice/lie-3.mp3', 'img/yurei/voice/lie-4.mp3'],
       up:      ['img/yurei/voice/up-1.mp3', 'img/yurei/voice/up-2.mp3'],
     },
@@ -236,7 +236,7 @@ const CHARAS = {
       up:      ['よいしょっと。起きた起きた', 'あ、もう起きるの？'],
       // 呼び名つきのセリフ（〇〇 が呼び名。録音があればそれを流し、無ければ読み上げる）
       name_found: ['…あ、〇〇。見つけてくれたんだ'],
-      found_tail: ['…見つけてくれたんだ'],          // 名前の録音（name_tap）→少し間→これ、とつないで流す（nameJoin を参照）
+      found_tail: ['…見つけてくれたんだ', '…やっと見つけてくれたね', 'えへへ…見つけてくれたんだ'],          // 名前の録音（name_tap）→少し間→これ、とつないで流す（nameJoin を参照）
       name_tap:   ['〇〇。'],                    // 立っているときのタップ：名前だけ呼ぶ（録音あり）
       name_lie:   ['〇〇…'],                    // 寝そべりで近いとき、名前だけをささやく（録音あり）
     },
