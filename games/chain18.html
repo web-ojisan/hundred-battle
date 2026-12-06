@@ -101,7 +101,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .en.soon .cd{background:#4a1f2a}
 .en.soon .cd b{color:var(--g0)}
 .en .weak{display:flex;align-items:center;gap:2px;font-size:9px;white-space:nowrap}
-.en .weak svg{width:11px;height:11px}
+.en .weak i{display:flex;font-style:normal}.en .weak svg{width:11px;height:11px}
 .en.enter{animation:enter .4s}
 @keyframes enter{0%{opacity:0;transform:translateY(-16px)}100%{opacity:1;transform:none}}
 .en.hit{animation:shake .3s}
@@ -720,7 +720,7 @@ function buildEnemies(enter){
   S.enemies.forEach(function(e,i){
     var w=WEAK[e.color];
     h+='<button type="button" class="en c'+e.color+(e.boss?' boss':'')+(e.mob?' mob':'')+(e.angry?' angry':'')+(enter?' enter':'')+'" data-i="'+i+'">'
-      +'<span class="top"><span class="cd">あと<b></b></span><span class="weak c'+w+'">弱点'+SHAPE[w]+'</span></span>'
+      +'<span class="top"><span class="cd">あと<b></b></span><span class="weak">弱点<i class="c'+w+'">'+SHAPE[w]+'</i></span></span>'
       +'<span class="blob">'+MON(e)+(e.chg?'<span class="bolt"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#ffe27a" stroke="#0d1b26" stroke-width="1.6" stroke-linejoin="round"/></svg></span>':'')+(e.angry?ANG:'')+'<span class="lock"><i></i><i></i><i></i><i></i></span></span><span class="shadow"></span>'
       +'<span class="info"><span class="hp"><b></b>/'+e.maxhp+'</span><span class="bar"><i></i></span>'+'</span></button>';
   });
