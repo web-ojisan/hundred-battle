@@ -173,6 +173,10 @@ body.battle #ring{opacity:1}
 #ring.lock{transform:translate(-50%,-50%) scale(1.12)}
 #ringLbl{position:absolute;left:50%;top:calc(50% + 70px);transform:translateX(-50%);font-family:'Mochiy Pop One';font-size:20px;color:var(--pink);text-shadow:0 2px 0 #2a1040;opacity:0;transition:opacity .2s;white-space:nowrap}
 #ringLbl.on{opacity:1}
+#ringLbl.far{color:#c8c0e0}
+/* つよい おばけが とどく きょりに 来たら 輪が 赤く ひかる */
+#ring.reach circle:first-child{stroke:#ff4d6d;stroke-width:6;stroke-dasharray:none}
+#ring.reach{filter:drop-shadow(0 0 8px #ff4d6d)}
 #dir{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0;transition:opacity .2s}
 #dir.on{opacity:1}
 #dir b{position:absolute;left:0;top:0;width:0;height:0;border-left:18px solid transparent;border-right:18px solid transparent;border-bottom:30px solid var(--pink);transform:translate(-50%,-50%);filter:drop-shadow(0 2px 0 #2a1040)}
@@ -673,14 +677,24 @@ async function pounce(b){
  if(st.life<=0)endBattle(false);else toast('<b>ゆうきが へった！</b>',1300);
 }
 const GRACE=.2,FREEZE=.15;
+/* つよい おばけ（おそいかかってくる おばけ）は ちかくで とらないと きかない。
+   z が NEAR_Z より 手前（とおい）と フラッシュで すがたが 見えるだけ。2かい つづいたら おしえる。こわさ「ひかえめ」では なし */
+const NEAR_Z=.45,FAR_TELL=2;
+const strong=b=>!!(b.def.approach&&b.def.rig&&b.def.rig.attack&&!soft());
+const inReach=b=>!strong(b)||b.z>=NEAR_Z;
 $('shutter').addEventListener('pointerdown',e=>{
  e.preventDefault();if(st.mode!=='cam'||(st.battle&&st.battle.pause))return;
  const now=performance.now();st.frz=now+FREEZE*1000;st.tcx=st.cx;st.tcy=st.cy;
  sfx.shutter();const f=$('flash');f.className='';void f.offsetWidth;f.className='go';
  const b=st.battle;if(!b){toast('なにも うつらなかった…',1600);return}
  b.g.rev=.28;   /* フラッシュで 本当のすがたが 一しゅん 見える */
+ if(!inReach(b)){
+  sfx.oops();st.focus=0;st.full=-1e9;b.far=(b.far||0)+1;
+  if(b.far>=FAR_TELL&&!b.told){b.told=true;b.hold=now+2400;$('toast').classList.remove('on');CMD.banner({text:'ちかくで とらないと\nきかないらしい！\nつよい おばけだ！'})}
+  else toast(b.told?'<b>とおい！</b>もっと ひきつけて…！':'<b>きいてない…！？</b>',1500);
+  return}
  if(st.focus>=1||now-st.full<=GRACE*1000){
-  b.hp=Math.max(0,b.hp-1);b.z=Math.max(0,b.z-.42);b.surp=.6;st.focus=0;st.full=-1e9;sfx.hit();hud();
+  b.far=0;b.hp=Math.max(0,b.hp-1);b.z=Math.max(0,b.z-(strong(b)?.25:.42));b.surp=.6;st.focus=0;st.full=-1e9;sfx.hit();hud();
   if(b.hp<=0){takePhoto(b);endBattle(true);return}
   const first=!b.g.shown;b.g.shown=true;   /* 1かい あたったら かげが はがれて、そのあとは ずっと 本当の すがたで せまってくる */
   toast(first?`<b>ショット！</b>しょうたいが 見えた…！ あと ${b.hp}かい`:`<b>ショット！</b>あと ${b.hp}かい`,first?1800:1300);
@@ -893,7 +907,7 @@ function frame(now){
   const def=b.def,g=b.g;b.surp=Math.max(0,(b.surp||0)-dt);
   if(def.approach){
    const rush=b.z>=EASY.rushAt;if(rush&&!b.rush)sfx.rush();b.rush=rush;
-   const rate=def.approach*EASY.near*(rush?EASY.rush:1);b.z=Math.min(1,b.z+dt*rate);
+   const rate=def.approach*EASY.near*(rush?EASY.rush:1);if(!(b.hold>now))b.z=Math.min(1,b.z+dt*rate);
    if(g.rig)g.b.classList.toggle('windup',rush&&1-b.z<=.8*rate);   /* あと 0.8びょうで とどく → うでを ふりあげる */
   }
   b.nt-=dt;
@@ -920,7 +934,9 @@ function frame(now){
  if(!was&&st.focus>=1)sfx.lock();
  if(st.focus>=1)st.full=now;
  $('prog').setAttribute('stroke-dashoffset',(276.5*(1-st.focus)).toFixed(1));
- $('ring').classList.toggle('lock',lock);$('ringLbl').classList.toggle('on',!!b&&st.focus>=1);
+ const reach=!!b&&strong(b)&&inReach(b),far=!!b&&!inReach(b);
+ $('ring').classList.toggle('lock',lock);$('ring').classList.toggle('reach',reach);$('ringLbl').classList.toggle('on',!!b&&st.focus>=1);
+ $('ringLbl').classList.toggle('far',far);$('ringLbl').textContent=far?'まだ とおい…':'いまだ！';
  requestAnimationFrame(frame);
 }
 renderScene('day_hall');setMode('look',true);requestAnimationFrame(frame);
