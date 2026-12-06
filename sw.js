@@ -3,7 +3,7 @@
 //
 // キャッシュの中身を変えたとき（画像やゲームの追加/更新）は、
 // CACHE_VERSION の値を書き換えてデプロイすること（古いキャッシュを破棄して新しいものに切り替わる）。
-const CACHE_VERSION = 'v145';
+const CACHE_VERSION = 'v146';
 const CACHE_NAME = `oyako-arcade-${CACHE_VERSION}`;
 const FONT_CACHE_NAME = 'oyako-arcade-fonts';
 
@@ -36,6 +36,10 @@ const PRECACHE_URLS = [
   './games/sliding-bakudan.html',
   './games/asa-no-konai-mura.html',
   './games/chain18.html',
+  './games/img/chain18/bg1.jpg',
+  './games/img/chain18/bg2.jpg',
+  './games/img/chain18/bg3.jpg',
+  './games/img/chain18/bg4.jpg',
   './games/obake-camera.html',
   './games/yurei-poc.html',
   './games/img/yurei/normal.webp',
