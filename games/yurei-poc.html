@@ -72,9 +72,11 @@ body[data-state=whisper] .pose{transform:translateY(9vh) scale(1.36);opacity:1}
 /* 天井に向けたとき：立ち絵・寝そべり・案内を隠して、上から逆さまにのぞき込む（画面に固定。部屋には貼り付けない） */
 body.peeking .anchor{opacity:0;pointer-events:none;transition:opacity .5s}
 body.peeking .hint{visibility:hidden}
-#peekStage{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
-/* --fx：絵の中の顔の中心（横、左からの割合）、--px：顔を画面の中心から横にずらす量、--py：顔が画面の中ほどに来るまでの下げ幅、--ph：絵の高さ（JS で入れる） */
-.peek{--fx:.5;--px:0vw;--py:0vh;--ph:100vh;position:absolute;left:50%;top:0;height:var(--ph);
+/* のぞき込みの舞台：入った瞬間の画面の向きで固定する。その後 OS が画面を回したら、そのぶん逆に回して打ち消す（--rot と幅・高さは JS で入れる） */
+#peekStage{position:fixed;left:50%;top:50%;width:100vw;height:100vh;transform:translate(-50%,-50%) rotate(var(--rot,0deg));
+  pointer-events:none;z-index:2;overflow:hidden}
+/* --fx：絵の中の顔の中心（横、左からの割合）、--px：顔を舞台の中心から横にずらす量、--py：顔が舞台の中ほどに来るまでの下げ幅、--ph：絵の高さ（JS で px で入れる） */
+.peek{--fx:.5;--px:0px;--py:0px;--ph:100vh;position:absolute;left:50%;top:0;height:var(--ph);
   transform:translate(calc(var(--fx) * -100% + var(--px)),-105%);opacity:0;pointer-events:none;
   filter:drop-shadow(0 0 18px rgba(190,200,255,.55));
   transition:transform 1.2s cubic-bezier(.2,.8,.25,1),opacity .7s}
@@ -83,7 +85,7 @@ body.peeking .hint{visibility:hidden}
 @keyframes peekSway{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
 .peek img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 .peek.flip img{transform:rotate(180deg)}           /* 専用の絵が無いときは、立ち絵を逆さまにして代わりに使う */
-.bubble.peekBubble{position:absolute;bottom:16vh;left:50%;z-index:3}
+.bubble.peekBubble{position:absolute;bottom:16%;left:50%;z-index:3;max-width:min(80%,320px)}
 body[data-state=whisper] .peekBubble{background:rgba(40,24,40,.85);color:#ffe6ee;font-size:14px}
 
 /* 暗くなったときの暖かい光と、画面の端の暗さ */
@@ -338,6 +340,8 @@ const CONFIG = {
   peekOffDeg: 45,      // これより下に戻ったら、やめる（境目に幅を持たせてチカチカを防ぐ）
   peekHoldMs: 500,     // その向きがこの時間続いたら切り替え
   peekQuietMs: 1500,   // のぞき込みをやめたあと、この時間は明るさで反応しない（天井の照明の影響が残るため）
+  lieGuardDeg: 35,     // これより上を向いている間は、横向きになっても寝そべりにしない（天井に向けかけている途中。天井を優先）
+  orientHoldMs: 700,   // 縦横がこの時間変わらなかったら、寝そべり／立ち絵を切り替える（ぐるぐる切り替わらないように）
 };
 
 /* ================= 内蔵の仮キャラ（SVG） ================= */
@@ -608,12 +612,18 @@ function say(P, kind, scene) {
 }
 
 /* ================= 横向き：消えて → 上から寝そべりで降りてくる ================= */
-let lying = false, lieTimers = [];
+let lying = false, lieTimers = [], orientSince = 0;
 const landMQ = matchMedia('(orientation: landscape)');
 function applyOrientation() {
-  if (!started || peeking || !chars.every(P => P.C.images.lie)) return;   // のぞき込み中は、画面の縦横の判定が不安定なので無視する
+  // のぞき込み中（引っ込む途中も）は、画面の縦横の判定が不安定なので無視する
+  if (!started || document.body.classList.contains('peeking') || !chars.every(P => P.C.images.lie)) return;
+  if (gotGyro && pitch > CONFIG.lieGuardDeg) { orientSince = 0; return; }   // 天井に向けかけている途中は、寝そべりにしない
   const want = landMQ.matches;
-  if (want === lying) return;
+  if (want === lying) { orientSince = 0; return; }
+  const now = performance.now();                   // 縦横が少しのあいだ落ち着いてから切り替える
+  if (!orientSince) orientSince = now;
+  if (now - orientSince < CONFIG.orientHoldMs) return;
+  orientSince = 0;
   lying = want;
   lieTimers.forEach(clearTimeout); lieTimers = [];
   for (const P of chars) { P.bubble.classList.remove('show'); endIntro(P); }
@@ -643,18 +653,31 @@ function checkPeek() {
   const now = performance.now();
   if (up !== peekWant) { peekWant = up; peekSince = now; }
   if (up !== peeking && now - peekSince >= ($('peekTest').checked ? 0 : CONFIG.peekHoldMs)) setPeek(up);
+  if (document.body.classList.contains('peeking')) layoutPeek();   // OS が画面を回しても、のぞき込みは向きを保つ
+  else applyOrientation();                         // 縦横が落ち着くのを待っている途中なら、ここで切り替わる
 }
+// 画面の回転の角度（0／90／180／270）。OS が画面を回すと変わる
+function screenAngle() {
+  const a = screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : (window.orientation || 0);
+  return ((a % 360) + 360) % 360;
+}
+// のぞき込みに入った瞬間の画面の向き。縦なら短い辺、横なら長い辺の上から降りてくる
+let peekAngle = 0;
 function layoutPeek() {
-  const n = chars.length;
+  // 入ったときの向きから OS がどれだけ画面を回したかを打ち消して、舞台をスマホ本体に対して固定する
+  const d = (((peekAngle - screenAngle()) % 360) + 360) % 360, side = d === 90 || d === 270;
+  const W = side ? innerHeight : innerWidth, H = side ? innerWidth : innerHeight, st = $('peekStage');
+  st.style.width = W + 'px'; st.style.height = H + 'px'; st.style.setProperty('--rot', d + 'deg');
+  const n = chars.length, big = Math.max(W, H);    // 絵の大きさは縦でも横でも同じにする
   chars.forEach((P, i) => {
-    const F = P.C.peekFocus || { x: .5, y: .2, h: 1 }, h = F.h * (n > 1 ? .62 : 1);   // ふたりのときは小さめにして、顔が両方見えるように
+    const F = P.C.peekFocus || { x: .5, y: .2, h: 1 }, h = F.h * (n > 1 ? .62 : 1) * big;   // ふたりのときは小さめにして、顔が両方見えるように
     // 立ち絵を逆さまにすると、顔の中心は左右も上下も反対側 (1 - x, 1 - y) に来る。そこが画面の 40% の高さに来るように下げる
     const flip = !P.C.images.peek, faceY = flip ? 1 - F.y : F.y;
     P.peek.style.setProperty('--fx', flip ? 1 - F.x : F.x);
-    P.peek.style.setProperty('--ph', h * 100 + 'vh');
-    P.peek.style.setProperty('--py', (40 - faceY * h * 100) + 'vh');
-    P.peek.style.setProperty('--px', (n > 1 ? (i ? 20 : -20) : 0) + 'vw');
-    P.peekBubble.style.bottom = (n > 1 ? 24 - i * 10 : 16) + 'vh';   // 吹き出しは中央に、ふたりなら上下にずらして重ねない
+    P.peek.style.setProperty('--ph', h + 'px');
+    P.peek.style.setProperty('--py', (H * .4 - faceY * h) + 'px');
+    P.peek.style.setProperty('--px', (n > 1 ? (i ? .2 : -.2) * W : 0) + 'px');
+    P.peekBubble.style.bottom = (n > 1 ? .24 - i * .10 : .16) * H + 'px';   // 吹き出しは中央に、ふたりなら上下にずらして重ねない
   });
 }
 function setPeek(on) {
@@ -662,6 +685,7 @@ function setPeek(on) {
   peekTimers.forEach(clearTimeout); peekTimers = [];
   hist = []; pending = null;                          // 明るさの判定をいったん止める（天井の照明で誤反応しないように）
   if (on) {
+    if (!document.body.classList.contains('peeking')) peekAngle = screenAngle();   // 引っ込む途中に戻ってきたときは、前の向きのまま
     document.body.classList.add('peeking');
     layoutPeek();
     for (const P of chars) { endIntro(P); P.bubble.classList.remove('show'); stopVoice(P); showFace(P, state); }
@@ -671,6 +695,7 @@ function setPeek(on) {
     });
   } else {
     peekQuietUntil = performance.now() + CONFIG.peekQuietMs;
+    orientSince = 0;
     if (chars[0]) say(chars[0], 'peek_end');          // 1人だけ、ひとこと言ってから戻る
     peekTimers.push(setTimeout(() => {               // 上に引っ込んでから、いつもの立ち位置に戻る
       for (const P of chars) P.peek.classList.remove('show');
