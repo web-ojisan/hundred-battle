@@ -12,6 +12,7 @@
   ・急に暗くなると、びっくりして近づいてくる
   ・キャラをタップするとしゃべる（吹き出し＋音声）
   ・パーティー：2人があなたの左右（真横）にいて、見てもらえない方が「こっちだよ」と呼ぶ
+  ・スマホを天井に向ける（仰向けで顔の上に構える）と、上から逆さまにのぞき込んでくる
 
   ■ 自分の絵に差し替えるとき
     下のほうにある CHARAS の images に PNG のパスを書くだけで差し替わります。
@@ -67,6 +68,23 @@ body.lying[data-state=blush] .pose{transform:none}
 body.lying[data-state=whisper] .pose{transform:scale(1.04)}
 body[data-state=blush] .pose{transform:scale(1.14);opacity:.92}
 body[data-state=whisper] .pose{transform:translateY(9vh) scale(1.36);opacity:1}
+
+/* 天井に向けたとき：立ち絵・寝そべり・案内を隠して、上から逆さまにのぞき込む（画面に固定。部屋には貼り付けない） */
+body.peeking .anchor{opacity:0;pointer-events:none;transition:opacity .5s}
+body.peeking .hint{visibility:hidden}
+#peekStage{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+/* --fx：絵の中の顔の中心（横、左からの割合）、--px：顔を画面の中心から横にずらす量、--py：顔が画面の中ほどに来るまでの下げ幅、--ph：絵の高さ（JS で入れる） */
+.peek{--fx:.5;--px:0vw;--py:0vh;--ph:100vh;position:absolute;left:50%;top:0;height:var(--ph);
+  transform:translate(calc(var(--fx) * -100% + var(--px)),-105%);opacity:0;pointer-events:none;
+  filter:drop-shadow(0 0 18px rgba(190,200,255,.55));
+  transition:transform 1.2s cubic-bezier(.2,.8,.25,1),opacity .7s}
+.peek.show{opacity:1;pointer-events:auto;transform:translate(calc(var(--fx) * -100% + var(--px)),var(--py))}
+.peek .sway{width:100%;height:100%;transform-origin:50% 0;animation:peekSway 3.6s ease-in-out infinite alternate}
+@keyframes peekSway{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
+.peek img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.peek.flip img{transform:rotate(180deg)}           /* 専用の絵が無いときは、立ち絵を逆さまにして代わりに使う */
+.bubble.peekBubble{position:absolute;bottom:16vh;left:50%;z-index:3}
+body[data-state=whisper] .peekBubble{background:rgba(40,24,40,.85);color:#ffe6ee;font-size:14px}
 
 /* 暗くなったときの暖かい光と、画面の端の暗さ */
 #mood{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1.6s;
@@ -140,6 +158,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 <div id="mood"></div>
 
 <div id="stage"></div><!-- キャラ（.anchor）と画面外の案内（.hint）は JS で1人ずつ作る -->
+<div id="peekStage"></div><!-- 天井に向けたときの、のぞき込み（.peek）と吹き出し。JS で1人ずつ作る -->
 <div id="note"></div>
 
 <div id="tools">
@@ -156,6 +175,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   <button class="tool" id="calibBtn" style="width:100%;margin-top:8px">今の明るさを基準にする</button>
   <div class="row" style="margin-top:8px"><span>呼び名</span><b id="vName">-</b></div>
   <label><input type="checkbox" id="manual"> 明るさを手動で動かす（テスト用）</label>
+  <label><input type="checkbox" id="peekTest"> 天井に向けたことにする（テスト用）</label>
   <input type="range" id="slider" min="0" max="255" value="128" aria-label="手動の明るさ">
 </div>
 
@@ -193,9 +213,11 @@ const CHARAS = {
       whisper: { open: 'img/yurei/shy.webp',    blink: '' },  // ささやき
       surprise:{ open: 'img/yurei/surprise.webp' },          // びっくりした瞬間だけ出る（空なら出さない）
       lie:     'img/yurei/lie.webp',                         // スマホを横にしたときの寝そべり（空なら横向きでも立ち絵のまま）
+      peek:    '',                                           // 天井に向けたときの、上からのぞき込む絵（逆さまに描いたもの）。空なら立ち絵を逆さまにして使う
     },
     aspect: '718/900', lieAspect: '1400/813',                // 画像の縦横比
     lieFocus: { x: .36, y: .50, h: .55 },                    // 寝そべりの寄り方（画面の中心に来る点と、映す高さの割合）。顔〜胸元が映るように
+    peekFocus: { x: .39, y: .33, h: 1.0 },                   // のぞき込みの寄り方。x, y＝絵の中の顔の中心（逆さまにする前の絵で、左・上からの割合）、h＝絵の高さ（画面の高さの何倍か）
     voice: { // 状態ごとの読み上げ（rate=速さ, pitch=高さ, volume=音量）
       normal:  { rate: 1.05, pitch: 1.15, volume: 1 },
       blush:   { rate: 0.95, pitch: 1.2,  volume: 0.8 },
@@ -234,6 +256,8 @@ const CHARAS = {
       found:   ['…あ、見つけてくれた？'],
       lie:     ['ふぁ…横になると落ち着くね', 'ちょっとだけ、ゴロゴロさせて？', 'この枕、ふかふかなんだよ〜', 'ねえ、となりで一緒にごろんってしよ？'],
       up:      ['よいしょっと。起きた起きた', 'あ、もう起きるの？'],
+      peek:    ['ばあっ。…上から見ると、こんな顔してるんだ', 'ねえ、寝ころんでスマホ見てたでしょ〜', 'ふふ、さかさまのわたし、変な顔してない？', '…近いね。このまま、ちょっとだけ見てていい？'],
+      peek_end:['あ、もうおしまい？', 'よいしょ…もとの場所にもどるね'],
       // 呼び名つきのセリフ（〇〇 が呼び名。録音があればそれを流し、無ければ読み上げる）
       name_found: ['…あ、〇〇。見つけてくれたんだ'],
       found_tail: ['…見つけてくれたんだ', '…やっと見つけてくれたね', 'えへへ…見つけてくれたんだ'],          // 名前の録音（name_tap）→少し間→これ、とつないで流す（nameJoin を参照）
@@ -248,9 +272,11 @@ const CHARAS = {
       whisper: { open: 'img/yurei-boy/shy.webp',    blink: '' },
       surprise:{ open: 'img/yurei-boy/surprise.webp' },
       lie:     'img/yurei-boy/lie.webp',
+      peek:    '',
     },
     aspect: '605/900', lieAspect: '1400/786',
     lieFocus: { x: .42, y: .48, h: .55 },
+    peekFocus: { x: .39, y: .17, h: 1.0 },
     voice: {
       normal:  { rate: 1.0,  pitch: 0.85, volume: 1 },
       blush:   { rate: 0.92, pitch: 0.8,  volume: 0.8 },
@@ -284,6 +310,8 @@ const CHARAS = {
       found:   ['…やっと見つけたか'],
       lie:     ['ふぁ…横になると落ち着くな', '少しだけ、ゴロゴロさせてくれ', 'この枕、悪くないな', '…隣、空いてるけど？'],
       up:      ['よっと。…もう起きるのか', '…はいはい、起きますよ'],
+      peek:    ['…なに寝ころんでんだよ', 'さかさまでも、ちゃんと見つけたからな', '顔、近いって？…お前が上向いたんだろ', '…しばらく、このまま見ててやるよ'],
+      peek_end:['…なんだ、もう終わりか', 'はいはい、戻りますよ'],
       name_found: ['…やっと見つけたか、〇〇'],
       name_tap:   ['〇〇。', 'あははっ…〇〇。', 'ふふっ…〇〇。'],   // 立っているときのタップ：ふつう／笑って／くすっと（録音あり）
       name_lie:   ['〇〇…'],                    // 寝そべりで近いとき、名前だけをささやく（録音あり）
@@ -305,6 +333,11 @@ const CONFIG = {
   toWhisper: 0.32, backToBlush: 0.42,
   holdMs: 800,         // この時間続いたら状態を確定
   surpriseDrop: 0.55,  // 直前1秒の平均からこの比率以下に急に落ちたら「びっくり」
+  // のぞき込み（スマホを天井に向けたとき）。背面カメラの上向きの角度（度。水平が0、真上が90）
+  peekOnDeg: 60,       // これより上を向いたら、のぞき込む
+  peekOffDeg: 45,      // これより下に戻ったら、やめる（境目に幅を持たせてチカチカを防ぐ）
+  peekHoldMs: 500,     // その向きがこの時間続いたら切り替え
+  peekQuietMs: 1500,   // のぞき込みをやめたあと、この時間は明るさで反応しない（天井の照明の影響が残るため）
 };
 
 /* ================= 内蔵の仮キャラ（SVG） ================= */
@@ -375,10 +408,14 @@ function makeChara(key, idx) {
     + '</div></div></div></div>';
   const hint = document.createElement('div'); hint.className = 'hint';
   $('stage').append(el, hint);
+  const peek = document.createElement('div'); peek.className = 'peek'; peek.setAttribute('role', 'button');
+  peek.innerHTML = '<div class="sway"><img alt="" draggable="false"></div>';
+  const peekBubble = document.createElement('div'); peekBubble.className = 'bubble peekBubble';
+  $('peekStage').append(peek, peekBubble);
   const q = s => el.querySelector(s);
   const P = {
     key, C, idx, lines: C.lines, files: C.voiceFiles || {}, el, hint,
-    chara: q('.chara'), lie: q('.lie'), bubble: q('.bubble'), jolt: q('.jolt'),
+    chara: q('.chara'), lie: q('.lie'), bubble: q('.bubble'), jolt: q('.jolt'), peek, peekBubble, peekImg: peek.querySelector('img'),
     imgs: {}, srcs: {}, surpriseImg: null, surpriseTimer: 0, talkTimer: 0, lastTalk: 0, lastSaid: '',
     home: 0, offYaw: 0, slideTo: null, intro: null, introTimers: [], calls: 0, lastCall: 0, seenAt: 0, onScreen: false,
     pan: 0, src: null, panNode: null, voiceTok: null, nameVoices: {},
@@ -401,6 +438,10 @@ function makeChara(key, idx) {
     P.chara.appendChild(im); P.surpriseImg = im;
   }
   if (C.images.lie) { const im = new Image(); im.alt = ''; im.draggable = false; im.src = C.images.lie; P.lie.appendChild(im); }
+  P.peek.classList.toggle('flip', !C.images.peek);     // 専用の絵が無ければ立ち絵を逆さまに
+  P.peek.style.aspectRatio = C.images.peek ? (C.peekAspect || C.aspect) : C.aspect;
+  P.peek.setAttribute('aria-label', LABEL[key] + 'に話しかける');
+  P.peek.addEventListener('pointerdown', () => say(P, 'peek'));
   P.chara.setAttribute('aria-label', LABEL[key] + 'に話しかける');
   P.lie.setAttribute('aria-label', LABEL[key] + 'に話しかける');
   P.chara.addEventListener('pointerdown', () => say(P, state, 'tap'));
@@ -412,6 +453,8 @@ function showFace(P, st) {
   const sp = st === 'surprise' && P.surpriseImg;
   for (const s of STATES) if (P.imgs[s]) P.imgs[s].classList.toggle('on', !sp && s === st);
   if (P.surpriseImg) P.surpriseImg.classList.toggle('on', !!sp);
+  const pk = P.C.images.peek || P.srcs[st === 'surprise' ? state : st].open;
+  if (P.peekImg.getAttribute('src') !== pk) P.peekImg.src = pk;
 }
 
 /* ================= 状態（明るさで決まる。全員共通） ================= */
@@ -550,10 +593,12 @@ function say(P, kind, scene) {
   let idx = Math.random() * arr.length | 0, text = arr[idx];
   if (nm) { text = nm.text; idx = -1; }
   P.lastSaid = text;
-  P.bubble.textContent = text;
-  P.bubble.classList.add('show');
+  const bub = document.body.classList.contains('peeking') ? P.peekBubble : P.bubble;   // のぞき込み中（引っ込む途中も）は、画面に固定した吹き出しで話す
+  P.bubble.classList.remove('show'); P.peekBubble.classList.remove('show');
+  bub.textContent = text;
+  bub.classList.add('show');
   clearTimeout(P.talkTimer);
-  P.talkTimer = setTimeout(() => P.bubble.classList.remove('show'), 2600 + text.length * 90);
+  P.talkTimer = setTimeout(() => bub.classList.remove('show'), 2600 + text.length * 90);
   P.lastTalk = performance.now();
   stopVoice(P);                                    // 止めるのは自分の声だけ（ほかのキャラの声とは重なってOK）
   if (!voiceOn) return;
@@ -566,7 +611,7 @@ function say(P, kind, scene) {
 let lying = false, lieTimers = [];
 const landMQ = matchMedia('(orientation: landscape)');
 function applyOrientation() {
-  if (!started || !chars.every(P => P.C.images.lie)) return;
+  if (!started || peeking || !chars.every(P => P.C.images.lie)) return;   // のぞき込み中は、画面の縦横の判定が不安定なので無視する
   const want = landMQ.matches;
   if (want === lying) return;
   lying = want;
@@ -588,6 +633,56 @@ function applyOrientation() {
 landMQ.addEventListener ? landMQ.addEventListener('change', applyOrientation) : landMQ.addListener(applyOrientation);
 addEventListener('resize', applyOrientation);
 
+/* ================= 天井に向けたとき：上から逆さまにのぞき込む ================= */
+// 背面カメラの上向きの角度（pitch）だけで判定する。回転行列から求めているので、真上付近でも数字は暴れない。
+// 真上付近では左右の向き（yaw）が決まらなくなるので、のぞき込み中は部屋への貼り付けをやめて、画面に固定した絵を出す
+let peeking = false, peekTimers = [], peekWant = false, peekSince = 0, peekQuietUntil = 0;
+function checkPeek() {
+  if (!started) return;
+  const up = $('peekTest').checked || (gotGyro && pitch > (peeking ? CONFIG.peekOffDeg : CONFIG.peekOnDeg));
+  const now = performance.now();
+  if (up !== peekWant) { peekWant = up; peekSince = now; }
+  if (up !== peeking && now - peekSince >= ($('peekTest').checked ? 0 : CONFIG.peekHoldMs)) setPeek(up);
+}
+function layoutPeek() {
+  const n = chars.length;
+  chars.forEach((P, i) => {
+    const F = P.C.peekFocus || { x: .5, y: .2, h: 1 }, h = F.h * (n > 1 ? .62 : 1);   // ふたりのときは小さめにして、顔が両方見えるように
+    // 立ち絵を逆さまにすると、顔の中心は左右も上下も反対側 (1 - x, 1 - y) に来る。そこが画面の 40% の高さに来るように下げる
+    const flip = !P.C.images.peek, faceY = flip ? 1 - F.y : F.y;
+    P.peek.style.setProperty('--fx', flip ? 1 - F.x : F.x);
+    P.peek.style.setProperty('--ph', h * 100 + 'vh');
+    P.peek.style.setProperty('--py', (40 - faceY * h * 100) + 'vh');
+    P.peek.style.setProperty('--px', (n > 1 ? (i ? 20 : -20) : 0) + 'vw');
+    P.peekBubble.style.bottom = (n > 1 ? 24 - i * 10 : 16) + 'vh';   // 吹き出しは中央に、ふたりなら上下にずらして重ねない
+  });
+}
+function setPeek(on) {
+  peeking = on;
+  peekTimers.forEach(clearTimeout); peekTimers = [];
+  hist = []; pending = null;                          // 明るさの判定をいったん止める（天井の照明で誤反応しないように）
+  if (on) {
+    document.body.classList.add('peeking');
+    layoutPeek();
+    for (const P of chars) { endIntro(P); P.bubble.classList.remove('show'); stopVoice(P); showFace(P, state); }
+    chars.forEach((P, i) => {
+      peekTimers.push(setTimeout(() => P.peek.classList.add('show'), 300 + i * 700));
+      peekTimers.push(setTimeout(() => say(P, 'peek'), 1400 + i * 1700));
+    });
+  } else {
+    peekQuietUntil = performance.now() + CONFIG.peekQuietMs;
+    if (chars[0]) say(chars[0], 'peek_end');          // 1人だけ、ひとこと言ってから戻る
+    peekTimers.push(setTimeout(() => {               // 上に引っ込んでから、いつもの立ち位置に戻る
+      for (const P of chars) P.peek.classList.remove('show');
+    }, 1300));
+    peekTimers.push(setTimeout(() => {
+      for (const P of chars) P.peekBubble.classList.remove('show');
+      document.body.classList.remove('peeking');
+      relayout(); applyOrientation();
+    }, 2500));
+  }
+}
+
 // まばたき（blink 画像がある状態だけ）
 (function blink() {
   for (const P of chars) {
@@ -599,7 +694,7 @@ addEventListener('resize', applyOrientation);
 
 // 少し黙っていたら独り言（パーティーでは見えているキャラだけ）
 setInterval(() => {
-  if (!started) return;
+  if (!started || peeking) return;
   const now = performance.now();
   for (const P of chars) if (!P.intro && (!party || P.onScreen) && now - P.lastTalk > 28000) { say(P, state); break; }
 }, 4000);
@@ -618,6 +713,7 @@ function onOri(e) {
   pitch = Math.asin(Math.max(-1, Math.min(1, fz))) / rad;
   if (yaw0 === null) { yaw0 = yaw; pitch0 = pitch; }   // 最初の向きを正面にする（隠れている位置はそのまま）
   if (!gotGyro) { gotGyro = true; $('vGyro').textContent = 'OK'; }
+  checkPeek();
 }
 // intro：'hidden'（隠れて黙っている）→ 'called'（呼んでいる）→ null（見つけた後のふだんの状態）
 // パーティーでは、見つけた後も見てもらえない時間が続くと、また 'called' になって呼ぶ
@@ -665,7 +761,7 @@ function startIntro() {
 const wrap = d => ((d + 540) % 360) - 180;
 
 function frame() {
-  if (gotGyro && yaw0 !== null) {
+  if (gotGyro && yaw0 !== null && !peeking) {          // のぞき込み中は向きを止める（真上付近の左右の向きは当てにならない）
     sYaw += wrap(wrap(yaw - yaw0) - sYaw) * 0.18;
     sPitch += ((pitch - pitch0) - sPitch) * 0.18;
   }
@@ -692,7 +788,7 @@ function frame() {
       setTimeout(() => say(P, wasCalled ? 'found' : 'hello', 'found'), 500);
     }
     // パーティー：しばらく見てもらえないと呼ぶ（寝そべり中は呼ばない）
-    if (party && started && !lying) {
+    if (party && started && !lying && !peeking) {
       if (!P.intro) { if (P.onScreen) P.seenAt = now; else if (now - P.seenAt > CONFIG.attnMs) callOut(P); }
       else if (P.intro === 'called' && now - P.lastCall > CONFIG.reattnMs) callOut(P);
     }
@@ -755,6 +851,11 @@ function tick() {
   if (base === null) { // 起動直後の約1.5秒を基準にする
     calibSamples.push(lum);
     if (calibSamples.length >= 6) base = Math.max(20, calibSamples.reduce((a, b) => a + b) / calibSamples.length);
+    $('vLum').textContent = lum.toFixed(0);
+    return;
+  }
+  if (peeking || now < peekQuietUntil) {            // 天井を向いている間と、その直後は明るさで反応しない
+    hist = []; pending = null;
     $('vLum').textContent = lum.toFixed(0);
     return;
   }
@@ -860,6 +961,8 @@ $('voiceBtn').addEventListener('click', e => { voiceOn = !voiceOn; e.target.text
 $('centerBtn').addEventListener('click', () => { if (!started) return; relayout(); if (!party) say(chars[0], state); });
 $('panelBtn').addEventListener('click', () => $('panel').classList.toggle('open'));
 $('calibBtn').addEventListener('click', () => { const l = measure(); if (l != null) { base = Math.max(20, l); setState('normal'); } });
+$('peekTest').addEventListener('change', checkPeek);
+setInterval(checkPeek, 250);                         // ジャイロが来ない端末でもテスト用のチェックで切り替えられるように
 manual.addEventListener('change', () => { if (manual.checked) slider.value = Math.round(base || 128); });
 }
 </script>
