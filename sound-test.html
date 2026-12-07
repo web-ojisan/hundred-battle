@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>サウンド試聴（開発用）</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #1d2238; color: #edf1ff; margin: 0; padding: 16px 20px 40px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 24px 0 8px; color: #ffd34d; }
+  p { margin: 4px 0; font-size: 13px; color: #aab3d6; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { font: inherit; font-size: 15px; padding: 10px 14px; border-radius: 10px; border: 1.5px solid #4da3ff;
+           background: #2b3252; color: #edf1ff; cursor: pointer; }
+  button.on { background: #ffd34d; color: #3a2a00; border-color: #ffd34d; }
+  button small { display: block; font-size: 11px; opacity: .7; }
+  a { color: #4da3ff; }
+</style>
+</head>
+<body>
+<h1>🔊 サウンド試聴</h1>
+<p>sound.js に登録されている効果音・BGMの一覧。ゲームでは <code>Sound.play('名前')</code> / <code>Sound.bgm.play('名前')</code> で使う。</p>
+<p><a href="index.html">← ゲームせんたくにもどる</a></p>
+
+<h2>効果音</h2>
+<div class="row" id="sfx"></div>
+
+<h2>BGM</h2>
+<div class="row" id="bgm"></div>
+<h2>あおり（danger）</h2>
+<p>0 = ふつう / 1 = テンポ＆キーUP（残り30秒など） / 2 = さらにUP＋警告ピコピコ（残り10秒など）</p>
+<div class="row" id="danger"></div>
+
+<script src="sound.js"></script>
+<script>
+  // オプション違いもまとめて並べる
+  const VARIANTS = { dedeen: [{}, { heavy: true }], finish: [{}, { timeUp: true }] };
+  const sfxRow = document.getElementById('sfx');
+  Sound.sfx.list().forEach(name => {
+    (VARIANTS[name] || [{}]).forEach(opt => {
+      const b = document.createElement('button');
+      const o = Object.keys(opt).length ? JSON.stringify(opt) : '';
+      b.innerHTML = name + (o ? '<small>' + o + '</small>' : '');
+      b.onclick = () => Sound.play(name, opt);
+      sfxRow.appendChild(b);
+    });
+  });
+
+  let danger = 0;
+  const bgmRow = document.getElementById('bgm');
+  const bgmBtns = [];
+  Sound.bgm.list().concat(['off']).forEach(name => {
+    const b = document.createElement('button');
+    b.textContent = name === 'off' ? '■ とめる' : name;
+    b.onclick = () => {
+      Sound.bgm.play(name, { danger: () => danger });
+      bgmBtns.forEach(x => x.classList.toggle('on', x === b && name !== 'off'));
+    };
+    bgmBtns.push(b); bgmRow.appendChild(b);
+  });
+
+  const dRow = document.getElementById('danger');
+  [0, 1, 2].forEach(d => {
+    const b = document.createElement('button');
+    b.textContent = d; if (d === 0) b.classList.add('on');
+    b.onclick = () => { danger = d; [...dRow.children].forEach(x => x.classList.toggle('on', x === b)); };
+    dRow.appendChild(b);
+  });
+</script>
+</body>
+</html>

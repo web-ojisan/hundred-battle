@@ -312,6 +312,7 @@
   <div id="bottomHalf"></div>
 </div>
 
+<script src="../sound.js"></script>
 <script>
 (() => {
   // ===== 設定 =====
@@ -339,115 +340,10 @@
   optRandom.addEventListener('click', () => { cfg.random = !cfg.random; optRandom.classList.toggle('onRed', cfg.random); });
   optAttack.addEventListener('click', () => { cfg.attack = !cfg.attack; optAttack.classList.toggle('onRed', cfg.attack); });
 
-  // ===== サウンド =====
-  let actx = null;
-  function audioCtx() {
-    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-    if (actx.state === 'suspended') actx.resume();
-    return actx;
-  }
-  function tone(freq, dur, delay=0, type='square', vol=.12) {
-    try {
-      const ctx = audioCtx(), t = ctx.currentTime + delay;
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = type; o.frequency.value = freq;
-      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t+dur);
-      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t+dur);
-    } catch(e) {}
-  }
-  function sfxCorrect() { if(cfg.bgm!=='off'||true){ tone(880,.09); tone(1318,.14,.07); } }
-  function sfxWrong()   { tone(150,.22,0,'sawtooth',.1); }
-  function sfxAttack()  {
-    const hit=(f,dur,d)=>{ tone(f,dur,d,'sawtooth',.14); tone(f*1.189,dur,d,'sawtooth',.09); };
-    hit(196,.18,0); hit(196,.18,.22); hit(155.6,.8,.44);
-  }
-  function sfxBoss() {
-    [[220,.08,0,'sawtooth'],[196,.08,.1,'sawtooth'],[164.8,.08,.2,'sawtooth'],
-     [130.8,.3,.32,'square'],[196,.18,.72,'square'],[261.6,.32,.96,'square']]
-      .forEach(([f,d,dl,t])=>tone(f,d,dl,t,.11));
-  }
-  function sfxBossClear() {
-    // ボス撃破！上昇スイープ＋達成の和音でカタルシスを演出
-    try {
-      const ctx = audioCtx(), t0 = ctx.currentTime;
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sawtooth';
-      o.frequency.setValueAtTime(130.8, t0);
-      o.frequency.exponentialRampToValueAtTime(1046.5, t0+.28);
-      g.gain.setValueAtTime(.001, t0);
-      g.gain.exponentialRampToValueAtTime(.16, t0+.05);
-      g.gain.exponentialRampToValueAtTime(.001, t0+.3);
-      o.connect(g); g.connect(ctx.destination); o.start(t0); o.stop(t0+.3);
-    } catch(e) {}
-    [[523.3,'square'],[659.3,'square'],[784,'square'],[1046.5,'square']]
-      .forEach(([f,t])=>{ tone(f,.6,.3,t,.13); tone(f/2,.6,.3,'triangle',.08); });
-    tone(1568,.5,.34,'square',.1);
-  }
-  function sfxTrainCorrect() {
-    // 修行モード正解：シャキッとキメるかっこいい音
-    tone(1046.5,.07,0,'square',.12);
-    tone(1568,.1,.05,'square',.13);
-    tone(2093,.16,.1,'triangle',.09);
-  }
-  function sfxTrainWrong() {
-    // 修行モード不正解：ブブー！と激しく鳴るミス音
-    tone(90,.28,0,'sawtooth',.16);
-    tone(60,.32,.04,'sawtooth',.14);
-    try {
-      const ctx = audioCtx(), t = ctx.currentTime;
-      const s = ctx.createBufferSource(); s.buffer = getNoise();
-      const f = ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=800;
-      const g = ctx.createGain(); g.gain.setValueAtTime(.18,t); g.gain.exponentialRampToValueAtTime(.001,t+.3);
-      s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t); s.stop(t+.3);
-    } catch(e) {}
-  }
-  function sfxFinish(byTime) {
-    if (byTime) { tone(2093,.12,0,'square',.11); tone(2093,.4,.18,'square',.11); }
-    else        { tone(1568,.15,0,'square',.1); tone(1568,.15,.2,'square',.1); }
-    [[523.3,.12,.65],[659.3,.12,.78],[784,.12,.91],[1046.5,.55,1.04]]
-      .forEach(([f,d,dl])=>{ tone(f,d,dl,'square',.09); tone(f/2,d,dl,'triangle',.07); });
-  }
-
-  // ===== BGM =====
-  const bgm = { playing:false, timer:null, nextTime:0, step:0 };
-  let noiseBuf = null;
-  function getNoise() {
-    if (!noiseBuf) {
-      const ctx = audioCtx();
-      noiseBuf = ctx.createBuffer(1, ctx.sampleRate*.2|0, ctx.sampleRate);
-      const d = noiseBuf.getChannelData(0);
-      for (let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
-    }
-    return noiseBuf;
-  }
-  function drumHat(t,vol=.03,dur=.03){ const ctx=audioCtx(),s=ctx.createBufferSource(); s.buffer=getNoise(); const f=ctx.createBiquadFilter(); f.type='highpass'; f.frequency.value=6500; const g=ctx.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur); s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t); s.stop(t+dur); }
-  function drumKick(t,vol=.13){ const ctx=audioCtx(),o=ctx.createOscillator(),g=ctx.createGain(); o.type='sine'; o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(45,t+.12); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+.15); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t+.16); }
-  function drumSnare(t,vol=.07){ const ctx=audioCtx(),s=ctx.createBufferSource(); s.buffer=getNoise(); const f=ctx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=2000; const g=ctx.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+.1); s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t); s.stop(t+.1); }
-  const bgmTempo = () => timeLeft<=10?1.35:timeLeft<=30?1.18:1;
-  const bgmPitch = () => timeLeft<=10?1.26:timeLeft<=30?1.122:1;
-  function bNote(freq,t,dur,type='square',vol=.04){ const ctx=audioCtx(),o=ctx.createOscillator(),g=ctx.createGain(); o.type=type; o.frequency.value=freq*bgmPitch(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t+dur); }
-  const raceBass=[55,0,55,65.41,73.42,0,55,65.41,82.41,0,73.42,65.41,55,65.41,73.42,82.41];
-  const raceArp=[220,261.6,329.6,440,329.6,261.6];
-  const rockRiff=[82.41,82.41,98,82.41,110,98,82.41,73.42];
-  function bgmStep(s,t,dt){
-    if (timeLeft<=10){ if(s===0)bNote(1568/bgmPitch(),t,.07,'square',.05); if(s===8)bNote(1244/bgmPitch(),t,.07,'square',.05); }
-    if (cfg.bgm==='race'){
-      drumHat(t,s%4===0?.05:.03); if(s%4===0)drumKick(t,.11);
-      const b=raceBass[s]; if(b)bNote(b,t,dt*1.7,'square',.05);
-      if(s%2===1)bNote(raceArp[(bgm.step>>1)%raceArp.length],t,dt*1.2,'triangle',.025);
-    } else if (cfg.bgm==='panic'){
-      if(s===0){bNote(1800/bgmPitch(),t,.025,'square',.05);bNote(55,t,dt*15,'sawtooth',.02);}
-      if(s===8)bNote(1400/bgmPitch(),t,.025,'square',.05);
-      if(s===0)drumKick(t,.13); if(s===3)drumKick(t,.09);
-      if(timeLeft<=30&&(s===4||s===12))drumHat(t,.04);
-    } else if (cfg.bgm==='rock'){
-      if(s%2===0){const f=rockRiff[(s/2)|0];bNote(f,t,dt*1.6,'sawtooth',.05);bNote(f*1.5,t,dt*1.6,'sawtooth',.03);}
-      if(s%4===0)drumKick(t,.11); if(s===4||s===12)drumSnare(t); if(s%2===0)drumHat(t,.025);
-    }
-  }
-  function bgmTick(){ if(!bgm.playing)return; const ctx=audioCtx(); const base=cfg.bgm==='race'?152:cfg.bgm==='panic'?118:144; const dt=60/(base*bgmTempo())/4; while(bgm.nextTime<ctx.currentTime+.12){bgmStep(bgm.step%16,bgm.nextTime,dt);bgm.nextTime+=dt;bgm.step++;} }
-  function bgmStart(){ if(cfg.bgm==='off')return; bgmStop(); const ctx=audioCtx(); bgm.playing=true;bgm.step=0;bgm.nextTime=ctx.currentTime+.05; bgm.timer=setInterval(bgmTick,25); }
-  function bgmStop(){ bgm.playing=false; if(bgm.timer){clearInterval(bgm.timer);bgm.timer=null;} }
+  // ===== サウンド（共通ライブラリ ../sound.js） =====
+  const bgmDanger = () => timeLeft<=10?2:timeLeft<=30?1:0; // 残り30秒でテンポ＆キーUP、10秒で警告音
+  function bgmStart(){ if(cfg.bgm!=='off') Sound.bgm.play(cfg.bgm, { danger: bgmDanger }); }
+  function bgmStop(){ Sound.bgm.stop(); }
 
   // ===== プレイヤー =====
   const shuffle = a=>{ for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a; };
@@ -599,7 +495,7 @@
   }
 
   function correct(p, cell) {
-    sfxCorrect();
+    Sound.play('pinpon');
     cell.done=true; cell.el.classList.remove('sel','target'); cell.el.classList.add('done'); cell.el.textContent=cell.ans;
     p.score++; p.input='';
     if (p.forced===p.cells.indexOf(cell)){ p.forced=-1; p.alertEl.classList.remove('show'); }
@@ -611,7 +507,7 @@
   }
 
   function wrong(p, cell) {
-    sfxWrong(); p.miss++; p.input='';
+    Sound.play('bubu'); p.miss++; p.input='';
     cell.el.classList.add('wrongflash');
     setTimeout(()=>cell.el.classList.remove('wrongflash'),320);
     renderIO(p);
@@ -626,19 +522,19 @@
     p.bossMode=true; p.input='';
     document.getElementById('boss-eq-'+p.idx).textContent=`${p.bossNums[0]} + ${p.bossNums[1]} + ${p.bossNums[2]} = ?`;
     document.getElementById('boss-'+p.idx).classList.add('show');
-    sfxBoss();
+    Sound.play('boss-appear');
     renderIO(p);
   }
 
   function bossCorrect(p) {
     p.bossMode=false; p.input='';
-    sfxBossClear();
+    Sound.play('boss-clear');
     document.getElementById('boss-eq-'+p.idx).textContent=`${p.bossNums[0]} + ${p.bossNums[1]} + ${p.bossNums[2]} = ${p.bossAns} ✓`;
     setTimeout(()=>enterTrainingMode(p), 700);
   }
 
   function bossWrong(p) {
-    sfxWrong(); p.miss++; p.input='';
+    Sound.play('bubu'); p.miss++; p.input='';
     const eq=document.getElementById('boss-eq-'+p.idx);
     eq.classList.add('wrongflash');
     setTimeout(()=>eq.classList.remove('wrongflash'),320);
@@ -666,7 +562,7 @@
   }
 
   function trainingCorrect(p) {
-    sfxTrainCorrect();
+    Sound.play('shakin');
     p.score++; p.input='';
     updateScoreChip(p);
     document.getElementById('boss-eq-'+p.idx).textContent=`${p.trainNums[0]} × ${p.trainNums[1]} = ${p.trainAns} ✓`;
@@ -674,7 +570,7 @@
   }
 
   function trainingWrong(p) {
-    sfxTrainWrong(); p.miss++; p.input='';
+    Sound.play('buzzer'); p.miss++; p.input='';
     const eq=document.getElementById('boss-eq-'+p.idx);
     eq.classList.add('wrongflash');
     setTimeout(()=>eq.classList.remove('wrongflash'),320);
@@ -716,7 +612,7 @@
     const open=t.cells.map((c,i)=>c.done?-1:i).filter(i=>i>=0);
     if (!open.length) return;
     p.charges--;
-    sfxAttack();
+    Sound.play('dedeen');
     const idx=open[Math.random()*open.length|0];
     t.forced=idx; t.cells[idx].el.classList.add('target');
     selectCell(t,idx,true);
@@ -747,7 +643,7 @@
   });
 
   function startGame() {
-    try { audioCtx(); } catch(e) {}
+    Sound.unlock();
     document.getElementById('setupOverlay').classList.add('hidden');
 
     // プレイヤー生成（選択した人数分）
@@ -777,11 +673,11 @@
     ov.classList.remove('hidden');
     let n=3;
     const show=t=>{ document.getElementById('countNum').textContent=t; };
-    show(n); tone(440,.09);
+    show(n); Sound.play('count');
     const cd=setInterval(()=>{
       n--;
-      if(n>0){ show(n); tone(440,.09); }
-      else if(n===0){ show('GO!'); tone(880,.35,0,'square',.1); }
+      if(n>0){ show(n); Sound.play('count'); }
+      else if(n===0){ show('GO!'); Sound.play('go'); }
       else {
         clearInterval(cd);
         ov.classList.add('hidden');
@@ -798,7 +694,7 @@
     if (!running) return;
     running=false; clearInterval(timerId); bgmStop();
 
-    sfxFinish(!winnerByComplete);
+    Sound.play('finish', { timeUp: !winnerByComplete });
     const fxEl=document.getElementById('finishFx');
     document.getElementById('fxText').textContent=winnerByComplete?'FINISH!!':'TIME UP!!';
     fxEl.classList.remove('show'); void fxEl.offsetWidth; fxEl.classList.add('show');
