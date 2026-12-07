@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>音楽素材 試聴</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#10151c;color:#e8eef5;display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px}
+a{color:#9fc6ff}
+h1{font-size:18px;margin:0}
+h2{font-size:15px;margin:6px 0 0;color:#9fb0c2}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:min(460px,100%)}
+button{font-size:15px;padding:10px 14px;border-radius:10px;border:1px solid #3a4a5c;background:#1c2633;color:#e8eef5}
+button.on{border-color:#ffe27a;background:#3a3320}
+#now{font-size:20px;font-weight:800;color:#ffe27a;min-height:1.4em;text-align:center}
+#time{font-variant-numeric:tabular-nums;color:#9fb0c2}
+small{color:#9fb0c2;text-align:center}
+</style>
+</head>
+<body>
+<a href="../../index.html">← ゲームせんたくにもどる</a>
+<h1>チップ Fマイナー（125 BPM）</h1>
+<div id="now">—</div>
+<div id="time"></div>
+
+<h2>フェーズ別に鳴らす</h2>
+<div class="row" id="phases"></div>
+<small>鳴らしたままタップすると、次の小節の頭で切り替わります</small>
+
+<h2>通し再生</h2>
+<div class="row" id="secs"></div>
+
+<div class="row"><button id="stop">■ とめる</button></div>
+
+<script src="chip-fminor.js"></script>
+<script>
+var PH=[['p0 パルス',0,0],['p1 ＋ビート',1,0],['p2 ＋ベース',2,0],['p3 ＋メロディ',3,0],
+        ['フィーバーLv1',3,1],['フィーバーLv2',3,2],['フィーバーLv3',3,3]];
+var SECS=[['イントロ（p0）',8,0,0],['ウェーブ1（p1）',8,1,0],['ウェーブ2（p2）',8,2,0],['ウェーブ3（p3）',16,3,0],
+          ['フィーバーLv1',8,3,1],['フィーバーLv2',8,3,2],['フィーバーLv3',8,3,3],['フィーバー明け（p3）',8,3,0],['アウトロ（p0）',4,0,0]];
+var BAR0=[],TOTAL=0; SECS.forEach(function(s){ BAR0.push(TOTAL); TOTAL+=s[1]; });
+var BARLEN=ChipFminor.STEP*16;
+var ac=null,bgm=null,mode=null,from=0,uiT=0;
+function $(id){ return document.getElementById(id); }
+function fmt(s){ s=Math.max(0,Math.floor(s)); return Math.floor(s/60)+':'+('0'+s%60).slice(-2); }
+function secAt(bar){ for(var i=SECS.length-1;i>=0;i--) if(bar>=BAR0[i]) return i; return 0; }
+function mark(list,i){ [].forEach.call(list.children,function(b,j){ b.classList.toggle('on',j===i); }); }
+
+function ensure(onBar){
+  if(!ac) ac=new (window.AudioContext||window.webkitAudioContext)();
+  ac.resume();
+  if(bgm) bgm.stop();
+  var out=ac.createGain(); out.connect(ac.destination);
+  bgm=ChipFminor.create(ac,out,{onBar:onBar});
+}
+function playPhase(i){
+  var ph=PH[i];
+  if(mode!=='phase'||!bgm||!bgm.playing()){ mode='phase'; ensure(null); bgm.setPhase(ph[1],ph[2]); bgm.start(); }
+  else bgm.setPhase(ph[1],ph[2]);
+  mark($('phases'),i); mark($('secs'),-1); $('now').textContent=ph[0]+'（次の小節から）';
+  startUI();
+}
+function playSong(i){
+  mode='song'; from=BAR0[i];
+  ensure(function(bar){
+    var b=bar+from;
+    if(b>=TOTAL-1){ bgm.end(); if(b>=TOTAL+1) setTimeout(stopAll,0); return; }
+    var s=SECS[secAt(b)]; bgm.setPhase(s[2],s[3]);
+  });
+  var s=SECS[i]; bgm.setPhase(s[2],s[3]); bgm.start();
+  mark($('phases'),-1); startUI();
+}
+function stopAll(){ if(bgm) bgm.stop(); clearInterval(uiT); uiT=0; mark($('phases'),-1); mark($('secs'),-1); $('now').textContent='—'; $('time').textContent=''; }
+function startUI(){
+  clearInterval(uiT);
+  uiT=setInterval(function(){
+    if(!bgm) return;
+    var el=ac.currentTime-bgm.startTime;
+    if(mode==='song'){
+      var t=el+from*BARLEN, bar=Math.floor(t/BARLEN);
+      if(bar<TOTAL){ var i=secAt(bar); $('now').textContent=SECS[i][0]; mark($('secs'),i); }
+      $('time').textContent=fmt(t)+' / '+fmt(TOTAL*BARLEN+2);
+    }else{
+      var p=PH.filter(function(x){ return x[1]===bgm.p&&x[2]===bgm.lv; })[0];
+      if(p) $('now').textContent=p[0];
+      $('time').textContent=fmt(el);
+    }
+  },100);
+}
+PH.forEach(function(ph,i){ var b=document.createElement('button'); b.textContent=ph[0]; b.onclick=function(){ playPhase(i); }; $('phases').appendChild(b); });
+SECS.forEach(function(s,i){ var b=document.createElement('button'); b.textContent=fmt(BAR0[i]*BARLEN)+' '+s[0]; b.onclick=function(){ playSong(i); }; $('secs').appendChild(b); });
+$('stop').onclick=stopAll;
+</script>
+</body>
+</html>
