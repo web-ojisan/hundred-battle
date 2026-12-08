@@ -576,7 +576,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 #cutin .eyes{position:absolute;left:-10%;right:-10%;top:12%;height:58%;overflow:hidden;transform:skewY(-7deg);
   border-top:4px solid currentColor;border-bottom:4px solid currentColor;background:#000;animation:ciBand calc(.26s*var(--sp)) cubic-bezier(.2,1,.3,1)}
 #cutin .eyes img{position:absolute;left:0;top:-22%;width:100%;height:144%;object-fit:cover;object-position:50% 45%;transform:skewY(7deg);
-  animation:ciEyes calc(1.15s*var(--sp)) ease-out both}
+  animation:ciEyes calc(2s*var(--sp)) ease-out both}
 #cutin.art .txt{top:auto;bottom:3%;transform:none;max-width:92%;animation-name:ciTxtB}
 @keyframes ciEyes{from{transform:skewY(7deg) scale(1.25);filter:brightness(2.2)}35%{filter:brightness(1)}to{transform:skewY(7deg) scale(1.04)}}
 @keyframes ciTxtB{0%,30%{opacity:0;transform:translateX(30px)}}
@@ -592,10 +592,10 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 #bossfx .pose{position:absolute;left:50%;top:50%;width:78%;aspect-ratio:1;margin:-39% 0 0 -39%;z-index:2;
   filter:drop-shadow(0 0 4px #0d1b26) drop-shadow(0 6px 12px rgba(0,0,0,.5))}
 #bossfx .pose svg{width:100%;height:100%;display:block;overflow:visible}
-/* a boss with its own attack picture (BOSS_ART): the whole picture, as tall as the board (a little over), centred, edges fading out */
-#bossfx .pose.art{left:-4%;top:-4%;width:108%;height:108%;aspect-ratio:auto;margin:0;filter:none;display:flex;justify-content:center}
+/* a boss with its own attack picture (BOSS_ART): the whole picture, exactly as tall as the board, centred, only the rim fading out */
+#bossfx .pose.art{left:0;top:0;width:100%;height:100%;aspect-ratio:auto;margin:0;filter:none;display:flex;justify-content:center}
 #bossfx .pose.art img{flex:none;height:100%;width:auto;max-width:none;display:block;
-  -webkit-mask:radial-gradient(ellipse 50% 50% at 50% 50%,#000 68%,transparent 100%);mask:radial-gradient(ellipse 50% 50% at 50% 50%,#000 68%,transparent 100%)}
+  -webkit-mask:radial-gradient(ellipse 50% 50% at 50% 50%,#000 80%,transparent 100%);mask:radial-gradient(ellipse 50% 50% at 50% 50%,#000 80%,transparent 100%)}
 #bossfx.e-left .pose{animation:poseL calc(.38s*var(--sp)) cubic-bezier(.2,1.3,.4,1) both}
 #bossfx.e-fade .pose{animation:poseF calc(.45s*var(--sp)) ease-out both}
 #bossfx.e-bottom .pose{animation:poseB calc(.4s*var(--sp)) cubic-bezier(.2,1.3,.4,1) both}
@@ -1064,7 +1064,7 @@ function duck(on){
   try{ bgmGain.gain.setTargetAtTime(on?0.18:0.55,ac.currentTime,.08); }catch(e){}
 }
 function playMoveFx(e,mv,apply){
-  var cfg=moveFx(e,mv), seen=e.fxSeen||(e.fxSeen={}), sp=seen[mv]?0.6:1;
+  var cfg=moveFx(e,mv), seen=e.fxSeen||(e.fxSeen={}), sp=seen[mv]?(BOSS_ART[e.kit]?0.85:0.6):1;   // repeats run shorter (a boss with pictures: only a little)
   seen[mv]=1; fxFast=false; updEnemies();   // the move fired: its warning bubble goes away
   duck(true);
   return cutIn(e,cfg,sp).then(function(){ return boardFx(e,cfg,sp,apply); }).then(function(){
@@ -1083,7 +1083,14 @@ function cutIn(e,cfg,sp){
   ci.querySelector('b').textContent=cfg.line||MOVE_NAME[cfg.mv]||'';
   void ci.offsetWidth; ci.classList.add('show');
   sfx(function(t){ noise(sfxGain,t,.16,.35,'highpass',3000); osc(sfxGain,'sawtooth',220,880,t,.07,.25); osc(sfxGain,'square',1320,1320,t+.22,.05,.12); });
-  return fw(950*sp).then(function(){ ci.classList.add('out'); return fw(200*sp); }).then(function(){ ci.className=''; ci.innerHTML=''; });
+  // the eye picture stays about twice as long, with its own sound: a slam as the band lands, a low growl under it, fire crackling, a glint
+  if(eyes) sfx(function(t){
+    noise(sfxGain,t,.3,.25,'lowpass',400); osc(sfxGain,'sine',120,38,t,.4,.5);
+    osc(sfxGain,'sawtooth',58,44,t+.1,.16,1.5*sp); osc(sfxGain,'sawtooth',87,62,t+.1,.09,1.5*sp); noise(sfxGain,t+.1,.1,1.5*sp,'lowpass',260);
+    for(var k=0;k<9;k++) noise(sfxGain,t+(.25+Math.random()*1.3)*sp,.07+Math.random()*.07,.04+Math.random()*.05,'bandpass',1800+Math.random()*3500);
+    osc(sfxGain,'sine',1760,2640,t+.5*sp,.07,.35); osc(sfxGain,'triangle',2640,3520,t+.55*sp,.04,.3);
+  });
+  return fw((eyes?1900:950)*sp).then(function(){ ci.classList.add('out'); return fw(200*sp); }).then(function(){ ci.className=''; ci.innerHTML=''; });
 }
 // ② attack pose + effect over the board; apply() runs at the effect's peak
 function boardFx(e,cfg,sp,apply){
@@ -1093,7 +1100,8 @@ function boardFx(e,cfg,sp,apply){
   bx.style.setProperty('--sp',sp); board.style.setProperty('--sp',sp);
   bx.className='show e-'+(cfg.enter||'fade');
   var f=(FX[cfg.fx]||FX.burst)(fxl,e,sp,cfg);
-  return fw(f.impact).then(function(){ try{ apply(); }catch(err){} if(f.onImpact) f.onImpact(); return fw(Math.max(0,f.total-f.impact)); })
+  var hold=art&&!f.own?800*sp:0;   // an attack picture stays up a while longer (an effect with its own timing already allows for it)
+  return fw(f.impact).then(function(){ try{ apply(); }catch(err){} if(f.onImpact) f.onImpact(); return fw(Math.max(0,f.total-f.impact)+hold); })
     .then(function(){ bx.classList.add('out'); return fw(300*sp); })
     .then(function(){ bx.className=''; pose.innerHTML=''; fxl.innerHTML=''; if(f.done) f.done(); });
 }
@@ -1124,10 +1132,10 @@ var FX={
         d.style.setProperty('--rot',(Math.random()*360|0)+'deg'); d.innerHTML=punchSvg(); L.appendChild(d);
         punchSfx(k,k===T.length-1);
         document.body.classList.remove('jolt'); void document.body.offsetWidth; document.body.classList.add('jolt');
-      },(420+k*170)*sp);
+      },(900+k*210)*sp);
     });
     // the gems break as the picture leaves (it covers the board until then)
-    return {impact:1180*sp,total:1230*sp,done:function(){ alive=false; document.body.classList.remove('jolt'); }};
+    return {own:true,impact:1900*sp,total:1950*sp,done:function(){ alive=false; document.body.classList.remove('jolt'); }};
   },
   // おおつなみ：波が上から落ちて盤面を覆う → その間に盤面を入れ替え → 波が下へ抜けて新しい盤面
   tsunami:function(L,e,sp){
