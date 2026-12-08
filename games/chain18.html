@@ -896,9 +896,9 @@ function syncLock(){
 function flvNow(){ return S.fever>0&&!S.over?Math.max(1,S.flv||1):0; }
 function TH(){ return S.nc===3?10:8; }      // chain length that earns one rainbow-convert
 function canUse(k){ return k==='rb'?S.stock>=1:k==='bar'?S.bar>0||S.charge>=COST.bar:S.charge>=COST[k]; }
-// colors a barrier blocks: the chain's gem color; any rainbow in the chain, or fever, blocks every color
+// colors a barrier blocks: the chain's gem color; any rainbow in the chain blocks every color (fever gives no extra cover)
 function barColors(list){
-  if(S.fever>0||list.some(function(g){return g.color===RAINBOW})) return [0,1,2,3,4];
+  if(list.some(function(g){return g.color===RAINBOW})) return [0,1,2,3,4];
   var cs=[]; list.forEach(function(g){ if(g.color!==RAINBOW&&cs.indexOf(g.color)<0) cs.push(g.color); });
   return cs.length?cs:[0,1,2,3,4];
 }
@@ -1661,7 +1661,7 @@ function skillMsg(){
   if(skill==='row') return {k:'row',t:pick?'◀ ▶ どっちにずらす？':'ずらす段のジェムをタップ'};
   if(skill==='col') return {k:'col',t:pick?'▲ ▼ どっちにずらす？':'ずらす列のジェムをタップ'};
   if(S.bar&&chain.length) return {k:'bar',t:'バリア：'+(barColors(chain).length>1?'すべての色':'この色')+'の攻撃を防ぐ'};
-  if(S.bar) return {k:'bar',t:S.fever>0?'バリアON　フィーバー中はすべての色の攻撃を防ぐ':'バリアON　消した色の攻撃を防ぐ（虹入りは全色）'};
+  if(S.bar) return {k:'bar',t:'バリアON　消した色の攻撃を防ぐ（虹入りは全色）'};
   return null;
 }
 function placeMsg(){
