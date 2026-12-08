@@ -3,7 +3,7 @@
 //
 // キャッシュの中身を変えたとき（画像やゲームの追加/更新）は、
 // CACHE_VERSION の値を書き換えてデプロイすること（古いキャッシュを破棄して新しいものに切り替わる）。
-const CACHE_VERSION = 'v170';
+const CACHE_VERSION = 'v171';
 const CACHE_NAME = `oyako-arcade-${CACHE_VERSION}`;
 const FONT_CACHE_NAME = 'oyako-arcade-fonts';
 
@@ -39,6 +39,7 @@ const PRECACHE_URLS = [
   './games/asa-no-konai-mura.html',
   './games/chain18.html',
   './games/bgm/chip-fminor.js',
+  './games/bgm/chain18-house.js',
   './games/img/chain18/bg1.jpg',
   './games/img/chain18/bg2.jpg',
   './games/img/chain18/bg3.jpg',

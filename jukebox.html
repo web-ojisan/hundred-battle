@@ -59,6 +59,7 @@
 
 <script src="sound.js"></script>
 <script src="games/bgm/chip-fminor.js"></script>
+<script src="games/bgm/chain18-house.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -167,6 +168,91 @@ Sound.bgm.list().forEach(id => {
       const p = PH.find(x => x[1] === bgm.p && x[2] === bgm.lv);
       if (phRow) mark(phRow, PH.indexOf(p));
       return { state: '段階：' + (p ? p[0] : ''), time: el };
+    },
+  });
+})();
+
+// ---------- 18パズル ハウス（ウェーブ段階・魔女曲・フィーバー・通し再生・ボイス） ----------
+(function () {
+  const STAGES = ['p0 キック＋ハット', 'p1 ＋ベース・クラップ', 'p2 ＋コード', 'p3 ＋フック'];
+  const LV = ['なし', 'Lv1', 'Lv2', 'Lv3'];
+  // ステージ1回ぶんを想定した流れ [名前, 小節数, p, boss, lv]
+  const SECS = [['ウェーブ1（p0）', 8, 0, false, 0], ['ウェーブ2（p1）', 8, 1, false, 0], ['ウェーブ3（p2）', 8, 2, false, 0],
+                ['ウェーブ4（p3）', 8, 3, false, 0], ['フィーバーLv1', 4, 3, false, 1], ['フィーバーLv2', 4, 3, false, 2],
+                ['フィーバーLv3', 4, 3, false, 3], ['ライザー→魔女戦', 17, 3, true, 0], ['魔女戦フィーバーLv2', 8, 3, true, 2],
+                ['魔女戦フィーバーLv3', 8, 3, true, 3]];
+  const BAR0 = []; let TOTAL = 0; SECS.forEach(s => { BAR0.push(TOTAL); TOTAL += s[1]; });
+  const BARLEN = Chain18House.STEP * 16;
+  const secAt = bar => { for (let i = SECS.length - 1; i >= 0; i--) if (bar >= BAR0[i]) return i; return 0; };
+  let ac = null, bgm = null, mode = null, from = 0, vocal = null;
+  const cur = { p: 0, boss: false, lv: 0 };
+  let rows = {};
+
+  function fresh(onBar) {
+    ac = Sound.ctx(); if (!ac) return false;
+    if (bgm) bgm.stop();
+    const out = ac.createGain(); out.gain.value = .55; out.connect(ac.destination);   // ゲーム内の BGM 音量と同じ
+    bgm = Chain18House.create(ac, out, { want: () => ({ p: cur.p, boss: cur.boss }), level: () => cur.lv, onBar });
+    bgm.setVocal(vocal);
+    return true;
+  }
+  function manual() {   // 手動操作：通し再生中なら止めずにそのまま手動に切り替える
+    if (!bgm || !bgm.playing()) { if (!fresh(null)) return; bgm.start(); }
+    mode = 'manual';   // 通し再生の onBar は mode を見て何もしなくなる
+  }
+  function playSong(i) {
+    mode = 'song'; from = BAR0[i];
+    const s = SECS[i]; Object.assign(cur, { p: s[2], boss: s[3], lv: s[4] });
+    if (!fresh(bar => {
+      if (mode !== 'song') return;
+      const b = bar + from;
+      if (b >= TOTAL) { setTimeout(() => Player.stop(), 0); return; }
+      const s = SECS[secAt(b)]; Object.assign(cur, { p: s[2], boss: s[3], lv: s[4] });
+    })) return;
+    bgm.start();
+  }
+
+  TRACKS.push({
+    id: 'chain18-house', title: '18パズル ハウス', group: '音楽素材（games/bgm/）',
+    meta: '122 BPM Eマイナー ／ ウェーブ曲 Em7|Am7 ＋ 魔女曲 Em9|Cmaj7|Am9|Bm7 ／ games/bgm/chain18-house.js ／ 18パズル',
+    badges: ['段階', 'ボス', 'フィーバー', '通し', 'ボイス'],
+    start() { playSong(0); },
+    stop() { if (bgm) bgm.stop(); bgm = null; mode = null; },
+    controls(box) {
+      const g0 = group('曲', [btn('ウェーブ曲', () => { manual(); cur.boss = false; }),
+                              btn('魔女曲', () => { manual(); cur.boss = true; })]);
+      const g1 = group('段階', STAGES.map((x, i) => btn(x, () => { manual(); cur.boss = false; cur.p = i; })));
+      const g2 = group('フィーバー', LV.map((x, i) => btn(x, () => { manual(); cur.lv = i; })));
+      const g3 = group('通し再生', SECS.map((s, i) => btn(fmt(BAR0[i] * BARLEN) + ' ' + s[0], () => playSong(i))));
+      const f = document.createElement('input'); f.type = 'file'; f.accept = 'audio/*';
+      const fn = document.createElement('span'); fn.className = 'note';
+      f.onchange = () => {
+        const file = f.files && f.files[0]; const a = Sound.ctx(); if (!file || !a) return;
+        fn.textContent = '読み込み中…';
+        file.arrayBuffer().then(buf => new Promise((ok, ng) => a.decodeAudioData(buf, ok, ng)))
+          .then(b => { vocal = b; if (bgm) bgm.setVocal(b); fn.textContent = file.name + '（' + b.duration.toFixed(1) + '秒）を魔女曲の4小節ごとに再生'; })
+          .catch(() => { fn.textContent = '読めませんでした（WAV / MP3 で）'; });
+      };
+      const g4 = group('ボイス', [f]); g4.row.appendChild(fn);
+      const n = document.createElement('p'); n.className = 'note';
+      n.textContent = '曲・段階は次の小節の頭で切り替え（ウェーブ→魔女は1小節ライザーをはさむ）。フィーバーはすぐ反映。手動で触ると通し再生は止まって手動モードに';
+      box.append(g0.el, g1.el, g2.el, n, g3.el, g4.el);
+      rows = { song: g0.row, stage: g1.row, lv: g2.row, sec: g3.row };
+    },
+    status() {
+      if (!bgm || !ac || bgm.startTime == null) return { state: '' };
+      const st = bgm.state();
+      mark(rows.song, cur.boss ? 1 : 0); mark(rows.stage, cur.boss ? -1 : cur.p); mark(rows.lv, cur.lv);
+      const now = st.brk ? 'ライザー' : st.boss ? '魔女曲' : 'ウェーブ曲 ' + STAGES[Math.max(0, st.p)];
+      const fev = cur.lv ? '・フィーバー' + LV[cur.lv] : '';
+      const el = ac.currentTime - bgm.startTime;
+      if (mode === 'song') {
+        const t = el + from * BARLEN, i = secAt(Math.min(Math.floor(t / BARLEN), TOTAL - 1));
+        mark(rows.sec, i);
+        return { state: '通し：' + SECS[i][0] + '（' + now + fev + '）', time: t, total: TOTAL * BARLEN };
+      }
+      mark(rows.sec, -1);
+      return { state: now + fev, time: el };
     },
   });
 })();
