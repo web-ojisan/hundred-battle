@@ -551,6 +551,14 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   text-shadow:0 2px 0 #0d1b26,0 0 6px #0d1b26,2px 0 0 #0d1b26,-2px 0 0 #0d1b26;animation:ciTxt calc(.45s*var(--sp)) ease-out}
 #cutin .txt small{display:block;font-size:clamp(11px,2.2vw,16px);font-weight:800;opacity:.9}
 #cutin .txt b{display:block;font-family:var(--display);font-weight:800;font-size:clamp(18px,4.6vw,40px);line-height:1.15;white-space:pre-line}
+/* a boss with an eye picture (BOSS_ART.eyes): the eyes, levelled, fill a slanted band edged in the boss colour; the words go under it */
+#cutin .eyes{position:absolute;left:-10%;right:-10%;top:12%;height:58%;overflow:hidden;transform:skewY(-7deg);
+  border-top:4px solid currentColor;border-bottom:4px solid currentColor;background:#000;animation:ciBand calc(.26s*var(--sp)) cubic-bezier(.2,1,.3,1)}
+#cutin .eyes img{position:absolute;left:0;top:-22%;width:100%;height:144%;object-fit:cover;object-position:50% 45%;transform:skewY(7deg);
+  animation:ciEyes calc(1.15s*var(--sp)) ease-out both}
+#cutin.art .txt{top:auto;bottom:3%;transform:none;max-width:92%;animation-name:ciTxtB}
+@keyframes ciEyes{from{transform:skewY(7deg) scale(1.25);filter:brightness(2.2)}35%{filter:brightness(1)}to{transform:skewY(7deg) scale(1.04)}}
+@keyframes ciTxtB{0%,30%{opacity:0;transform:translateX(30px)}}
 @keyframes ciIn{from{opacity:0}}
 @keyframes ciOut{to{opacity:0;transform:scale(1.04)}}
 @keyframes ciLines{to{transform:translateX(-26px)}}
@@ -989,10 +997,10 @@ var MOVE_FX={
 };
 /* ボスの絵（ある王だけ）: atk … 盤面に出る攻撃ポーズ（盤面いっぱいに出して、ふちはぼかす） */
 var BOSS_ART={
-  fire:{atk:'img/chain18/fire-atk.webp', body:'img/chain18/fire-boss.webp'}
+  fire:{atk:'img/chain18/fire-atk.webp', body:'img/chain18/fire-boss.webp', eyes:'img/chain18/fire-eyes.webp'}
 };
 // load the pictures up front so the first attack doesn't pop in late
-Object.keys(BOSS_ART).forEach(function(k){ var a=BOSS_ART[k]; if(a.atk) (new Image()).src=a.atk; if(a.body) (new Image()).src=a.body; });
+Object.keys(BOSS_ART).forEach(function(k){ var a=BOSS_ART[k]; if(a.atk) (new Image()).src=a.atk; if(a.body) (new Image()).src=a.body; if(a.eyes) (new Image()).src=a.eyes; });
 var BOSS_FX={
   water:{flood:{line:'おし流せ、、、！'}, crush:{line:'忌まわしいっ'}},
   green:{crush:{line:'大地を崇めぬものよ去れ'}},
@@ -1040,8 +1048,9 @@ function playMoveFx(e,mv,apply){
 function cutIn(e,cfg,sp){
   var ci=$('cutin'), r=enemiesEl.getBoundingClientRect();
   ci.style.left=r.left+'px'; ci.style.top=r.top+'px'; ci.style.width=r.width+'px'; ci.style.height=r.height+'px';
-  ci.style.setProperty('--sp',sp); ci.className='c'+e.color;
-  ci.innerHTML='<div class="lines"></div><div class="band"></div><div class="face">'+BOSS_ANGRY+'</div>'
+  var eyes=(BOSS_ART[e.kit]||{}).eyes;
+  ci.style.setProperty('--sp',sp); ci.className='c'+e.color+(eyes?' art':'');
+  ci.innerHTML='<div class="lines"></div>'+(eyes?'<div class="eyes"><img src="'+eyes+'" alt=""></div>':'<div class="band"></div><div class="face">'+BOSS_ANGRY+'</div>')
     +'<div class="txt"><small></small><b></b></div>';
   ci.querySelector('small').textContent=e.bname+'の '+(MOVE_NAME[cfg.mv]||'');
   ci.querySelector('b').textContent=cfg.line||MOVE_NAME[cfg.mv]||'';
@@ -1584,7 +1593,7 @@ function hintText(n){
   if(n>0) return '3つ以上つなげる';
   var bg=bombGems();
   if(bg.length){ var mn=Math.min.apply(null,bg.map(function(g){return g.bomb})); return '💣 爆弾'+bg.length+'個　あと'+mn+'手で爆発'; }
-  return '敵をタップでねらいを変える';
+  return '';   // 敵をタップでねらいを変えられることは修行ステージで教える
 }
 /* ---------- skill message band ---------- */
 var MSGC={bomb:'#ff6a3d',paint:'var(--pk)',rb:'var(--gold)',bar:'#7fd8ff',swap:'var(--ink)',row:'var(--ink)',col:'var(--ink)'};
