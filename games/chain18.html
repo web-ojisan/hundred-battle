@@ -764,7 +764,7 @@ function angrify(list){ var c=list.filter(function(e){ return !e.boss&&!e.chg&&!
    hit: normal hit (2) / weak: bombs on every gem of the boss's weakness color, fuse 5 / scatter: 2 bombs on each color, fuse 1-5 at random /
    wave: 2 bombs on each other color, fuses 2 / 3 / 4 / erase: removes the biggest same-color group (rainbows stay) /
    rberase: removes every rainbow gem (none on the board: normal hit) /
-   flood: つなみ。ジェムを全部押し流して盤面を入れ替える（爆弾・虹ジェムも流れる。フィーバー中のふたの段は残る） /
+   flood: つなみ。ジェムを全部押し流して盤面を入れ替える（爆弾・虹ジェムも流れる。フィーバー中のふたの段は残る）＋通常攻撃（BOSS_HIT） /
    fruit: ボムの果実（全色2個ずつに爆弾、1〜5手でバラバラに爆発。scatter と同じ） / ora: オラオラ（1手で被弾 ORA_HIT。ボスの色のバリアで防げる） /
    stop: 時よ止まれ（ジェムの約半分が STOP_TURNS 手のあいだ凍って、なぞれない） / fear: 恐れよ（FEAR_TURNS 手のあいだ 18チェインでもフィーバーにならない） /
    crush: 弱点ジェム破壊（ボスの弱点の色のジェムを全部こわす。1個も無ければ攻撃）
@@ -791,7 +791,7 @@ var MOVE_DESC={hit:'プレイヤーを攻撃（被弾2）。ボスの色のバ�
   wave:'弱点以外の色に2個ずつ爆弾。2・3・4手で順に爆発',
   erase:'同じ色でいちばん大きいつながりを消す（虹ジェムは残る）',
   rberase:'虹ジェムを全部消す。虹が無ければ攻撃（被弾2）',
-  flood:'ジェムを全部押し流して盤面を入れ替える（爆弾・虹ジェムも流れる。フィーバー中のふたの段は残る）',
+  flood:'ジェムを全部押し流して盤面を入れ替える（爆弾・虹ジェムも流れる。フィーバー中のふたの段は残る）＋攻撃（被弾2）。ボスの色のバリアで攻撃は防げる',
   fruit:'全色2個ずつに爆弾。1〜5手でバラバラに爆発',
   ora:'1手で被弾'+ORA_HIT+'の連打。ボスの色のバリアで防げる',
   stop:'ジェムの約半分が'+STOP_TURNS+'手のあいだ凍って、なぞれない（となりのジェムを消すと、消えた数だけ早くとける）',
@@ -2142,6 +2142,8 @@ function enemyTurn(){
   return rest();
   function rest(){
   if(plant>=0&&!planted&&!wiped&&!eff){ atk.push(plant); plant=-1; }
+  // つなみ: the wave also hits like a normal attack (BOSS_HIT; the boss-colour barrier blocks it)
+  if(mv==='flood'&&plant>=0) atk.push(plant);
   if(!atk.length&&!boom.hit&&!boom.guard&&plant<0){ updEnemies(); return Promise.resolve(); }
   var blocked=gd?atk.filter(function(i){ return gd.indexOf(S.enemies[i].color)>=0; }):[];
   atk=atk.filter(function(i){ return blocked.indexOf(i)<0; });
@@ -2169,7 +2171,7 @@ function enemyTurn(){
   else if(ora>=0) msg.push('オラオラ！ 被弾+'+ORA_HIT);
   if(plant>=0) msg.push(mv==='stop'?'時が止まった！ 凍ったジェムは'+STOP_TURNS+'手なぞれない':mv==='fear'?'恐れで'+FEAR_TURNS+'手のあいだフィーバーできない！':
     mv==='crush'?'弱点の色のジェム'+wiped+'個をこわされた！':mv==='fruit'?'ボムの果実が'+planted+'個実った！ 1〜5手でバラバラに爆発':mv==='weak'?'弱点の色ぜんぶに爆弾'+planted+'個！ 5手で爆発':mv==='scatter'?'爆弾'+planted+'個をばらまいた！ 1〜5手でバラバラに爆発':
-    mv==='wave'?'爆弾'+planted+'個！ 2・3・4手で順に爆発':mv==='flood'?'つなみで盤面が流された！':mv==='erase'?'いちばん長いつながり'+wiped+'個をけずられた！':'虹ジェム'+wiped+'個を食べられた！');
+    mv==='wave'?'爆弾'+planted+'個！ 2・3・4手で順に爆発':mv==='flood'?'つなみで盤面が流された！'+(atk.indexOf(plant)>=0?' 被弾+'+BOSS_HIT:''):mv==='erase'?'いちばん長いつながり'+wiped+'個をけずられた！':'虹ジェム'+wiped+'個を食べられた！');
   if(total) $('hint').textContent=(boom.hit?'爆弾':'攻撃')+'を受けた（被弾 +'+total+'）';
   if(msg.length) oneMsg(plant>=0||boom.hit?'bomb':'bar',msg.join('　'),plant>=0?1800:1300);
   else if(!total) oneMsg('bar','バリアで攻撃を防いだ！');
