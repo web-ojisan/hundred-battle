@@ -559,6 +559,16 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 
 /* ===== ボスの技の演出：① 敵の表示領域が顔アップのカットイン → ② 盤面に攻撃ポーズ＋エフェクト（技の効果はいちばん強い瞬間に反映）
    長さは --sp 倍（同じバトルで2回目以降の技は短く）。タップで早送り（body.fxfast） */
+/* 修行（チュートリアル）: the demo hand, the skill to press, villagers that don't attack */
+#trhand{position:fixed;left:0;top:0;z-index:40;pointer-events:none;font-size:46px;line-height:1;margin:-4px 0 0 -23px;opacity:0;
+  transition:transform .26s ease-in-out,opacity .2s;filter:drop-shadow(0 2px 4px rgba(0,0,0,.7))}
+#trhand.on{opacity:1}
+#trhand i{position:absolute;left:50%;top:4px;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:4px solid #fff;opacity:0}
+#trhand.tap i{animation:trtap .45s ease-out}
+@keyframes trtap{0%{opacity:1;transform:scale(.25)}100%{opacity:0;transform:scale(1.25)}}
+.sk.trhl:not(:disabled){border-color:var(--gold);animation:trhl 1s ease-in-out infinite}
+@keyframes trhl{50%{box-shadow:0 0 0 3px var(--gold),0 0 18px rgba(255,226,122,.7)}}
+.en.calm .cd{visibility:hidden}
 /* while the cut-in is up the whole enemy stage goes dark (the boss picture and the aim frame reach outside the cut-in's box) */
 #enemies{transition:filter .15s}
 body.cidim #enemies{filter:brightness(.22)}
@@ -759,7 +769,28 @@ var BLOB='<svg viewBox="0 0 100 100">'+BODY+FACE+'</svg>';
 /* monster art per colour (0 火 ひのこ / 1 水 しずく / 2 木 きのこ / 3 光 ほたる石 / 4 闇 こうもり), drawn feet-down in a square;
    wrapped in an svg so the size, bob and dimming rules made for the old blob apply unchanged */
 function isArt(e){ return !!(e.boss&&e.kit&&BOSS_ART[e.kit]&&BOSS_ART[e.kit].body); }
-function MON(e){ if(isArt(e)) return '<img class="bart" src="'+BOSS_ART[e.kit].body+'" alt="">';
+/* 修行の相手: 村人（服の色＝属性）と村長 */
+var VILLAGER='<svg viewBox="0 0 100 100"><g stroke="#0d1b26" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">'
+  +'<path d="M80 30v64" stroke="#8a5a2b" stroke-width="5"/><path d="M72 30h16v12q-8 4-16 0z" fill="#b9c4cc"/>'
+  +'<path d="M40 80v14M60 80v14" stroke-width="9"/><path d="M40 80v13M60 80v13" stroke="#6b4a2a" stroke-width="5"/>'
+  +'<path d="M29 54q21-9 42 0l5 28q-26 8-52 0z" fill="currentColor"/><path d="M26 76q24 6 48 0" fill="none" stroke-width="2.5"/>'
+  +'<path d="M30 58l-9 15M70 58l9 9" stroke-width="10"/><path d="M30 58l-9 15M70 58l9 9" stroke="#f6d2a9" stroke-width="6"/>'
+  +'<circle cx="50" cy="38" r="17" fill="#f6d2a9"/>'
+  +'<path d="M21 31q29-13 58 0q-8 3-12 1q-17-5-34 0q-4 2-12-1z" fill="#e8c26a"/><path d="M33 28q2-19 17-19t17 19q-17-5-34 0z" fill="#f0d184"/></g>'
+  +'<circle cx="43" cy="40" r="2.6" fill="#0d1b26"/><circle cx="57" cy="40" r="2.6" fill="#0d1b26"/><path d="M44 47q6 4 12 0" fill="none" stroke="#0d1b26" stroke-width="2.5" stroke-linecap="round"/>'
+  +'<circle cx="38" cy="45" r="3" fill="#f29a8a" opacity=".7"/><circle cx="62" cy="45" r="3" fill="#f29a8a" opacity=".7"/></svg>';
+var CHIEF='<svg viewBox="0 0 100 100"><g stroke="#0d1b26" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">'
+  +'<path d="M84 22v74" stroke="#8a5a2b" stroke-width="5"/><circle cx="84" cy="18" r="7" fill="#ffe27a"/>'
+  +'<path d="M26 52q24-12 48 0l8 44q-32 5-64 0z" fill="currentColor"/><path d="M50 50v46" fill="none" stroke-width="2.5" opacity=".6"/>'
+  +'<path d="M72 58l11 8" stroke-width="10"/><path d="M72 58l11 8" stroke="#f1c9a0" stroke-width="6"/>'
+  +'<path d="M28 58l-8 18" stroke-width="10"/><path d="M28 58l-8 18" stroke="#f1c9a0" stroke-width="6"/>'
+  +'<circle cx="50" cy="32" r="19" fill="#f1c9a0"/>'
+  +'<path d="M33 38q17 12 34 0q3 26-17 38q-20-12-17-38z" fill="#fff"/>'
+  +'<path d="M31 22q-7 2-8 10M69 22q7 2 8 10" fill="none" stroke="#fff" stroke-width="5"/>'
+  +'<path d="M36 26l11 4M64 26l-11 4" fill="none" stroke="#fff" stroke-width="5"/></g>'
+  +'<path d="M36 26l11 4M64 26l-11 4" fill="none" stroke="#e8eef2" stroke-width="3" stroke-linecap="round"/>'
+  +'<circle cx="42" cy="34" r="2.6" fill="#0d1b26"/><circle cx="58" cy="34" r="2.6" fill="#0d1b26"/><path d="M45 43q5 3 10 0" fill="none" stroke="#0d1b26" stroke-width="2.5" stroke-linecap="round"/></svg>';
+function MON(e){ if(e.chief) return CHIEF; if(e.vil) return VILLAGER; if(isArt(e)) return '<img class="bart" src="'+BOSS_ART[e.kit].body+'" alt="">';
   return e.boss?BOSS:'<svg viewBox="0 0 100 100"><image href="img/chain18/m'+e.color+'.webp" width="100" height="100"/></svg>'; }
 var ANG='<span class="ang"><svg viewBox="0 0 24 24"><g fill="none" stroke-linecap="round"><g stroke="#0d1b26" stroke-width="6"><path d="M9 2.5v3.5a3 3 0 0 1-3 3H2.5"/><path d="M15 2.5v3.5a3 3 0 0 0 3 3h3.5"/><path d="M9 21.5V18a3 3 0 0 0-3-3H2.5"/><path d="M15 21.5V18a3 3 0 0 1 3-3h3.5"/></g><g stroke="#ff4d5e" stroke-width="3.2"><path d="M9 2.5v3.5a3 3 0 0 1-3 3H2.5"/><path d="M15 2.5v3.5a3 3 0 0 0 3 3h3.5"/><path d="M9 21.5V18a3 3 0 0 0-3-3H2.5"/><path d="M15 21.5V18a3 3 0 0 1 3-3h3.5"/></g></g></svg></span>';
 var BOSS='<svg viewBox="0 0 100 100"><polygon points="24,26 12,0 40,16" fill="currentColor"/><polygon points="76,26 88,0 60,16" fill="currentColor"/>'+BODY+FACE+'</svg>';
@@ -812,7 +843,7 @@ var ORA_HIT=4, ORA_GEMS=4, STOP_TURNS=3, STOP_RATE=0.5, FEAR_TURNS=5;
 /* boss scaling: from stage 11 its HP grows a little each stage and its moves come CUT turns sooner (never under 2) */
 var BOSS_TUNE={hp:4, hpGrow:0.05, cut:[[21,2],[11,1]]};
 function bossCut(n){ for(var i=0;i<BOSS_TUNE.cut.length;i++) if(n>=BOSS_TUNE.cut[i][0]) return BOSS_TUNE.cut[i][1]; return 0; }
-var MOVE_ICON={hit:'👊',weak:'💣',scatter:'🎲',wave:'⏳',erase:'✂️',rberase:'🌈',flood:'🌊',fruit:'🍎',ora:'💥',stop:'⏱️',fear:'😱',crush:'🔨'};
+var MOVE_ICON={hit:'👊',weak:'💣',scatter:'🎲',wave:'⏳',erase:'✂️',rberase:'🌈',flood:'🌊',fruit:'🍎',ora:'💥',train:'💣',stop:'⏱️',fear:'😱',crush:'🔨'};
 var MOVE_DESC={hit:'プレイヤーを攻撃（被弾2）。ボスの色のバリアで防げる',
   weak:'弱点の色のジェム全部に爆弾。5手で爆発',
   scatter:'全色2個ずつに爆弾。1〜5手でバラバラに爆発',
@@ -824,9 +855,10 @@ var MOVE_DESC={hit:'プレイヤーを攻撃（被弾2）。ボスの色のバ�
   ora:'1手で被弾'+ORA_HIT+'の連打＋弱点の色のジェムを'+ORA_GEMS+'個こわす。ボスの色のバリアで両方防げる',
   stop:'ジェムの約半分が'+STOP_TURNS+'手のあいだ凍って、なぞれない（となりのジェムを消すと、消えた数だけ早くとける）',
   fear:FEAR_TURNS+'手のあいだ、18チェインでもフィーバーにならない',
+  train:'ジェム3個に爆弾。4手で爆発（なぞって消せば爆発しない）',
   crush:'弱点の色のジェムを全部こわす（1個も無ければ攻撃・被弾2）'};
 var MOVE_NAME={hit:'こうげき',weak:'弱点ボム',scatter:'ばらまきボム',wave:'じかんさボム',erase:'けずり',rberase:'にじくい',flood:'つなみ',
-  fruit:'ボムの果実',ora:'オラオラ',stop:'時よ止まれ',fear:'恐れよ',crush:'弱点こわし'};
+  fruit:'ボムの果実',ora:'オラオラ',train:'ばくだん',stop:'時よ止まれ',fear:'恐れよ',crush:'弱点こわし'};
 /* ボスだけと戦うステージ（デバッグ兼用）: BOSS1〜 は BOSS_ORDER の順。強さは BOSS_RUSH_LV ステージ相当 */
 var BOSS_ORDER=['water','green','fire','dark','light'], BOSS_RUSH_LV=10;
 // stage 1-2: a plain boss that only hits. from stage 3 the boss of its color
@@ -875,7 +907,7 @@ function makeBossStage(bk){
   giveBoss(bo,n,BOSS_ORDER[bk-1]);
   return {nc:pal.length,pal:pal,waves:[[bo]]};
 }
-function stName(){ return S.bk?'BOSS'+S.bk:'ステージ'+S.stage; }
+function stName(){ return S.tr?'修行':S.bk?'BOSS'+S.bk:'ステージ'+S.stage; }
 var FMULT=[1,2,2.5,3];
 function liveRows(){ return S.lock?ROWS-1:ROWS; }   // the bottom row is shut while fever runs
 function showLock(){
@@ -897,7 +929,8 @@ function syncLock(){
 }
 function flvNow(){ return S.fever>0&&!S.over?Math.max(1,S.flv||1):0; }
 function TH(){ return S.nc===3?10:8; }      // chain length that earns one rainbow-convert
-function canUse(k){ return k==='rb'?S.stock>=1:k==='bar'?S.bar>0||S.charge>=COST.bar:S.charge>=COST[k]; }
+function canUse(k){ if(S.tr){ var o=TR[S.wave].only; if(o!=='*'&&(!o||o.indexOf(k)<0)) return false; }
+  return k==='rb'?S.stock>=1:k==='bar'?S.bar>0||S.charge>=COST.bar:S.charge>=COST[k]; }
 // colors a barrier blocks: the chain's gem color; any rainbow in the chain blocks every color (fever gives no extra cover)
 function barColors(list){
   if(list.some(function(g){return g.color===RAINBOW})) return [0,1,2,3,4];
@@ -933,8 +966,8 @@ function buildEnemies(enter){
   var h='';
   S.enemies.forEach(function(e,i){
     var w=WEAK[e.color];
-    h+='<button type="button" class="en c'+e.color+(e.boss?' boss':'')+(e.mob?' mob':'')+(e.angry?' angry':'')+(enter?' enter':'')+'" data-i="'+i+'">'
-      +(e.boss?'<span class="say"></span>':'')
+    h+='<button type="button" class="en c'+e.color+(e.boss?' boss':'')+(e.mob?' mob':'')+(e.angry?' angry':'')+(e.calm?' calm':'')+(enter?' enter':'')+'" data-i="'+i+'">'
+      +(e.boss||e.vil?'<span class="say"></span>':'')
       +'<span class="top"><span class="cd">あと<b></b></span><span class="weak">弱点<i class="c'+w+'">'+SHAPE[w]+'</i></span></span>'
       +(isArt(e)?MON(e):'')+'<span class="blob">'+(isArt(e)?'':MON(e))+(e.chg?'<span class="bolt"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#ffe27a" stroke="#0d1b26" stroke-width="1.6" stroke-linejoin="round"/></svg></span>':'')+(e.angry?ANG:'')+'<span class="lock"><i></i><i></i><i></i><i></i></span></span><span class="shadow"></span>'
       +'<span class="info"><span class="dpv"></span><span class="hp"><b></b>/'+e.maxhp+'</span><span class="bar"><i></i><u></u></span>'+'</span></button>';
@@ -1303,6 +1336,7 @@ function debugFire(e,ix){
   enemyTurn().then(function(){ busy=false; hud(); refresh(); });
 }
 enemiesEl.addEventListener('click',function(e){
+  trStop();
   if(lpFired){ lpFired=false; return; }
   var b=e.target.closest?e.target.closest('.en'):null; if(!b||S.over) return;
   var i=+b.getAttribute('data-i');
@@ -1347,6 +1381,9 @@ function gemsOf(col){
 function plantBombs(e,kind){
   var put=[], wk=WEAK[e.color];
   if(kind==='weak') gemsOf(wk).forEach(function(g){ put.push([g,5,false]); });
+  // 修行の村長: 3 bombs with a long fuse, on gems that already sit in a group (so they can be traced away at once)
+  else if(kind==='train'){ var cand=[]; PAL.forEach(function(col){ cand=cand.concat(gemsOf(col)); });
+    shuffle(cand).filter(function(g){ return groupOf(g).length>=3; }).slice(0,3).forEach(function(g){ put.push([g,4,false]); }); }
   else if(kind==='scatter'||kind==='fruit') PAL.forEach(function(col){ gemsOf(col).slice(0,2).forEach(function(g){ put.push([g,1+(Math.random()*5|0),false]); }); });
   else shuffle(PAL.filter(function(c){ return c!==wk; })).slice(0,3).forEach(function(col,k){
     gemsOf(col).slice(0,2).forEach(function(g){ put.push([g,2+k,false]); });
@@ -1662,6 +1699,7 @@ function hintText(n){
   if(n>=3) return 'あと'+(6-n)+'で虹ジェム';
   if(n>0) return '3つ以上つなげる';
   var bg=bombGems();
+  if(S.tr&&!bg.length&&!S.over) return TR[S.wave].hint||'';
   if(bg.length){ var mn=Math.min.apply(null,bg.map(function(g){return g.bomb})); return '💣 爆弾'+bg.length+'個　あと'+mn+'手で爆発'; }
   return '';   // 敵をタップでねらいを変えられることは修行ステージで教える
 }
@@ -1736,11 +1774,12 @@ function refresh(){
     b.classList.toggle('active',skill===k);
     b.disabled=!!S.over||(!canUse(k)&&skill!==k);
   });
+  ['swap','row','col','bar','paint','rb'].forEach(function(k){ var o=S.tr&&!S.trOk&&TR[S.wave].only; $('sk-'+k).classList.toggle('trhl',!!o&&o!=='*'&&o.indexOf(k)>=0&&!skill&&!S.bar); });
 }
 function hud(){
-  $('stage').textContent=S.bk?'BOSS'+S.bk:S.stage;
-  $('stageN').textContent=S.bk?'BOSS'+S.bk:S.stage; $('stageL').firstChild.nodeValue=S.bk?'':'ステージ';
-  $('stw').style.display=S.bk?'none':''; $('stage').classList.toggle('bk',!!S.bk);
+  $('stage').textContent=S.tr?'修行':S.bk?'BOSS'+S.bk:S.stage;
+  $('stageN').textContent=S.tr?'修行':S.bk?'BOSS'+S.bk:S.stage; $('stageL').firstChild.nodeValue=S.bk||S.tr?'':'ステージ';
+  $('stw').style.display=S.bk||S.tr?'none':''; $('stage').classList.toggle('bk',!!S.bk||!!S.tr);
   $('bossSel').value=S.bk||0;
   $('nextSt').disabled=!!S.bk&&S.bk>=BOSS_ORDER.length;
   $('overB').textContent=S.bk?'次のボスへ':'次のステージへ';
@@ -1749,7 +1788,7 @@ function hud(){
   if(enemiesEl.dataset.bg!==''+bg){ enemiesEl.dataset.bg=bg; enemiesEl.style.setProperty('--bgimg','url(img/chain18/bg'+bg+'.jpg)'); }
   $('hits').innerHTML=S.hits+'<small>/'+MAXHITS+'</small>';
   $('hitsbox').classList.toggle('danger',S.hits>=MAXHITS-2);
-  $('prevSt').disabled=S.bk?S.bk<=1:S.stage<=1;
+  $('prevSt').disabled=S.bk?S.bk<=1:S.stage<=0;
   $('chbar').style.width=(S.charge/MAXCH*100)+'%';
   $('chn').textContent=S.charge+'/'+MAXCH;
   $('stockN').textContent=S.stock+'/1';
@@ -1928,8 +1967,10 @@ $('vfile').addEventListener('change',function(){
 function spend(name){
   S.charge-=COST[name]; skill=null; pick=null; grp=null; busy=true;
   tone(6); setTimeout(function(){tone(9)},70);
+  trEvent(name);
   hud(); refresh();
-  wait(320).then(function(){ ensureMoves(); busy=false; refresh(); });
+  wait(320).then(function(){ ensureMoves(); if(S.tr&&!alive().length) return trGap().then(advance); })
+    .then(function(){ busy=false; hud(); refresh(); trKeep(); });
 }
 /* いろかえ: the same-color gems linked to g the way a chain links them (8 directions), nearest first */
 function groupOf(g){
@@ -2039,7 +2080,7 @@ arrowsEl.addEventListener('pointerdown',function(e){
 });
 Array.prototype.slice.call(document.querySelectorAll('.sk')).forEach(function(b){
   b.addEventListener('click',function(){
-    audio();
+    audio(); trStop();
     if(busy||dragging||S.over) return;
     var k=b.getAttribute('data-skill');
     if(k==='bar'){
@@ -2079,7 +2120,7 @@ function cancelChain(){
   $('hint').textContent='キャンセルしました';
 }
 board.addEventListener('pointerdown',function(e){
-  audio();
+  audio(); trStop();
   if(busy||dragging||S.over) return;
   var g=cellAt(e,false); if(!g) return;
   e.preventDefault();
@@ -2221,6 +2262,7 @@ function enemyTurn(){
   if(!atk.length&&!boom.hit&&!boom.guard&&plant<0){ updEnemies(); return Promise.resolve(); }
   var blocked=gd?atk.filter(function(i){ return gd.indexOf(S.enemies[i].color)>=0; }):[];
   atk=atk.filter(function(i){ return blocked.indexOf(i)<0; });
+  if(blocked.length) trEvent('block');
   var shielded=blocked.length||boom.guard;
   if(shielded) shieldFx(blocked,boom.gems);
   if(plant>=0){
@@ -2235,6 +2277,7 @@ function enemyTurn(){
     atk.forEach(function(i){ anim(i,'atk'); });
     thud();
     var hb=$('hitsbox'); hb.classList.remove('bump'); void hb.offsetWidth; hb.classList.add('bump');
+    if(S.tr) S.hits=Math.min(S.hits,MAXHITS-1);   // 修行ではゲームオーバーにならない
     if(S.hits>=MAXHITS){ S.over='lose'; S.fever=0; S.flv=0; }
   }
   hud();
@@ -2276,12 +2319,13 @@ function resolve(){
     var targets=rbN>0?alive():[S.target], anyWeak=false, anyKo=false, koCh=0;
     targets.forEach(function(i){
       var e=S.enemies[i], h=hitOn(e,st,!!(S.stamp&&S.stamp.open)), dmg=h.dmg, weak=h.weak, resist=h.resist, shut=h.shut;
-      e.hp=Math.max(0,e.hp-dmg);
+      e.hp=Math.max(trFloor(),e.hp-dmg);
       if(weak) anyWeak=true;
       if(e.hp<=0){ anyKo=true; if(e.chg){ koCh+=CHG_KO; zap(i); } }
       floatDmg(i,'-'+dmg+(shut?' 🔒':weak?' 弱点':resist?' 半減':''));
       anim(i,'hit');
     });
+    trEvent('chain',{n:n,weak:anyWeak,tgt:S.target}); if(S.trOk) anyKo=true;
     if(S.stamp&&!heartBoss()) drawStamp();
     hitSfx(anyWeak,rbN>0);
     if(anyKo) setTimeout(koSfx,140);
@@ -2319,26 +2363,158 @@ function resolve(){
     return wait(330);
   }).then(function(){
     ensureMoves();
-    if(!alive().length){
-      if(S.wave<S.waves.length-1){
-        // next wave walks in; board, charge, stock and fever carry over, overkill does not
-        S.wave++; S.enemies=S.waves[S.wave]; S.target=0;
-        buildEnemies(true);
-        var boss=S.enemies.filter(function(e){return e.boss})[0];
-        flash($('banner'),boss?boss.bname:'WAVE '+(S.wave+1));
-        if(boss) bossIntro();
-        if(boss&&boss.heart) heartStart();
-        else if(boss&&boss.cyc.length>1) setTimeout(function(){ oneMsg('bomb',boss.bname+'：'+boss.cyc.map(function(x){return MOVE_ICON[x[0]]+MOVE_NAME[x[0]]}).join(' → ')+' をくり返す（長押しで確認）',2600); },700);
-        tone(5); setTimeout(function(){tone(8)},90);
-        return wait(500);
-      }
-      S.over='win'; S.fever=0; S.flv=0; return;
-    }
-    return enemyTurn();
+    if(!alive().length) return trGap().then(advance);
+    return enemyTurn().then(function(){ if(S.tr&&!alive().length) return trGap().then(advance); });
   }).then(function(){
     busy=false;
-    hud(); refresh();
+    hud(); refresh(); trKeep();
   });
+}
+// every enemy of the wave is down: the next wave walks in (true), or the stage is won (false)
+function waveNext(){
+  if(S.wave<S.waves.length-1){
+    // board, charge, stock and fever carry over, overkill does not
+    S.wave++; S.enemies=S.waves[S.wave]; S.target=0;
+    buildEnemies(true);
+    if(S.tr){ trEnter(); tone(5); setTimeout(function(){tone(8)},90); return true; }
+    var boss=S.enemies.filter(function(e){return e.boss})[0];
+    flash($('banner'),boss?boss.bname:'WAVE '+(S.wave+1));
+    if(boss) bossIntro();
+    if(boss&&boss.heart) heartStart();
+    else if(boss&&boss.cyc.length>1) setTimeout(function(){ oneMsg('bomb',boss.bname+'：'+boss.cyc.map(function(x){return MOVE_ICON[x[0]]+MOVE_NAME[x[0]]}).join(' → ')+' をくり返す（長押しで確認）',2600); },700);
+    tone(5); setTimeout(function(){tone(8)},90);
+    return true;
+  }
+  S.over='win'; S.fever=0; S.flv=0; if(S.tr) trSeen(1); return false;
+}
+function advance(){ if(waveNext()) return wait(500); }
+
+/* ---------- 修行（ステージ0）: 1ウェーブ＝おけいこ1つ。村人がやることを言い、手がやってみせ、できたら村人が「まいった！」 ----------
+   t … 題 / say … 村人のふきだし（sayAt 番目の敵） / hint … ヒント行 / goal … これができたらクリア（それまで村人は倒れない。無ければふつうに倒す）
+   only … 使えるスキル（'*' は全部） / charge … スキルチャージ（keep なら毎手もどす） / fill・runs … 盤面のしこみ（runs は [段,列,長さ,色]）
+   ok() … 盤面がまだおけいこに使えるか（だめなら作り直す） / demo() … 手の動き（{g,trace} なぞる / {g,tap} ジェムをタップ / {el,tap} ボタンや敵をタップ） */
+var TR=[
+  {t:'なぞって けす', say:'おなじ色を 3つ以上\nゆびで なぞるんじゃ', hint:'おなじ色を 3つ以上 なぞろう', goal:'chain', runs:[[4,1,4,1]],
+   demo:function(){ return trTrace(-1,4); }},
+  {t:'ねらいを かえる', say:'わしを タップ！', sayAt:1, hint:'右の村人を タップしてから こうげき', goal:'target',
+   demo:function(){ return (S.target===1?[]:[{el:enemiesEl.children[1],tap:1}]).concat(trTrace(-1,4)||[]); }},
+  {t:'じゃくてんの 色', say:'「弱点」の色で こうげきすると\nダメージが 2ばいじゃ', hint:'村人の上の「弱点」の色を なぞろう', goal:'weak', runs:[[4,1,5,1]],
+   ok:function(){ return !!trPath(1,3); }, demo:function(){ return trTrace(1,5); }},
+  {t:'18チェインで フィーバー', say:'18こ つなぐと フィーバー！\nダメージが どーんと ふえるぞ', hint:'赤を 18こ つなげよう', goal:'c18',
+   fill:[1,2], runs:[[2,0,7,0],[3,0,7,0],[4,0,7,0]],
+   ok:function(){ return trSnake().every(function(g){ return g&&g.color===0; }); },
+   demo:function(){ return trSnake().map(function(g){ return {g:g,trace:1}; }); }},
+  {t:'バリア', say:'🛡️を おしてから 青を けすと\nわしの こうげきを ふせげるぞ', hint:'🛡️を おしてから 青を なぞろう', goal:'block', only:['bar'], charge:7, keep:1, runs:[[4,1,4,1]],
+   ok:function(){ return !!trPath(1,3); }, demo:function(){ return (S.bar?[]:[{el:$('sk-bar'),tap:1}]).concat(trTrace(1,4)||[]); }},
+  {t:'スライド', say:'↔️ ↕️ で ジェムの ならびを\nずらせるぞ', hint:'↔️を おして、ジェム → やじるし', goal:'slide', only:['row','col'], charge:3, keep:1,
+   demo:function(){ var g=grid[3][3]; return [{el:$('sk-row'),tap:1},{g:g,tap:1},{g:g,tap:1,dx:.78}]; }},
+  {t:'いろかえ', say:'🎨で つながった ジェムを\nべつの色に かえられるぞ', hint:'🎨を おして、ジェム → 色を えらぶ', goal:'paint', only:['paint'], charge:8, keep:1,
+   demo:function(){ return [{el:$('sk-paint'),tap:1},{g:grid[3][3],tap:1},{el:$('srow'),tap:1}]; }},
+  {t:'村長と しあげ', say:'さいごは わしが あいてじゃ！\n💣は なぞって けせば ばくはつ せんぞ', hint:'スキルも つかって 村長を たおそう', only:'*', charge:7,
+   demo:function(){ var b=bombGems(), p=null; for(var i=0;i<b.length&&!p;i++) p=trPath(b[i].color,4,b[i]); return p&&p.map(function(g){ return {g:g,trace:1}; }); }}
+];
+function makeTraining(){
+  function V(c,cd){ var e=E(c,60,cd||99); e.vil=1; if(!cd) e.calm=1; return e; }
+  var ch=E(2,360,2,true); ch.chief=1; ch.bname='村長'; ch.cyc=[['train',2],['hit',3]]; ch.ci=0;
+  return {nc:3,pal:[0,1,2],waves:[[V(1)],[V(0),V(2)],[V(0)],[V(2)],[V(1,1)],[V(0)],[V(2)],[ch]]};
+}
+function trSeen(v){ try{ if(v) localStorage.setItem('chain18-tr','1'); return !!localStorage.getItem('chain18-tr'); }catch(e){ return true; } }
+function trFloor(){ return S.tr&&TR[S.wave].goal&&!S.trOk?1:0; }
+function trGap(){ return S.tr?wait(850):Promise.resolve(); }
+function trCells(L){
+  var c=[], r, k;
+  for(r=0;r<ROWS;r++){ c.push([]); for(k=0;k<COLS;k++) c[r].push(L.fill?L.fill[Math.random()*L.fill.length|0]:rnd()); }
+  (L.runs||[]).forEach(function(u){ for(k=0;k<u[2];k++) c[u[0]][u[1]+k]=u[3]; });
+  return c;
+}
+// the 18 gems of the fever lesson: along row 2, back along row 3, on into row 4
+function trSnake(){ var a=[], c; for(c=0;c<COLS;c++) a.push(grid[2][c]); for(c=COLS-1;c>=0;c--) a.push(grid[3][c]); for(c=0;c<4;c++) a.push(grid[4][c]); return a; }
+// a traceable line of len same-colour gems (col -1: any colour), through must if given; null when there is none of 3 or more
+function trPath(col,len,must){
+  var R=liveRows(), best=[];
+  function dfs(p){
+    if(p.length>best.length&&(!must||p.indexOf(must)>=0)) best=p.slice();
+    if(best.length>=len) return true;
+    var l=p[p.length-1];
+    for(var dr=-1;dr<=1;dr++) for(var dc=-1;dc<=1;dc++){
+      var rr=l.r+dr, cc=l.c+dc; if(rr<0||cc<0||rr>=R||cc>=COLS) continue;
+      var g=grid[rr][cc]; if(!g||g.frz||g.color!==l.color||p.indexOf(g)>=0) continue;
+      p.push(g); if(dfs(p)) return true; p.pop();
+    }
+    return false;
+  }
+  for(var r=0;r<R&&best.length<len;r++) for(var c=0;c<COLS&&best.length<len;c++){
+    var g=grid[r][c]; if(g&&!g.frz&&g.color!==RAINBOW&&(col<0||g.color===col)&&(!must||g.color===must.color)) dfs([g]);
+  }
+  return best.length>=3?best:null;
+}
+function trTrace(col,len){ var p=trPath(col,len); return p&&p.map(function(g){ return {g:g,trace:1}; }); }
+// a lesson starts: its own board and charge, nothing carried over
+function trEnter(){
+  var L=TR[S.wave];
+  S.trOk=false; S.hits=0; S.charge=L.charge||0; S.bar=0; S.stock=0; S.fever=0; S.flv=0; S.seal=0; S.guard=null; S.lock=false;
+  skill=null; pick=null; grp=null; chain=[];
+  build(trCells(L)); newQueue(null); hud(); refresh();
+  flash($('banner'),L.t);
+  trSay(); trArm(1500);
+}
+function trSay(){
+  if(!S.tr||S.over) return;
+  var L=TR[S.wave], i=L.sayAt||0, el=enemiesEl.children[i], b=el&&el.querySelector('.say');
+  if(b&&!b.classList.contains('on')&&S.enemies[i].hp>0&&!S.trOk) say(i,L.say,0);
+}
+// something the lessons watch for happened: 'chain' {n,weak,tgt} / 'block' / a skill's name
+function trEvent(k,d){
+  if(!S.tr||S.trOk) return;
+  var g=TR[S.wave].goal, c=k==='chain';
+  var ok=g==='chain'?c:g==='target'?c&&d.tgt===1:g==='weak'?c&&d.weak:g==='c18'?c&&d.n>=18:g==='block'?k==='block':g==='slide'?k==='row'||k==='col':g==='paint'?k==='paint':false;
+  if(!ok) return;
+  S.trOk=true;
+  S.enemies.forEach(function(e,i){
+    if(e.hp<=0) return; e.hp=0;
+    setTimeout(function(){ floatDmg(i,'まいった！'); if(!c){ anim(i,'hit'); koSfx(); } },c?350:150);
+  });
+  updEnemies();
+}
+// after each move: put the lesson's charge back, re-stage a board the lesson can no longer use, show the bubble and the hand again
+function trKeep(){
+  if(!S.tr||S.over) return;
+  var L=TR[S.wave];
+  if(!S.trOk){
+    if(L.keep&&!S.bar&&S.charge<L.charge) S.charge=L.charge;
+    if(L.ok&&!L.ok()){ build(trCells(L)); newQueue(null); }
+    hud(); refresh();
+  }
+  trSay(); trArm(4500);
+}
+/* the hand that shows what to do. It only points: tracing fills the chain for show and never resolves it. Any touch stops it */
+var trT=[], trIdle=0, trOwn=false, trHand=document.createElement('div');
+trHand.id='trhand'; trHand.innerHTML='👆<i></i>'; document.body.appendChild(trHand);
+function trStop(){
+  trT.forEach(clearTimeout); trT=[]; trHand.className='';
+  if(trOwn){ trOwn=false; chain=[]; refresh(); }
+  if(S.tr&&!S.over) trArm(7000);
+}
+function trArm(ms){ clearTimeout(trIdle); trIdle=setTimeout(trDemo,ms); }
+function trDemo(){
+  if(!S.tr||S.over) return;
+  if(busy||dragging||skill||grp||S.trOk||document.hidden||document.querySelector('#pauseOverlay.show,#bossinfo.show')){ trArm(2500); return; }
+  var steps=TR[S.wave].demo();
+  if(!steps||!steps.length){ trArm(4000); return; }
+  trStop(); clearTimeout(trIdle);
+  var t=0, prev=false;
+  steps.forEach(function(st){
+    t+=prev&&st.trace?190:620; prev=!!st.trace;
+    trT.push(setTimeout(function(){
+      var r, x, y;
+      if(st.g){ r=board.getBoundingClientRect(); x=r.left+gx(st.g)+(st.dx||0)*cell; y=r.top+gy(st.g); }
+      else { r=st.el.getBoundingClientRect(); x=r.left+r.width/2; y=r.top+r.height/2; }
+      trHand.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)'; trHand.classList.add('on');
+      if(st.trace){ trOwn=true; chain.push(st.g); refresh(); }
+      if(st.tap) trT.push(setTimeout(function(){ trHand.classList.remove('tap'); void trHand.offsetWidth; trHand.classList.add('tap'); },280));
+    },t));
+  });
+  trT.push(setTimeout(function(){ trT=[]; trHand.className=''; if(trOwn){ trOwn=false; chain=[]; refresh(); } trArm(6000); },t+1000));
 }
 
 /* ---------- stage flow ---------- */
@@ -2348,20 +2524,23 @@ function heartStart(){
   setTimeout(function(){ if(heartBoss()&&!S.stamp.open) oneMsg('rb','なぞるまでダメージ1/4。なぞると3手のあいだ全部通る',2600); },3400);
 }
 function startStage(n,bk){
-  var d=bk?makeBossStage(bk):makeStage(n);
+  trStop(); clearTimeout(trIdle);
+  var tr=!bk&&n===0, d=bk?makeBossStage(bk):tr?makeTraining():makeStage(n);
   if(bk) n=BOSS_RUSH_LV; else lastStage=n;
+  if(!tr) trSeen(1);
   PAL=d.pal; NC=PAL.length;
   S={stage:n,nc:d.nc,pal:d.pal,waves:d.waves,wave:0,enemies:d.waves[0],target:0,hits:0,whits:d.waves.map(function(){return 0}),
-     used:0,fever:0,flv:0,best:0,c18:0,charge:7,stock:0,bar:0,seal:0,over:null,bk:bk||0};
+     used:0,fever:0,flv:0,best:0,c18:0,charge:7,stock:0,bar:0,seal:0,over:null,bk:bk||0,tr:tr?1:0};
   setMarks();
   chain=[]; dragging=false; skill=null; pick=null; grp=null; busy=false;
   build(null); newQueue(null); buildEnemies(); hud(); refresh();
+  if(tr) trEnter();
   if(bk){ flash($('banner'),S.enemies[0].bname); bossIntro(); if(S.enemies[0].heart) heartStart(); }
 }
 var lastStage=1;   // the normal stage to go back to when leaving boss mode
 function goStage(d){
   if(S.bk){ var k=S.bk+d; if(k>=1&&k<=BOSS_ORDER.length) startStage(0,k); }
-  else if(S.stage+d>=1) startStage(S.stage+d);
+  else if(S.stage+d>=0) startStage(S.stage+d);
 }
 $('overB').addEventListener('click',function(){ audio(); goStage(1); });
 $('overR').addEventListener('click',function(){ audio(); goStage(0); });
@@ -2395,9 +2574,9 @@ function start(d){
     build(d.cells);
     (d.bombs||[]).forEach(function(b){ var g=grid[b[0]]&&grid[b[0]][b[1]]; if(g&&g.color!==RAINBOW){ g.bomb=b[2]; g.bcol=b[3]; g.nod=!!b[4]; drawBomb(g); } });
     (d.frz||[]).forEach(function(f){ var g=grid[f[0]]&&grid[f[0]][f[1]]; if(g){ g.frz=f[2]; drawFrz(g); } });
-    newQueue(d.queue); buildEnemies(); hud(); refresh();
+    newQueue(d.queue); buildEnemies(); hud(); refresh(); if(S.tr){ trSay(); trArm(1200); }
   }else{
-    startStage(d&&d.S&&d.S.stage>0?d.S.stage:1);
+    startStage(d&&d.S&&d.S.stage>0?d.S.stage:trSeen()?1:0);   // first visit: the training comes first
   }
   requestAnimationFrame(layout);
 }
