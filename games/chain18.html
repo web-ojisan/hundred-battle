@@ -50,7 +50,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .c0{color:var(--g0)}.c1{color:var(--g1)}.c2{color:var(--g2)}.c3{color:var(--g3)}.c4{color:var(--g4)}.c5{color:#fff}
 
 /* enemy stage: monsters stand on a floor; sized from the stage box via container units */
-#enemies{display:flex;gap:4px;align-items:stretch;height:clamp(92px,40vh - 200px,260px);padding:4px 6px 6px;border-radius:14px;
+#enemies{display:flex;gap:4px;align-items:stretch;height:clamp(110px,40vh - 180px,280px);padding:4px 6px 6px;border-radius:14px;
   background:linear-gradient(to top,rgba(255,255,255,.035) 0 34px,transparent 34px),radial-gradient(ellipse 80% 60% at 50% 100%,#1c3a50,transparent 75%)}
 /* stage backdrop: one picture per 10 stages (set by hud()); darkened at the top and bottom so the counters and HP stay readable */
 #enemies[data-bg]{background:linear-gradient(to bottom,rgba(13,27,38,.6),rgba(13,27,38,.2) 30%,rgba(13,27,38,.3) 62%,rgba(13,27,38,.78)),var(--bgimg) 50% 68%/cover no-repeat;
@@ -152,6 +152,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .waverow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);white-space:nowrap;min-height:18px}
 .waverow b{font-family:var(--display);font-weight:800;font-size:13px;color:var(--ink);margin:0 2px}
 .nextw{display:flex;align-items:center;gap:4px}
+.hintrow{display:none}
 .nb{width:16px;height:16px;display:block}
 .nb.boss{width:22px;height:22px}
 .nb svg{display:block;width:100%;height:100%;overflow:visible}
@@ -465,14 +466,15 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
    The board's cell size is fixed from the width here; layout() reads it back from .boardwrap. */
 @media (orientation:portrait) and (min-width:600px){
   .app{max-width:none;display:grid;column-gap:10px;row-gap:8px;--side:84px;
-    --cell:min((100vw - 32px - 2 * var(--side) - 20px) / 7,(100vh - 330px) / 8);
+    --cell:min((100vw - 32px - 2 * var(--side) - 20px) / 7,(100vh - 330px) / 8,(62vh - 140px) / 8);
     grid-template-columns:var(--side) minmax(0,1fr) var(--side);
-    grid-template-rows:auto minmax(0,1fr) auto auto auto;
-    grid-template-areas:"h h h" "en en en" "wv wv wv" ". pv ." "ga bd sk"}
+    grid-template-rows:auto auto minmax(0,1fr) auto auto auto;
+    grid-template-areas:"h h h" "wv wv wv" "en en en" "hr hr hr" ". pv ." "ga bd sk"}
   header{grid-area:h}#enemies{grid-area:en;height:auto;max-height:none;min-height:0}
   .waverow{grid-area:wv}.prevwrap{grid-area:pv}
   .boardwrap{grid-area:bd;height:calc(var(--cell) * 8)}
-  .waverow #hint{flex:1;text-align:center;font-size:13px;padding:0;min-height:0;overflow:hidden;text-overflow:ellipsis}
+  .hintrow{grid-area:hr;display:block}
+  .hintrow #hint{text-align:center;font-size:13px;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .gauge{grid-area:ga;align-items:center;gap:8px}
   .gauge .top,.gauge .side{display:contents}
   .count{font-size:40px;text-align:center}
@@ -493,8 +495,8 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 }
 @media (orientation:landscape) and (min-width:700px){
   .app{max-width:1280px;display:grid;column-gap:24px;row-gap:8px;
-    grid-template-columns:minmax(300px,1fr) minmax(0,1.6fr);grid-template-rows:auto minmax(0,1fr) auto auto auto;
-    grid-template-areas:"h pv" "en bd" "wv bd" "ga bd" "sk bd"}
+    grid-template-columns:minmax(300px,1fr) minmax(0,1.6fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;
+    grid-template-areas:"h pv" "wv bd" "en bd" "ga bd" "sk bd"}
   header{grid-area:h}#enemies{grid-area:en;height:auto;max-height:none;min-height:0}
   .waverow{grid-area:wv}.gauge{grid-area:ga}.prevwrap{grid-area:pv}.boardwrap{grid-area:bd}.skills{grid-area:sk}
 }
@@ -584,11 +586,12 @@ body.fxfast #cutin,body.fxfast #cutin *,body.fxfast #bossfx,body.fxfast #bossfx 
     </div>
   </header>
 
-  <section id="enemies" aria-label="敵"></section>
   <section class="waverow">
     <span>ウェーブ<b id="waveN">1</b>/ <span id="waveT">3</span></span>
     <span class="nextw"><span>つぎの敵</span><span class="nextw" id="nextw"></span></span>
   </section>
+  <section id="enemies" aria-label="敵"></section>
+  <section class="hintrow" id="hintrow"></section>
 
   <section class="gauge">
     <div class="top">
@@ -1309,9 +1312,9 @@ function place(g,r,c,instant){
 }
 var TABLET_TATE=window.matchMedia('(orientation:portrait) and (min-width:600px)');
 function layout(){
-  // tablet portrait shows the hint in the wave row (the side columns are too narrow for it)
-  var hint=$('hint'), wr=document.querySelector('.waverow');
-  if(TABLET_TATE.matches){ if(hint.parentNode!==wr) wr.insertBefore(hint,wr.children[1]); }
+  // tablet portrait shows the hint in its own row under the enemy stage (the side columns are too narrow for it)
+  var hint=$('hint'), wr=$('hintrow');
+  if(TABLET_TATE.matches){ if(hint.parentNode!==wr) wr.appendChild(hint); }
   else if(hint.parentNode!==document.querySelector('.gauge .side')) document.querySelector('.gauge .side').appendChild(hint);
   var w=wrap.clientWidth, h=wrap.clientHeight;
   var byW=w/COLS, byH=h>200?h/ROWS:byW;
