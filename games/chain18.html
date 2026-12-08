@@ -79,6 +79,17 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .en .blob svg{display:block;overflow:visible;width:var(--s);height:var(--s);
   transform-origin:50% 100%;animation:bob 2.6s ease-in-out infinite}
 .en.boss .blob svg{animation-duration:3.4s}
+/* a boss drawn as a picture (BOSS_ART.body): a tall rectangle hung from the top of its box, running out past the stage's
+   bottom edge so it sinks behind the gauge, the next gems and the board (they're positioned later, so they paint over it) */
+.en .bart{position:absolute;top:2px;left:0;right:0;margin:0 auto;display:block;height:min(100cqh * var(--bh,1.6),115cqw / .874);width:auto;max-width:none;
+  transform-origin:50% 100%;animation:bob 3.4s ease-in-out infinite;pointer-events:none;
+  filter:drop-shadow(0 0 2px #0d1b26) drop-shadow(0 4px 10px rgba(0,0,0,.55))}
+.en.soon .bart{animation:tremble .18s linear infinite}
+.en:has(.bart) .shadow{visibility:hidden}
+.en:has(.bart) .top{position:relative;z-index:1}
+.gauge,.prevwrap,.hintrow,.skills{position:relative}
+.nb img.bart{position:static;height:100%;animation:none;filter:none}
+.nb img{display:block;width:100%;height:100%;object-fit:contain}
 .en:nth-child(2) .blob svg{animation-delay:-.9s}.en:nth-child(3) .blob svg{animation-delay:-1.7s}
 .en:nth-child(4) .blob svg{animation-delay:-.4s}.en:nth-child(5) .blob svg{animation-delay:-2.1s}
 /* swarm wave: 5 small mobs in a row; the weak label drops its text to fit */
@@ -499,6 +510,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   .segs i{flex:1;width:65%;height:auto}
   .segs i.mark{width:100%}
   .skills{grid-area:sk;gap:10px}
+  .en .bart{--bh:1.45}
   .skills .hits{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px}
   .skills .hits b{margin:0;font-size:24px}
   .charge{flex-direction:column;align-items:stretch;text-align:center;gap:4px}
@@ -515,7 +527,8 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
     grid-template-columns:minmax(300px,1fr) minmax(0,1.6fr);grid-template-rows:auto minmax(0,1fr) auto auto;
     grid-template-areas:"en pv" "en bd" "ga bd" "sk bd"}
   #enemies{grid-area:en;height:auto;max-height:none;min-height:0}
-  .waverow{grid-area:en;align-self:start;margin:0}.gauge{grid-area:ga}.prevwrap{grid-area:pv}.boardwrap{grid-area:bd}.skills{grid-area:sk}
+  .waverow{grid-area:en;align-self:start;margin:0}
+  .en .bart{--bh:1.02}.gauge{grid-area:ga}.prevwrap{grid-area:pv}.boardwrap{grid-area:bd}.skills{grid-area:sk}
 }
 @media (prefers-reduced-motion:reduce){
   .en .blob svg{animation:none}
@@ -707,7 +720,9 @@ var BODY='<path d="M50 10c26 0 40 20 40 43 0 25-16 39-40 39S10 78 10 53C10 30 24
 var BLOB='<svg viewBox="0 0 100 100">'+BODY+FACE+'</svg>';
 /* monster art per colour (0 火 ひのこ / 1 水 しずく / 2 木 きのこ / 3 光 ほたる石 / 4 闇 こうもり), drawn feet-down in a square;
    wrapped in an svg so the size, bob and dimming rules made for the old blob apply unchanged */
-function MON(e){ return e.boss?BOSS:'<svg viewBox="0 0 100 100"><image href="img/chain18/m'+e.color+'.webp" width="100" height="100"/></svg>'; }
+function isArt(e){ return !!(e.boss&&e.kit&&BOSS_ART[e.kit]&&BOSS_ART[e.kit].body); }
+function MON(e){ if(isArt(e)) return '<img class="bart" src="'+BOSS_ART[e.kit].body+'" alt="">';
+  return e.boss?BOSS:'<svg viewBox="0 0 100 100"><image href="img/chain18/m'+e.color+'.webp" width="100" height="100"/></svg>'; }
 var ANG='<span class="ang"><svg viewBox="0 0 24 24"><g fill="none" stroke-linecap="round"><g stroke="#0d1b26" stroke-width="6"><path d="M9 2.5v3.5a3 3 0 0 1-3 3H2.5"/><path d="M15 2.5v3.5a3 3 0 0 0 3 3h3.5"/><path d="M9 21.5V18a3 3 0 0 0-3-3H2.5"/><path d="M15 21.5V18a3 3 0 0 1 3-3h3.5"/></g><g stroke="#ff4d5e" stroke-width="3.2"><path d="M9 2.5v3.5a3 3 0 0 1-3 3H2.5"/><path d="M15 2.5v3.5a3 3 0 0 0 3 3h3.5"/><path d="M9 21.5V18a3 3 0 0 0-3-3H2.5"/><path d="M15 21.5V18a3 3 0 0 1 3-3h3.5"/></g></g></svg></span>';
 var BOSS='<svg viewBox="0 0 100 100"><polygon points="24,26 12,0 40,16" fill="currentColor"/><polygon points="76,26 88,0 60,16" fill="currentColor"/>'+BODY+FACE+'</svg>';
 
@@ -884,7 +899,7 @@ function buildEnemies(enter){
     h+='<button type="button" class="en c'+e.color+(e.boss?' boss':'')+(e.mob?' mob':'')+(e.angry?' angry':'')+(enter?' enter':'')+'" data-i="'+i+'">'
       +(e.boss?'<span class="say"></span>':'')
       +'<span class="top"><span class="cd">あと<b></b></span><span class="weak">弱点<i class="c'+w+'">'+SHAPE[w]+'</i></span></span>'
-      +'<span class="blob">'+MON(e)+(e.chg?'<span class="bolt"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#ffe27a" stroke="#0d1b26" stroke-width="1.6" stroke-linejoin="round"/></svg></span>':'')+(e.angry?ANG:'')+'<span class="lock"><i></i><i></i><i></i><i></i></span></span><span class="shadow"></span>'
+      +(isArt(e)?MON(e):'')+'<span class="blob">'+(isArt(e)?'':MON(e))+(e.chg?'<span class="bolt"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#ffe27a" stroke="#0d1b26" stroke-width="1.6" stroke-linejoin="round"/></svg></span>':'')+(e.angry?ANG:'')+'<span class="lock"><i></i><i></i><i></i><i></i></span></span><span class="shadow"></span>'
       +'<span class="info"><span class="dpv"></span><span class="hp"><b></b>/'+e.maxhp+'</span><span class="bar"><i></i><u></u></span>'+'</span></button>';
   });
   enemiesEl.innerHTML=h; lastTgt=-1; drawStamp();
@@ -974,10 +989,10 @@ var MOVE_FX={
 };
 /* ボスの絵（ある王だけ）: atk … 盤面に出る攻撃ポーズ（盤面いっぱいに出して、ふちはぼかす） */
 var BOSS_ART={
-  fire:{atk:'img/chain18/fire-atk.webp'}
+  fire:{atk:'img/chain18/fire-atk.webp', body:'img/chain18/fire-boss.webp'}
 };
 // load the pictures up front so the first attack doesn't pop in late
-Object.keys(BOSS_ART).forEach(function(k){ var a=BOSS_ART[k]; if(a.atk) (new Image()).src=a.atk; });
+Object.keys(BOSS_ART).forEach(function(k){ var a=BOSS_ART[k]; if(a.atk) (new Image()).src=a.atk; if(a.body) (new Image()).src=a.body; });
 var BOSS_FX={
   water:{flood:{line:'おし流せ、、、！'}, crush:{line:'忌まわしいっ'}},
   green:{crush:{line:'大地を崇めぬものよ去れ'}},
