@@ -69,6 +69,10 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   border:0;background:none;border-radius:12px;position:relative;container-type:size;font-weight:500;transition:opacity .3s;--s:min(78cqw,(100cqh - 48px)*.8,240px)}
 .en:active{background:none}
 .en.boss{flex:1.6;--s:min(92cqw,100cqh - 48px,320px)}
+/* boss alone: the strip on top only uses its two ends, so the boss grows up into the free middle */
+#enemies:has(.en.boss){padding-top:4px}
+#enemies:has(.en.boss) .en.boss{--s:min(92cqw,100cqh - 44px,440px)}
+#enemies:has(.en.boss) .en .say{top:calc(var(--wvh) + 2px);max-height:calc(100% - var(--wvh) - 24px)}
 .en.dead{opacity:.12;pointer-events:none}
 .en .top{display:flex;align-items:center;gap:6px;height:16px}
 .en .blob{flex:none;height:var(--s);width:100%;display:flex;align-items:flex-end;justify-content:center}
@@ -160,6 +164,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .waverow{position:relative;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:8px;height:var(--wvh);margin-bottom:calc(-8px - var(--wvh));
   padding:0 4px 0 10px;font-size:11px;color:var(--ink);white-space:nowrap;text-shadow:0 1px 2px #0d1b26,0 0 4px #0d1b26;pointer-events:none}
 .waverow .wright{display:flex;align-items:center;gap:8px}
+.waverow .nextw.last>span:first-child{display:none}
+.waverow.bosswave .wv,.waverow.bosswave .nextw{display:none}
 .waverow .nav{pointer-events:auto;width:30px;height:30px;font-size:12px;background:rgba(13,27,38,.55);text-shadow:none}
 .waverow b{font-family:var(--display);font-weight:800;font-size:13px;color:var(--ink);margin:0 2px}
 .nextw{display:flex;align-items:center;gap:4px}
@@ -597,7 +603,7 @@ body.fxfast #cutin,body.fxfast #cutin *,body.fxfast #bossfx,body.fxfast #bossfx 
 
 
   <section class="waverow">
-    <span><span id="stageL">ステージ<b id="stageN">1</b></span>　ウェーブ<b id="waveN">1</b>/ <span id="waveT">3</span></span>
+    <span><span id="stageL">ステージ<b id="stageN">1</b></span><span class="wv">　ウェーブ<b id="waveN">1</b>/ <span id="waveT">3</span></span></span>
     <span class="wright"><span class="nextw"><span>つぎの敵</span><span class="nextw" id="nextw"></span></span>
       <button class="nav" id="pauseTrigger" type="button" aria-label="一時停止・せってい">⏸</button></span>
   </section>
@@ -759,7 +765,7 @@ var MOVE_DESC={hit:'プレイヤーを攻撃（被弾2）。ボスの色のバ�
   flood:'ジェムを全部押し流して盤面を入れ替える（爆弾・虹ジェムも流れる。フィーバー中のふたの段は残る）',
   fruit:'全色2個ずつに爆弾。1〜5手でバラバラに爆発',
   ora:'1手で被弾'+ORA_HIT+'の連打。ボスの色のバリアで防げる',
-  stop:'ジェムの約半分が'+STOP_TURNS+'手のあいだ凍って、なぞれない',
+  stop:'ジェムの約半分が'+STOP_TURNS+'手のあいだ凍って、なぞれない（となりのジェムを消すと、消えた数だけ早くとける）',
   fear:FEAR_TURNS+'手のあいだ、18チェインでもフィーバーにならない',
   crush:'弱点の色のジェムを全部こわす（1個も無ければ攻撃・被弾2）'};
 var MOVE_NAME={hit:'こうげき',weak:'弱点ボム',scatter:'ばらまきボム',wave:'じかんさボム',erase:'けずり',rberase:'にじくい',flood:'つなみ',
@@ -861,7 +867,11 @@ function updWave(){
   var nx=S.waves[S.wave+1];
   $('nextw').innerHTML=nx?nx.map(function(e){
     return '<span class="nb c'+e.color+(e.boss?' boss':'')+(e.chg?' chg':'')+'">'+MON(e)+(e.angry?ANG:'')+'</span>';
-  }).join(''):'<span>なし（これが最後）</span>';
+  }).join(''):'<span>ラスト！</span>';
+  // last wave: just "ラスト！" so the strip keeps its middle free for the boss's counter
+  $('nextw').parentNode.classList.toggle('last',!nx);
+  // boss wave (always the last one): only the stage number and ⏸, the whole middle is the boss's
+  document.querySelector('.waverow').classList.toggle('bosswave',S.waves[S.wave].some(function(e){ return e.boss; }));
 }
 function buildEnemies(enter){
   var h='';
@@ -1296,6 +1306,20 @@ function freeze(){
 function tickFrz(){
   var n=0;
   frzGems().forEach(function(g){ g.frz--; drawFrz(g); if(!g.frz){ n++; g.el.classList.remove('born'); void g.el.offsetWidth; g.el.classList.add('born'); } });
+  if(n&&!frzGems().length) setTimeout(function(){ oneMsg('rb','時がうごきだした！',1000); },200);
+}
+// 時よ止まれ: a frozen gem loses 1 count for each of its 4 neighbours the chain cleared (2 sides: -2, 3 sides: -3)
+function thawNext(list){
+  var gone={}, n=0;
+  list.forEach(function(g){ gone[g.r*COLS+g.c]=1; });
+  frzGems().forEach(function(g){
+    var k=0;
+    [[-1,0],[1,0],[0,-1],[0,1]].forEach(function(d){ var r=g.r+d[0], c=g.c+d[1]; if(r>=0&&r<ROWS&&c>=0&&c<COLS&&gone[r*COLS+c]) k++; });
+    if(!k) return;
+    g.frz=Math.max(0,g.frz-k); drawFrz(g);
+    if(!g.frz) n++;
+    g.el.classList.remove('born'); void g.el.offsetWidth; g.el.classList.add('born');
+  });
   if(n&&!frzGems().length) setTimeout(function(){ oneMsg('rb','時がうごきだした！',1000); },200);
 }
 function rbGems(){
@@ -1955,7 +1979,7 @@ board.addEventListener('pointerdown',function(e){
   var g=cellAt(e,false); if(!g) return;
   e.preventDefault();
   if(skill){ useSkill(g); return; }
-  if(g.frz){ oneMsg('bomb','⏱️ 凍ったジェムはなぞれない（あと'+g.frz+'手）',1000); return; }
+  if(g.frz){ oneMsg('bomb','⏱️ 凍ったジェムはなぞれない（あと'+g.frz+'手・となりを消すと早くとける）',1400); return; }
   try{board.setPointerCapture(e.pointerId)}catch(err){}
   dragging=true; chain=[g]; finger=boardXY(e); tone(1); refresh();
 });
@@ -2133,6 +2157,7 @@ function resolve(){
   return wait(n*STEP+230).then(function(){
     var defused=list.filter(function(g){ return g.bomb; }).length;
     list.forEach(function(g){ grid[g.r][g.c]=null; g.el.remove(); });
+    thawNext(list);
     if(defused) oneMsg('bomb','爆弾を'+defused+'個解除！'+(bombGems().length?'':'　ぜんぶ解除'),1000);
 
     // damage: 10 per gem, doubled on weakness, halved when resisted; longer chains and merged rainbow gems multiply it
