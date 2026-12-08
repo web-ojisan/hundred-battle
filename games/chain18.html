@@ -256,7 +256,7 @@ body.skill #board{box-shadow:0 0 0 2px var(--ink)}
 .rbcut{position:absolute;inset:0}
 .gem{position:absolute;left:0;top:0;width:var(--cell);height:var(--cell);z-index:2;
   transition:transform .3s cubic-bezier(.3,1.25,.5,1);will-change:transform;pointer-events:none}
-.gem .in{position:absolute;inset:9%;transition:transform .12s,opacity .15s,filter .15s}
+.gem .in{position:absolute;inset:4%;transition:transform .12s,opacity .15s,filter .15s}
 .gem svg{display:block;width:100%;height:100%;overflow:visible}
 .rb{width:100%;height:100%;border-radius:50%;
   background:conic-gradient(var(--g0),var(--g3),var(--g2),var(--g1),var(--g4),var(--g0));
@@ -503,7 +503,8 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
      height so the board always sits on the bottom; the enemy stage runs down through the hint row to just above the next gems */
   .app{max-width:none;display:grid;column-gap:0;row-gap:8px;--side:72px;--wvh:40px;
     --cell:min((100vw - 32px - 2 * var(--side) - 20px) / 7,(100vh - 330px) / 8,(62vh - 140px) / 8);
-    grid-template-columns:minmax(0,1fr) var(--side) 10px calc(var(--cell) * 7) 10px var(--side) minmax(0,1fr);
+    --sw:clamp(var(--side),(100vw - 52px - var(--cell) * 7) / 2,156px);
+    grid-template-columns:minmax(0,1fr) var(--sw) 10px calc(var(--cell) * 7) 10px var(--sw) minmax(0,1fr);
     grid-template-rows:minmax(0,1fr) auto auto calc(var(--cell) * 8);
     grid-template-areas:"en en en en en en en" "hr hr hr hr hr hr hr" ". . . pv . . ." ". ga . bd . sk ."}
   #enemies{grid-area:1 / 1 / 3 / -1;height:auto;max-height:none;min-height:0;padding-bottom:30px}
@@ -511,25 +512,34 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   .boardwrap{grid-area:bd;height:calc(var(--cell) * 8)}
   .hintrow{grid-area:hr;display:block;align-self:end;padding-bottom:4px}
   .hintrow #hint{text-align:center;font-size:13px;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* the two side columns widen into the spare width beside the board (--sw; the cell size still assumes the narrow --side,
+     so the board never shrinks for them) and sit on their own panels: a thick gauge on the left, wide skill buttons on the right */
+  .gauge,.skills{box-sizing:border-box;padding:10px clamp(1px,calc((var(--sw) - 68px) / 4),8px);border-radius:14px;background:rgba(18,34,52,.88);box-shadow:0 0 0 1px var(--line)}
   .gauge{grid-area:ga;align-items:center;gap:8px}
   .gauge .top,.gauge .side{display:contents}
-  .count{font-size:40px;text-align:center}
-  .count span{display:block;font-size:14px;margin:4px 0 0}
-  #dmg{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:0;font-size:10px}
-  #dmg b{font-size:20px;margin:0}
-  .segs{flex:1;width:30px;height:auto;display:flex;flex-direction:column-reverse;align-items:center;gap:3px}
-  .segs i{flex:1;width:65%;height:auto}
+  .count{font-size:clamp(40px,calc(var(--sw) * .42),64px);text-align:center}
+  .count span{display:block;font-size:max(14px,.3em);margin:4px 0 0}
+  #dmg{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:0;font-size:12px}
+  #dmg b{font-size:clamp(20px,calc(var(--sw) * .2),30px);margin:0}
+  .segs{flex:1;width:min(100%,calc(var(--sw) * .5));height:auto;display:flex;flex-direction:column-reverse;align-items:center;gap:3px}
+  .segs i{flex:1;width:72%;height:auto;border-radius:4px;background:#1c3a55;box-shadow:inset 0 0 0 1px #35597a}
   .segs i.mark{width:100%}
-  .skills{grid-area:sk;gap:10px;min-height:0}
-  .en .bart{--bh:1.45}
-  .skills .hits{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px}
-  .skills .hits b{margin:0;font-size:24px}
-  .charge{flex-direction:column;align-items:stretch;text-align:center;gap:4px}
-  .charge .bar{flex:none}
+  .segs i.on{background:var(--c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45),0 0 8px var(--c)}
+  .skills{grid-area:sk;gap:8px;min-height:0}
+  .en .bart{--bh:1.2;
+    -webkit-mask-image:linear-gradient(#000 calc(100cqh - 34px),transparent calc(100cqh + 18px));
+    mask-image:linear-gradient(#000 calc(100cqh - 34px),transparent calc(100cqh + 18px))}
+  .skills .hits{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:clamp(11px,calc(var(--sw) * .1),14px)}
+  .skills .hits b{margin:0;font-size:clamp(24px,calc(var(--sw) * .24),34px)}
+  .charge{flex-direction:column;align-items:stretch;text-align:center;gap:4px;font-size:clamp(10px,calc(var(--sw) * .09),13px)}
+  .charge .bar{flex:none;height:8px;border-radius:4px;background:#1c3a55;box-shadow:inset 0 0 0 1px #35597a}
+  .charge b{font-size:1.25em}
   .srow{flex:1;min-height:0;grid-template-columns:1fr;grid-auto-rows:minmax(0,var(--side));align-content:end;gap:8px}
   .sk{justify-content:center;border-radius:14px}
   .sk .ic{font-size:28px}
   .sk small{font-size:11px}
+  .skills{container-type:inline-size}
+  @container (min-width:110px){ .sk{flex-direction:row;gap:10px} .sk .ic{font-size:30px} .sk small{font-size:17px;font-weight:700;color:var(--ink)} }
   .pc .in{width:min(60%,56px);height:auto;aspect-ratio:1}
   .pc.x{font-size:12px}
 }
