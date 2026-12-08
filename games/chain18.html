@@ -489,6 +489,67 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   #fx::before,#fx::after,body.f3 #fx{animation:none}#fxflash.go{animation-duration:.2s}
   .rb{animation:none}.gem{transition-duration:.01s}.gem .tw,#path .flow,#guide circle.ring{animation:none}#banner.go{animation-duration:.6s}
 }
+
+/* ===== ボスの技の演出：① 敵の表示領域が顔アップのカットイン → ② 盤面に攻撃ポーズ＋エフェクト（技の効果はいちばん強い瞬間に反映）
+   長さは --sp 倍（同じバトルで2回目以降の技は短く）。タップで早送り（body.fxfast） */
+#cutin{position:fixed;z-index:30;display:none;overflow:hidden;border-radius:14px;background:#0a1219;pointer-events:auto;--sp:1}
+#cutin.show{display:block;animation:ciIn calc(.16s*var(--sp)) ease-out}
+#cutin.out{animation:ciOut calc(.2s*var(--sp)) ease-in forwards}
+#cutin .lines{position:absolute;inset:-20% -60%;background:repeating-linear-gradient(100deg,rgba(255,255,255,.1) 0 2px,transparent 2px 26px);
+  animation:ciLines .5s linear infinite}
+#cutin .band{position:absolute;left:-10%;right:-10%;top:24%;height:52%;background:currentColor;opacity:.9;transform:skewY(-7deg);
+  box-shadow:0 0 0 4px #fff,0 0 30px currentColor;animation:ciBand calc(.28s*var(--sp)) cubic-bezier(.2,1.2,.4,1)}
+#cutin .face{position:absolute;left:2%;bottom:-48%;width:min(70%,90vh);aspect-ratio:1;animation:ciFace calc(.4s*var(--sp)) cubic-bezier(.2,1.3,.4,1)}
+#cutin .face svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 0 3px #0d1b26)}
+#cutin .txt{position:absolute;right:4%;top:50%;transform:translateY(-50%);text-align:right;color:#fff;max-width:58%;
+  text-shadow:0 2px 0 #0d1b26,0 0 6px #0d1b26,2px 0 0 #0d1b26,-2px 0 0 #0d1b26;animation:ciTxt calc(.45s*var(--sp)) ease-out}
+#cutin .txt small{display:block;font-size:clamp(11px,2.2vw,16px);font-weight:800;opacity:.9}
+#cutin .txt b{display:block;font-family:var(--display);font-weight:800;font-size:clamp(18px,4.6vw,40px);line-height:1.15;white-space:pre-line}
+@keyframes ciIn{from{opacity:0}}
+@keyframes ciOut{to{opacity:0;transform:scale(1.04)}}
+@keyframes ciLines{to{transform:translateX(-26px)}}
+@keyframes ciBand{from{transform:skewY(-7deg) translateX(100%)}}
+@keyframes ciFace{from{transform:translateX(-60%) scale(1.4);opacity:0}}
+@keyframes ciTxt{0%,30%{opacity:0;transform:translateY(-50%) translateX(30px)}}
+/* 盤面の上に重ねる層 */
+#bossfx{position:absolute;inset:0;z-index:6;display:none;overflow:hidden;pointer-events:auto;--sp:1}
+#bossfx.show{display:block}
+#bossfx .pose{position:absolute;left:50%;top:50%;width:78%;aspect-ratio:1;margin:-39% 0 0 -39%;z-index:2;
+  filter:drop-shadow(0 0 4px #0d1b26) drop-shadow(0 6px 12px rgba(0,0,0,.5))}
+#bossfx .pose svg{width:100%;height:100%;display:block;overflow:visible}
+#bossfx.e-left .pose{animation:poseL calc(.38s*var(--sp)) cubic-bezier(.2,1.3,.4,1) both}
+#bossfx.e-fade .pose{animation:poseF calc(.45s*var(--sp)) ease-out both}
+#bossfx.e-bottom .pose{animation:poseB calc(.4s*var(--sp)) cubic-bezier(.2,1.3,.4,1) both}
+#bossfx.out .pose{animation:poseOut calc(.28s*var(--sp)) ease-in forwards}
+#bossfx.out .fxl{transition:opacity calc(.28s*var(--sp));opacity:0}
+@keyframes poseL{from{transform:translateX(-130%) rotate(-25deg) skewX(12deg)}}
+@keyframes poseF{from{opacity:0;transform:scale(.6)}}
+@keyframes poseB{from{transform:translateY(120%) rotate(8deg)}}
+@keyframes poseOut{to{opacity:0;transform:scale(1.25)}}
+#bossfx .fxl{position:absolute;inset:0;z-index:3;pointer-events:none}
+/* エフェクト：burst（汎用。輪＋アイコンが飛び散る） */
+#bossfx .ring{position:absolute;left:50%;top:50%;width:30%;aspect-ratio:1;margin:-15% 0 0 -15%;border-radius:50%;border:6px solid currentColor;
+  opacity:0;animation:fxRing calc(.7s*var(--sp)) ease-out forwards}
+#bossfx .ptc{position:absolute;left:50%;top:50%;font-size:calc(var(--cell)*.7);margin:-.5em 0 0 -.5em;line-height:1;opacity:0;
+  animation:fxPtc calc(.8s*var(--sp)) cubic-bezier(.2,.8,.4,1) forwards}
+@keyframes fxRing{0%{opacity:1;transform:scale(.2)}100%{opacity:0;transform:scale(4)}}
+@keyframes fxPtc{0%{opacity:1;transform:translate(0,0) scale(.4)}70%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.1) rotate(var(--rot))}}
+/* エフェクト：tsunami（上から波が落ちて盤面を覆い、引くと新しい盤面） */
+#bossfx .wave{position:absolute;left:-5%;right:-5%;top:0;height:135%;transform:translateY(-102%);
+  background:linear-gradient(180deg,#0b3d66 0%,#1567a6 55%,#3fa3e6 86%,#bfe9ff 96%);
+  animation:waveFall calc(1.6s*var(--sp)) cubic-bezier(.45,.05,.55,.95) forwards}
+#bossfx .wave::after{content:'';position:absolute;left:0;right:0;bottom:-2.4%;height:2.6%;
+  background:radial-gradient(ellipse 50% 100% at 50% 0,#e6f7ff 92%,transparent 96%) 0 0/9% 100% repeat-x;animation:foam .5s linear infinite}
+#bossfx .wave::before{content:'';position:absolute;left:0;right:0;bottom:0;height:3%;background:#e6f7ff;opacity:.9}
+#bossfx.pf .pose{z-index:4}   /* エフェクトの上にポーズを出す（波に乗って現れる） */
+@keyframes waveFall{0%{transform:translateY(-102%)}42%{transform:translateY(-22%)}62%{transform:translateY(-22%)}100%{transform:translateY(100%)}}
+@keyframes foam{to{background-position:9% 0}}
+#bossfx .drop{position:absolute;width:calc(var(--cell)*.22);aspect-ratio:1;border-radius:50%;background:#dff4ff;opacity:0;
+  animation:drop calc(.9s*var(--sp)) ease-out forwards}
+@keyframes drop{0%{opacity:.95;transform:translate(0,0)}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+.gem.washed .in{transition:transform calc(.3s*var(--sp,1)) ease-in,opacity calc(.3s*var(--sp,1));transform:translateY(90%) rotate(35deg) scale(.6);opacity:0}
+body.fxfast #cutin,body.fxfast #cutin *,body.fxfast #bossfx,body.fxfast #bossfx *{animation-duration:.12s!important;transition-duration:.1s!important}
+#bossinfo li .fire{grid-column:1/-1;justify-self:end;font-size:11px;padding:4px 10px;margin-top:2px}
 </style>
 </head>
 <body>
@@ -529,6 +590,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
     <div id="board">
       <div id="lid" aria-live="off"><span class="lk">🔒</span><div class="plate"><span class="lvl">FEVER Lv<em id="lidLv">1</em></span><i></i><span>ダメージ×<em id="lidMul">2</em></span><i></i><span class="left">あと<em id="lidLeft">4</em>手</span></div><span class="lk">🔒</span></div>
       <div id="stamp"></div>
+      <div id="bossfx" aria-hidden="true"><div class="pose"></div><div class="fxl"></div></div>
       <svg id="path"></svg><svg id="guide"></svg>
       <div id="over"><h2 id="overT"></h2><p id="overP"></p><dl id="overD"></dl><div class="obtn"><button id="overR" type="button">もう一度</button><button id="overB" type="button">次のステージへ</button></div><a class="back" href="../index.html">← ゲームせんたくにもどる</a></div>
     </div>
@@ -549,6 +611,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   </section>
 </main>
 <div id="vname" role="status"></div>
+<div id="cutin" aria-hidden="true"></div>
 <div id="bossinfo" role="dialog" aria-modal="true" aria-label="ボスの技"><div class="card" id="bossinfoC"></div></div>
 <div id="skmsg" aria-live="polite"></div><div id="fx" aria-hidden="true"></div><div id="fxflash" aria-hidden="true"></div><div id="shield" aria-hidden="true"></div>
 
@@ -635,11 +698,12 @@ function angrify(list){ var c=list.filter(function(e){ return !e.boss&&!e.chg&&!
 /* boss attack cycles: [move, turns until it fires]. the move after the current one is shown by the boss's counter.
    hit: normal hit (2) / weak: bombs on every gem of the boss's weakness color, fuse 5 / scatter: 2 bombs on each color, fuse 1-5 at random /
    wave: 2 bombs on each other color, fuses 2 / 3 / 4 / erase: removes the biggest same-color group (rainbows stay) /
-   rberase: removes every rainbow gem (none on the board: normal hit) */
+   rberase: removes every rainbow gem (none on the board: normal hit) /
+   flood: おおつなみ。ジェムを全部押し流して盤面を入れ替える（爆弾・虹ジェムも流れる。フィーバー中のふたの段は残る） */
 var BOSSES={
   bomber: {name:'ばくだんま',  cyc:[['wave',2],['weak',3],['hit',2]]},
   brute:  {name:'ちからもち',  cyc:[['hit',2],['hit',2],['scatter',3]]},
-  breaker:{name:'こわしや',    cyc:[['erase',2],['hit',3],['erase',2],['wave',3]]},
+  breaker:{name:'こわしや',    cyc:[['flood',2],['hit',3],['erase',2],['wave',3]]},   // おおつなみは演出の確認用に仮で持たせている
   rbeater:{name:'にじくい',    cyc:[['rberase',2],['scatter',3],['hit',2]]},
   // takes 1/4 damage until the heart stamp is traced in one chain; then 3 more moves of full damage and the stamp moves
   heart:  {name:'こころのとびら',cyc:[['hit',3],['wave',3],['scatter',3]],heart:true}
@@ -647,14 +711,15 @@ var BOSSES={
 /* boss scaling: from stage 11 its HP grows a little each stage and its moves come CUT turns sooner (never under 2) */
 var BOSS_TUNE={hp:4, hpGrow:0.05, cut:[[21,2],[11,1]]};
 function bossCut(n){ for(var i=0;i<BOSS_TUNE.cut.length;i++) if(n>=BOSS_TUNE.cut[i][0]) return BOSS_TUNE.cut[i][1]; return 0; }
-var MOVE_ICON={hit:'👊',weak:'💣',scatter:'🎲',wave:'⏳',erase:'✂️',rberase:'🌈'};
+var MOVE_ICON={hit:'👊',weak:'💣',scatter:'🎲',wave:'⏳',erase:'✂️',rberase:'🌈',flood:'🌊'};
 var MOVE_DESC={hit:'プレイヤーを攻撃（被弾2）。ボスの色のバリアで防げる',
   weak:'弱点の色のジェム全部に爆弾。5手で爆発',
   scatter:'全色2個ずつに爆弾。1〜5手でバラバラに爆発',
   wave:'弱点以外の色に2個ずつ爆弾。2・3・4手で順に爆発',
   erase:'同じ色でいちばん大きいつながりを消す（虹ジェムは残る）',
-  rberase:'虹ジェムを全部消す。虹が無ければ攻撃（被弾2）'};
-var MOVE_NAME={hit:'こうげき',weak:'弱点ボム',scatter:'ばらまきボム',wave:'じかんさボム',erase:'けずり',rberase:'にじくい'};
+  rberase:'虹ジェムを全部消す。虹が無ければ攻撃（被弾2）',
+  flood:'ジェムを全部押し流して盤面を入れ替える（爆弾・虹ジェムも流れる。フィーバー中のふたの段は残る）'};
+var MOVE_NAME={hit:'こうげき',weak:'弱点ボム',scatter:'ばらまきボム',wave:'じかんさボム',erase:'けずり',rberase:'にじくい',flood:'おおつなみ'};
 /* ボスだけと戦うステージ（デバッグ兼用）: BOSS1〜 は BOSS_ORDER の順。強さは BOSS_RUSH_LV ステージ相当 */
 var BOSS_ORDER=['bomber','brute','breaker','rbeater','heart'], BOSS_RUSH_LV=10;
 function giveBoss(e,n,kit){
@@ -797,7 +862,8 @@ var BOSS_LINES={
            scatter:['ばくだん ばらまいちゃうぞ〜','どこに おちるかな？'],
            wave:['じゅんばんに どかーん だ','じかんさで ばくはつさせてやる'],
            erase:['いちばん ながい つながりを けずってやる','そのならび、もらった！'],
-           rberase:['にじジェム、いただきまーす','にじの においが するぞ…']},
+           rberase:['にじジェム、いただきまーす','にじの においが するぞ…'],
+           flood:['うみの そこより きたれ…\nすべてを のみこむ おおなみよ\nいまこそ だいちを あらいながせ！']},
   bomber: {intro:['ばくだんま さんじょう！ どかーんと いこうぜ'],
            weak:['ひの こよ、ちりの こよ…\nなんじの よわきに やどりて\nいま ここに はじけよ！\n――じゃくてん・ばくれつじん！']},
   brute:  {intro:['ちからこそ すべて！'], hit:['ふんっ！ ちからいっぱい いくぞ','つぎの いちげきは いたいぞ']},
@@ -830,6 +896,108 @@ function teleSay(e,i){
 function bossIntro(){
   S.enemies.forEach(function(e,i){ if(e.boss) setTimeout(function(){ if(S.enemies[i]===e&&!(e.cd<=1)) var t=bossLine(e,'intro'); say(i,t,Math.max(2600,1200+t.length*110)); },650); });
 }
+
+/* ---------- boss move effects（演出） ----------
+   技ごとの設定。enter … 攻撃ポーズの出方 left（左からスライド）/ fade（中央フェードイン）/ bottom（下からスライド）
+   fx … 盤面に重ねるエフェクト（FX に登録した名前）/ line … カットインの決めゼリフ（\n で改行。省略で技名）
+   ボスごとに変えるときは BOSS_FX.<ボス>.<技> に同じ形で書く（書いた項目だけ上書き）。設定の無い技（こうげき）は演出なし */
+var MOVE_FX={
+  weak:   {enter:'left',  fx:'burst', line:'じゃくてん・ばくれつじん！'},
+  scatter:{enter:'bottom',fx:'burst', line:'ばくだん ばらまき！'},
+  wave:   {enter:'fade',  fx:'burst', line:'じかんさ・ボム！'},
+  erase:  {enter:'left',  fx:'burst', line:'けずりとれ！'},
+  rberase:{enter:'bottom',fx:'burst', line:'にじ、いただきます！'},
+  flood:  {enter:'fade',  fx:'tsunami', line:'すべてを のみこめ\n――おおつなみ！'}
+};
+var BOSS_FX={};
+function moveFx(e,mv){
+  var a=MOVE_FX[mv]; if(!a) return null;
+  var b=(BOSS_FX[e.kit]||{})[mv]||{}, o={};
+  for(var k in a) o[k]=a[k]; for(k in b) o[k]=b[k];
+  o.mv=mv; return o;
+}
+// 仮の顔：ボスの絵の目をつり上げて口を開けたもの（本番は画像に差し替え）
+var FACE_ANGRY='<path d="M24 38l20 8M76 38l-20 8" stroke="#0d1b26" stroke-width="6" stroke-linecap="round"/>'
+  +'<ellipse cx="37" cy="53" rx="6" ry="5" fill="#0d1b26"/><ellipse cx="63" cy="53" rx="6" ry="5" fill="#0d1b26"/>'
+  +'<path d="M34 68q16 -6 32 0q-4 16 -16 16t-16 -16z" fill="#0d1b26"/><path d="M40 68l3 5 3-5 4 5 4-5 3 5 3-5" fill="#fff"/>';
+var BOSS_ANGRY='<svg viewBox="0 0 100 100"><polygon points="24,26 12,0 40,16" fill="currentColor"/><polygon points="76,26 88,0 60,16" fill="currentColor"/>'+BODY+FACE_ANGRY+'</svg>';
+
+// waits that a tap can cut short (fxSkip): the rest of the sequence then runs fast
+var fxFast=false, fxPend=[];
+function fw(ms){
+  return new Promise(function(res){
+    var done=function(){ clearTimeout(t); var i=fxPend.indexOf(done); if(i>=0) fxPend.splice(i,1); res(); };
+    var t=setTimeout(done,fxFast?Math.min(ms,90):ms); fxPend.push(done);
+  });
+}
+function fxSkip(){ if(fxFast) return; fxFast=true; document.body.classList.add('fxfast'); fxPend.slice().forEach(function(d){ d(); }); }
+$('cutin').addEventListener('pointerdown',fxSkip);
+$('bossfx').addEventListener('pointerdown',function(e){ e.stopPropagation(); fxSkip(); });
+
+function duck(on){
+  if(!bgmGain||!ac||soundMode!==0) return;
+  try{ bgmGain.gain.setTargetAtTime(on?0.18:0.55,ac.currentTime,.08); }catch(e){}
+}
+function playMoveFx(e,mv,apply){
+  var cfg=moveFx(e,mv), seen=e.fxSeen||(e.fxSeen={}), sp=seen[mv]?0.6:1;
+  seen[mv]=1; fxFast=false; updEnemies();   // the move fired: its warning bubble goes away
+  duck(true);
+  return cutIn(e,cfg,sp).then(function(){ return boardFx(e,cfg,sp,apply); }).then(function(){
+    duck(false); fxFast=false; document.body.classList.remove('fxfast');
+  });
+}
+// ① cut-in over the enemy area: band in the boss color, the angry face up close, the move's line
+function cutIn(e,cfg,sp){
+  var ci=$('cutin'), r=enemiesEl.getBoundingClientRect();
+  ci.style.left=r.left+'px'; ci.style.top=r.top+'px'; ci.style.width=r.width+'px'; ci.style.height=r.height+'px';
+  ci.style.setProperty('--sp',sp); ci.className='c'+e.color;
+  ci.innerHTML='<div class="lines"></div><div class="band"></div><div class="face">'+BOSS_ANGRY+'</div>'
+    +'<div class="txt"><small></small><b></b></div>';
+  ci.querySelector('small').textContent=e.bname+'の '+(MOVE_NAME[cfg.mv]||'');
+  ci.querySelector('b').textContent=cfg.line||MOVE_NAME[cfg.mv]||'';
+  void ci.offsetWidth; ci.classList.add('show');
+  sfx(function(t){ noise(sfxGain,t,.16,.35,'highpass',3000); osc(sfxGain,'sawtooth',220,880,t,.07,.25); osc(sfxGain,'square',1320,1320,t+.22,.05,.12); });
+  return fw(950*sp).then(function(){ ci.classList.add('out'); return fw(200*sp); }).then(function(){ ci.className=''; ci.innerHTML=''; });
+}
+// ② attack pose + effect over the board; apply() runs at the effect's peak
+function boardFx(e,cfg,sp,apply){
+  var bx=$('bossfx'), pose=bx.querySelector('.pose'), fxl=bx.querySelector('.fxl');
+  pose.innerHTML=BOSS_ANGRY; pose.className='pose c'+e.color; fxl.innerHTML=''; fxl.className='fxl c'+e.color;
+  bx.style.setProperty('--sp',sp); board.style.setProperty('--sp',sp);
+  bx.className='show e-'+(cfg.enter||'fade');
+  var f=(FX[cfg.fx]||FX.burst)(fxl,e,sp,cfg);
+  return fw(f.impact).then(function(){ try{ apply(); }catch(err){} if(f.onImpact) f.onImpact(); return fw(Math.max(0,f.total-f.impact)); })
+    .then(function(){ bx.classList.add('out'); return fw(300*sp); })
+    .then(function(){ bx.className=''; pose.innerHTML=''; fxl.innerHTML=''; if(f.done) f.done(); });
+}
+/* エフェクトの登録：FX.<名前>(layer, boss, sp, cfg) で layer に絵を足し、
+   { impact: 技を反映するまでのms, total: 全体のms, onImpact?, done? } を返す */
+var FX={
+  // 汎用：ボスの色の輪が広がって、技のアイコンが飛び散る
+  burst:function(L,e,sp,cfg){
+    var ic=MOVE_ICON[cfg.mv]||'💥', h='';
+    for(var k=0;k<3;k++) h+='<i class="ring" style="animation-delay:'+(.32+k*.12)*sp+'s"></i>';
+    for(k=0;k<12;k++){
+      var a=k/12*Math.PI*2+Math.random()*.4, d=38+Math.random()*20;
+      h+='<span class="ptc" style="--dx:'+(Math.cos(a)*d).toFixed(1)+'cqw;--dy:'+(Math.sin(a)*d).toFixed(1)+'cqh;--rot:'+(Math.random()*360|0)+'deg;animation-delay:'+(.34*sp).toFixed(2)+'s">'+ic+'</span>';
+    }
+    L.style.containerType='size'; L.innerHTML=h;
+    setTimeout(function(){ thud(); },380*sp);
+    return {impact:450*sp,total:1150*sp};
+  },
+  // おおつなみ：波が上から落ちて盤面を覆う → その間に盤面を入れ替え → 波が下へ抜けて新しい盤面
+  tsunami:function(L,e,sp){
+    var h='<div class="wave"></div>'; L.parentNode.classList.add('pf');
+    for(var k=0;k<14;k++) h+='<i class="drop" style="left:'+(Math.random()*100).toFixed(1)+'%;top:'+(55+Math.random()*30).toFixed(1)+'%;--dx:'+((Math.random()-.5)*80|0)+'px;--dy:'+(-40-Math.random()*90|0)+'px;animation-delay:'+((.55+Math.random()*.2)*sp).toFixed(2)+'s"></i>';
+    L.innerHTML=h;
+    // gems get swept down row by row as the wave front passes
+    var R=liveRows();
+    for(var r=0;r<R;r++) for(var c=0;c<COLS;c++){ var g=grid[r][c]; if(g){ g.el.style.transitionDelay=((.3+r*.05)*sp).toFixed(2)+'s'; g.el.classList.add('washed'); } }
+    sfx(function(t){ noise(sfxGain,t,.22,1.4*sp,'lowpass',900); noise(sfxGain,t+.5*sp,.14,1*sp,'bandpass',2200); osc(sfxGain,'sine',90,40,t+.55*sp,.3,.6); });
+    var clean=function(){ for(var r=0;r<ROWS;r++) for(var c=0;c<COLS;c++){ var g=grid[r]&&grid[r][c]; if(g){ g.el.style.transitionDelay=''; g.el.classList.remove('washed'); } } };
+    return {impact:800*sp,total:1650*sp,onImpact:function(){ clean(); },done:clean};
+  }
+};
 function anim(i,cls){
   var el=enemiesEl.children[i]; if(!el) return;
   el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
@@ -940,16 +1108,28 @@ function showBossInfo(e){
   for(var k=0;k<n;k++){ var ix=(e.ci+k)%n; if(k) t+=e.cyc[ix][1]; when[ix]=t; }
   e.cyc.forEach(function(x,i){
     h+='<li class="'+(i===e.ci?'now':'')+'"><span class="ic">'+MOVE_ICON[x[0]]+'</span><span><b>'+MOVE_NAME[x[0]]+'</b><small>'+MOVE_DESC[x[0]]+'</small></span>'
-      +'<span class="tn">あと<em>'+when[i]+'</em>手</span></li>';
+      +'<span class="tn">あと<em>'+when[i]+'</em>手</span>'
+      +(S.bk?'<button type="button" class="fire" data-fire="'+i+'">▶ いま出す（デバッグ）</button>':'')+'</li>';
   });
   h+='</ol>';
   if(n>1) h+='<div class="loop">↻ 最後まで行ったら最初にもどる</div>';
   h+='<div class="sub" style="margin:6px 0 0">同じ手に爆発した爆弾は、何個でもまとめて被弾1。爆弾はその色のバリアで防げる。</div>';
   if(e.heart) h+='<div class="note">💗 ハートの枠をひと筆でなぞると、こころがひらいて3手のあいだダメージが通る（それまでダメージ1/4）。枠の上は色がちがってもつながる。</div>';
   h+='<button type="button" class="close">とじる</button>';
-  $('bossinfoC').innerHTML=h; $('bossinfo').classList.add('show');
+  $('bossinfoC').innerHTML=h; $('bossinfo').classList.add('show'); infoBoss=e;
 }
-$('bossinfo').addEventListener('click',function(){ $('bossinfo').classList.remove('show'); });
+var infoBoss=null;
+$('bossinfo').addEventListener('click',function(ev){
+  $('bossinfo').classList.remove('show');
+  var fb=ev.target.closest?ev.target.closest('[data-fire]'):null;
+  if(fb) debugFire(infoBoss,+fb.getAttribute('data-fire'));
+});
+// BOSS mode: make the boss use the chosen move on this turn (runs a normal enemy turn, so bombs tick too)
+function debugFire(e,ix){
+  if(!e||e.hp<=0||busy||S.over||S.enemies.indexOf(e)<0) return;
+  e.ci=ix; e.cd=1; busy=true;
+  enemyTurn().then(function(){ busy=false; hud(); refresh(); });
+}
 enemiesEl.addEventListener('click',function(e){
   if(lpFired){ lpFired=false; return; }
   var b=e.target.closest?e.target.closest('.en'):null; if(!b||S.over) return;
@@ -1022,6 +1202,16 @@ function bigGroup(){
     if(grp.length>best.length||(grp.length===best.length&&Math.random()<.5)) best=grp;
   }
   return best;
+}
+/* おおつなみ: every gem under the open rows gets a new random color; bombs and rainbows wash away */
+function flood(){
+  var n=0;
+  for(var r=0;r<liveRows();r++) for(var c=0;c<COLS;c++){
+    var g=grid[r][c]; if(!g) continue;
+    var col=rnd(); clearBomb(g); g.color=col; g.lv=1; g.el.className='gem c'+col; g.el.firstChild.innerHTML=gemHTML(col,1); n++;
+  }
+  ensureMoves();
+  return n;
 }
 function rbGems(){
   var out=[]; for(var r=0;r<liveRows();r++) for(var c=0;c<COLS;c++){ var g=grid[r][c]; if(g&&g.color===RAINBOW) out.push(g); }
@@ -1750,19 +1940,25 @@ function enemyTurn(){
       else { e.cd=e.cdMax; atk.push(i); }
     }
   });
-  if(plant>=0){
-    var be=S.enemies[plant];
+  var be=plant>=0?S.enemies[plant]:null;
+  function apply(){
     if(mv==='erase'||mv==='rberase'){ var wl=mv==='erase'?bigGroup():rbGems(); wiped=wl.length; if(wiped) wipe(wl); }
+    else if(mv==='flood') wiped=flood();
     else planted=plantBombs(be,mv);
-    if(!planted&&!wiped){ atk.push(plant); plant=-1; }
   }
+  // a move with an effect: cut-in, then the board effect; the move lands at the effect's peak
+  if(be&&moveFx(be,mv)&&!(mv==='rberase'&&!rbGems().length)) return playMoveFx(be,mv,apply).then(rest);
+  if(be) apply();
+  return rest();
+  function rest(){
+  if(plant>=0&&!planted&&!wiped){ atk.push(plant); plant=-1; }
   if(!atk.length&&!boom.hit&&!boom.guard&&plant<0){ updEnemies(); return Promise.resolve(); }
   var blocked=gd?atk.filter(function(i){ return gd.indexOf(S.enemies[i].color)>=0; }):[];
   atk=atk.filter(function(i){ return blocked.indexOf(i)<0; });
   var shielded=blocked.length||boom.guard;
   if(shielded) shieldFx(blocked,boom.gems);
   if(plant>=0){
-    anim(plant,'atk'); floatDmg(plant,planted?'爆弾×'+planted:MOVE_NAME[mv]+'×'+wiped);
+    anim(plant,'atk'); floatDmg(plant,planted?'爆弾×'+planted:mv==='flood'?MOVE_NAME[mv]+'！':MOVE_NAME[mv]+'×'+wiped);
     sfx(function(t){ osc(sfxGain,'square',880,220,t,.08,.35); noise(sfxGain,t+.05,.1,.2,'highpass',2000); });
   }
   var total=boom.hit?1:0;
@@ -1781,11 +1977,12 @@ function enemyTurn(){
   if(boom.guard) msg.push('バリアで爆弾'+boom.guard+'個を防いだ');
   if(blocked.length) msg.push(blocked.length+'体の攻撃をバリアで防いだ');
   if(plant>=0) msg.push(mv==='weak'?'弱点の色ぜんぶに爆弾'+planted+'個！ 5手で爆発':mv==='scatter'?'爆弾'+planted+'個をばらまいた！ 1〜5手でバラバラに爆発':
-    mv==='wave'?'爆弾'+planted+'個！ 2・3・4手で順に爆発':mv==='erase'?'いちばん長いつながり'+wiped+'個をけずられた！':'虹ジェム'+wiped+'個を食べられた！');
+    mv==='wave'?'爆弾'+planted+'個！ 2・3・4手で順に爆発':mv==='flood'?'おおつなみで盤面が流された！':mv==='erase'?'いちばん長いつながり'+wiped+'個をけずられた！':'虹ジェム'+wiped+'個を食べられた！');
   if(total) $('hint').textContent=(boom.hit?'爆弾':'攻撃')+'を受けた（被弾 +'+total+'）';
   if(msg.length) oneMsg(plant>=0||boom.hit?'bomb':'bar',msg.join('　'),plant>=0?1800:1300);
   else if(!total) oneMsg('bar','バリアで攻撃を防いだ！');
   return wait(plant>=0?(shielded?1300:900):shielded?1250:650);
+  }
 }
 
 /* ---------- resolve a chain (one player turn) ---------- */
