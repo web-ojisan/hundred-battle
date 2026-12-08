@@ -96,6 +96,26 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .en.boss .hp b{font-size:15px}
 .en .bar{display:block;height:6px;background:var(--panel);border-radius:3px;overflow:hidden}
 .en .bar i{display:block;height:100%;width:100%;background:var(--ink);border-radius:3px;transition:width .35s ease-out}
+/* drag preview: what this chain would do to each enemy it hits (weakness / resist / heart lock included) */
+.en .info{position:relative}
+.en .bar{position:relative}
+.en .bar u{position:absolute;top:0;bottom:0;left:0;width:0;background:#ff6f6f;border-radius:3px;opacity:0;animation:pvblink .7s ease-in-out infinite}
+.en .bar u.on{opacity:1}
+.en.dpvko .bar u{background:var(--gold)}
+@keyframes pvblink{50%{filter:brightness(.55)}}
+.en .dpv{position:absolute;left:50%;bottom:100%;margin-bottom:3px;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;
+  pointer-events:none;z-index:2;padding:2px 7px 3px;border-radius:8px;background:rgba(13,27,38,.82);border:1.5px solid var(--line);
+  line-height:1.05;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.6)}
+.en .dpv.on{display:flex}
+.en .dpv b{font-family:var(--display);font-weight:800;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+.en .dpv em{font-style:normal;font-size:9px;font-weight:700;margin-left:2px}
+.en .dpv small{font-size:10px;font-weight:700;color:var(--muted)}
+.en .dpv.wk{border-color:var(--gold)}.en .dpv.wk em{color:var(--gold)}
+.en .dpv.rs em,.en .dpv.lk em{color:var(--muted)}
+.en .dpv.rs b,.en .dpv.lk b{color:var(--muted)}
+.en.dpvko .dpv{background:rgba(70,52,0,.9);border-color:var(--gold)}
+.en.dpvko .dpv small{color:var(--gold);font-size:11px}
+.en.mob .dpv{padding:1px 4px}.en.mob .dpv b{font-size:13px}.en.mob .dpv em{display:none}.en.mob .dpv small{font-size:9px}
 .en .cd{font-size:9px;color:var(--muted);white-space:nowrap;background:var(--panel);border-radius:999px;padding:1px 7px}
 .en .cd b{font-family:var(--display);font-weight:800;font-size:12px;color:var(--ink);margin-left:2px}
 .en.soon .cd{background:#4a1f2a}
@@ -722,7 +742,7 @@ function buildEnemies(enter){
     h+='<button type="button" class="en c'+e.color+(e.boss?' boss':'')+(e.mob?' mob':'')+(e.angry?' angry':'')+(enter?' enter':'')+'" data-i="'+i+'">'
       +'<span class="top"><span class="cd">あと<b></b></span><span class="weak">弱点<i class="c'+w+'">'+SHAPE[w]+'</i></span></span>'
       +'<span class="blob">'+MON(e)+(e.chg?'<span class="bolt"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#ffe27a" stroke="#0d1b26" stroke-width="1.6" stroke-linejoin="round"/></svg></span>':'')+(e.angry?ANG:'')+'<span class="lock"><i></i><i></i><i></i><i></i></span></span><span class="shadow"></span>'
-      +'<span class="info"><span class="hp"><b></b>/'+e.maxhp+'</span><span class="bar"><i></i></span>'+'</span></button>';
+      +'<span class="info"><span class="dpv"></span><span class="hp"><b></b>/'+e.maxhp+'</span><span class="bar"><i></i><u></u></span>'+'</span></button>';
   });
   enemiesEl.innerHTML=h; lastTgt=-1; drawStamp();
   updEnemies(); updWave();
@@ -1142,12 +1162,41 @@ function chainStat(list){
   list.forEach(function(g){ if(g.color===RAINBOW){ rbN++; gm=Math.max(gm,gmult(g.lv)); } else if(!(g.bomb&&g.nod)) cnt[g.color]++; });
   return {cnt:cnt,rbN:rbN,bonus:(1+(list.length-3)*0.08)*gm*FMULT[flvNow()]};
 }
-/* live preview while dragging: damage before weakness/resist */
+/* one chain's hit on one enemy: weakness x2 / resist x0.5 per color, rainbow gems neutral; a shut heart door takes 1/4 */
+function hitOn(e,st,open){
+  var base=st.rbN*10, weak=false, resist=false;
+  for(var k=0;k<5;k++){
+    if(!st.cnt[k]) continue;
+    var a=aff(k,e.color);
+    if(a>1) weak=true; else if(a<1) resist=true;
+    base+=st.cnt[k]*10*a;
+  }
+  var dmg=Math.round(base*st.bonus), shut=!!e.heart&&!open;
+  if(shut) dmg=Math.round(dmg/4);
+  return {dmg:dmg,weak:weak,resist:resist,shut:shut};
+}
+/* per-enemy preview while dragging: the real damage (weakness/resist/heart included) and whether it beats the enemy */
+function showPreview(st){
+  var tg=st?(st.rbN>0?alive():[S.target]):[], open=!!(S.stamp&&S.stamp.open)||(!!st&&stampDone(chain));
+  S.enemies.forEach(function(e,i){
+    var el=enemiesEl.children[i]; if(!el) return;
+    var pv=el.querySelector('.dpv'), u=el.querySelector('.bar u'); if(!pv||!u) return;
+    if(!st||e.hp<=0||tg.indexOf(i)<0){ pv.className='dpv'; u.className=''; el.classList.remove('dpvko'); return; }
+    var h=hitOn(e,st,open), ko=h.dmg>=e.hp, d=Math.min(h.dmg,e.hp);
+    pv.className='dpv on'+(h.shut?' lk':h.weak?' wk':h.resist?' rs':'');
+    pv.innerHTML='<b>-'+h.dmg+'</b>'+(h.shut?'<em>🔒1/4</em>':h.weak?'<em>弱点×2</em>':h.resist?'<em>半減</em>':'')
+      +'<small>'+(ko?'たおせる！':'のこり '+(e.hp-h.dmg))+'</small>';
+    el.classList.toggle('dpvko',ko);
+    u.className='on'; u.style.left=((e.hp-d)/e.maxhp*100)+'%'; u.style.width=(d/e.maxhp*100)+'%';
+  });
+}
+/* live preview while dragging: damage before weakness/resist (per-enemy real numbers: showPreview) */
 function showDmg(){
   var n=chain.length, on=n>=3&&!allRainbow(chain);
   $('dmg').classList.toggle('show',on);
+  var st=on?chainStat(chain):null;
+  showPreview(st);
   if(!on) return;
-  var st=chainStat(chain);
   $('dmgN').textContent=Math.round((st.rbN+st.cnt.reduce(function(a,b){return a+b},0))*10*st.bonus);
   $('dmgAll').textContent=st.rbN>0?'×全体':'';
   var gn=chGain(n), room=MAXCH-S.charge, ch=$('dmgCh');
@@ -1846,6 +1895,7 @@ function resolve(){
   var list=chain.slice(), n=list.length;
   var last=list[n-1], lr=last.r, lc=last.c;
   chain=[];
+  showPreview(null);
   list.forEach(function(g,i){
     g.el.classList.remove('sel');
     setTimeout(function(){ g.el.classList.add('pop'); tone(i+1,true); }, i*STEP);
@@ -1866,15 +1916,7 @@ function resolve(){
     fixTarget();
     var targets=rbN>0?alive():[S.target], anyWeak=false, anyKo=false, koCh=0;
     targets.forEach(function(i){
-      var e=S.enemies[i], base=rbN*10, weak=false, resist=false;
-      for(var k=0;k<5;k++){
-        if(!cnt[k]) continue;
-        var a=aff(k,e.color);
-        if(a>1) weak=true; else if(a<1) resist=true;
-        base+=cnt[k]*10*a;
-      }
-      var dmg=Math.round(base*bonus), shut=e.heart&&!(S.stamp&&S.stamp.open);
-      if(shut) dmg=Math.round(dmg/4);
+      var e=S.enemies[i], h=hitOn(e,st,!!(S.stamp&&S.stamp.open)), dmg=h.dmg, weak=h.weak, resist=h.resist, shut=h.shut;
       e.hp=Math.max(0,e.hp-dmg);
       if(weak) anyWeak=true;
       if(e.hp<=0){ anyKo=true; if(e.chg){ koCh+=CHG_KO; zap(i); } }
