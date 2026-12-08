@@ -218,8 +218,17 @@ body.fever #hint{color:var(--gold)}
 .boardwrap{flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center;position:relative}
 /* no double-tap zoom anywhere (the board itself takes no browser gestures at all) */
 html,body,button{touch-action:manipulation}
-#board{position:relative;touch-action:none;border-radius:14px;background:var(--panel);overflow:hidden;
-  box-shadow:0 0 0 1px var(--line);transition:box-shadow .4s}
+/* board backdrop: a checker of the cells over an indigo→teal wash, darkened towards the rim. Kept dark and low-contrast so
+   all four gem colours stay readable; everything is one static background (no extra elements, nothing animated). */
+#board{position:relative;touch-action:none;border-radius:14px;overflow:hidden;
+  background:
+    radial-gradient(120% 90% at 50% 45%,rgba(0,0,0,0) 55%,rgba(4,8,24,.55) 100%),
+    linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,0) 14%),
+    linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px) 0 0/var(--cell) var(--cell),
+    linear-gradient(180deg,rgba(255,255,255,.07) 1px,transparent 1px) 0 0/var(--cell) var(--cell),
+    repeating-conic-gradient(rgba(255,255,255,.075) 0 25%,rgba(0,0,0,.12) 0 50%) 0 0/calc(var(--cell) * 2) calc(var(--cell) * 2),
+    linear-gradient(165deg,#3a2a78 0%,#23347c 35%,#15566f 70%,#1a3f6a 100%);
+  box-shadow:0 0 0 2px #4f6fb0,0 0 0 4px #101a3a,0 6px 22px rgba(0,0,0,.45);transition:box-shadow .4s}
 body.fever #board{box-shadow:0 0 0 2px var(--gold),0 0 28px rgba(255,226,122,.25)}
 body.skill #board{box-shadow:0 0 0 2px var(--ink)}
 /* chain path: drawn over the gems — soft glow, colour body, white core, light flowing along it, a dot on each gem */
