@@ -718,15 +718,16 @@ function angrify(list){ var c=list.filter(function(e){ return !e.boss&&!e.chg&&!
    fruit: ボムの果実（全色2個ずつに爆弾、1〜5手でバラバラに爆発。scatter と同じ） / ora: オラオラ（1手で被弾 ORA_HIT。ボスの色のバリアで防げる） /
    stop: 時よ止まれ（ジェムの約半分が STOP_TURNS 手のあいだ凍って、なぞれない） / fear: 恐れよ（FEAR_TURNS 手のあいだ 18チェインでもフィーバーにならない） /
    crush: 弱点ジェム破壊（ボスの弱点の色のジェムを全部こわす。1個も無ければ攻撃）
-   weak・scatter・wave・erase・rberase・heart は以前のボスの技。いまは使っていない（古いセーブの続き用に残している） */
+   weak・scatter・wave・erase は以前のボスの技。いまは使っていない（古いセーブの続き用に残している） */
 /* ボスは属性ごとに1体ずつ。色＝属性（0 炎 / 1 水 / 2 緑 / 3 光 / 4 闇）で固定、技も固定 */
 var BOSSES={
   water:{name:'水の王', color:1, cyc:[['flood',3],['hit',2],['crush',3],['hit',2]]},
   green:{name:'緑の王', color:2, cyc:[['fruit',2],['hit',2],['crush',3],['hit',2]]},
   // オラオラは3手つづけて（4×3=12 で被弾上限をこえる）。バリアを2回分ためておかないと耐えられない
   fire: {name:'炎の王', color:0, cyc:[['ora',3],['ora',1],['ora',1],['crush',3]]},
-  dark: {name:'闇の王', color:4, cyc:[['stop',2],['hit',2],['crush',3],['hit',2]]},
-  light:{name:'光の王', color:3, cyc:[['fear',2],['hit',2],['crush',3],['hit',2]]}
+  dark: {name:'闇の王', color:4, cyc:[['stop',2],['rberase',2],['crush',3],['hit',2]]},
+  // こころのとびら（暫定で光の王に）: ハートの枠をひと筆でなぞるまでダメージ1/4、なぞると3手のあいだ通る
+  light:{name:'光の王', color:3, cyc:[['fear',2],['hit',2],['crush',3],['hit',2]], heart:true}
 };
 var KING=['fire','water','green','light','dark'];   // boss color -> its boss
 var ORA_HIT=4, STOP_TURNS=3, STOP_RATE=0.5, FEAR_TURNS=5;
@@ -753,7 +754,7 @@ var BOSS_ORDER=['water','green','fire','dark','light'], BOSS_RUSH_LV=10;
 // stage 1-2: a plain boss that only hits. from stage 3 the boss of its color
 function giveBoss(e,n,kit){
   var k=kit&&BOSSES[kit]?kit:(n<3?null:KING[e.color]);
-  e.kit=k; e.bname=k?BOSSES[k].name:'ボス';
+  e.kit=k; e.bname=k?BOSSES[k].name:'ボス'; if(k&&BOSSES[k].heart) e.heart=true;
   var cut=bossCut(n);
   // moves that come right after the one before (count 1) stay at 1
   e.cyc=k?BOSSES[k].cyc.map(function(x){return [x[0],x[1]<=1?1:Math.max(2,x[1]-cut)]}):[['hit',n===1?3:2]];
@@ -897,8 +898,8 @@ var BOSS_LINES={
   water:{intro:['わが うみに ひざまずけ…'], flood:['おし流せ、、、！'], crush:['忌まわしいっ']},
   green:{intro:['だいちの めぐみを しるがいい'], fruit:['ボムの果実よ、恵あれ、、、！'], crush:['大地を崇めぬものよ去れ']},
   fire: {intro:['もえつきろ！'], ora:['オラオラ'], crush:['オラァ！']},
-  dark: {intro:['やみに のまれるがいい…'], stop:['時よ止まれ'], crush:['暗き闇で静かに眠れ、、、！']},
-  light:{intro:['ひかりの まえに ひれふせ'], fear:['恐れよ'], crush:['光あれ、、、！']}
+  dark: {intro:['やみに のまれるがいい…'], stop:['時よ止まれ'], rberase:['その にじの かがやき、やみに くらわせてやろう'], crush:['暗き闇で静かに眠れ、、、！']},
+  light:{intro:['わが こころは かんたんには ひらかぬ…'], fear:['恐れよ'], crush:['光あれ、、、！']}
 };
 function bossLine(e,key){
   var a=(BOSS_LINES[e.kit]||{})[key]||BOSS_LINES._[key];
@@ -2174,7 +2175,7 @@ function resolve(){
         var boss=S.enemies.filter(function(e){return e.boss})[0];
         flash($('banner'),boss?boss.bname:'WAVE '+(S.wave+1));
         if(boss) bossIntro();
-        if(boss&&boss.heart){ newStamp(); setTimeout(function(){ oneMsg('rb','💗ハートの枠をひと筆でなぞると、こころがひらく（それまでダメージ1/4・枠の上は色がちがってもつながる・ボス長押しで技を確認）',3400); },700); }
+        if(boss&&boss.heart) heartStart();
         else if(boss&&boss.cyc.length>1) setTimeout(function(){ oneMsg('bomb',boss.bname+'：'+boss.cyc.map(function(x){return MOVE_ICON[x[0]]+MOVE_NAME[x[0]]}).join(' → ')+' をくり返す（長押しで確認）',2600); },700);
         tone(5); setTimeout(function(){tone(8)},90);
         return wait(500);
@@ -2189,6 +2190,11 @@ function resolve(){
 }
 
 /* ---------- stage flow ---------- */
+function heartStart(){
+  newStamp();
+  setTimeout(function(){ oneMsg('rb','💗ハートの枠をひと筆でなぞろう（枠の上は色ちがいでもつながる）',2600); },700);
+  setTimeout(function(){ if(heartBoss()&&!S.stamp.open) oneMsg('rb','なぞるまでダメージ1/4。なぞると3手のあいだ全部通る',2600); },3400);
+}
 function startStage(n,bk){
   var d=bk?makeBossStage(bk):makeStage(n);
   if(bk) n=BOSS_RUSH_LV; else lastStage=n;
@@ -2198,7 +2204,7 @@ function startStage(n,bk){
   setMarks();
   chain=[]; dragging=false; skill=null; pick=null; grp=null; busy=false;
   build(null); newQueue(null); buildEnemies(); hud(); refresh();
-  if(bk){ flash($('banner'),S.enemies[0].bname); bossIntro(); }
+  if(bk){ flash($('banner'),S.enemies[0].bname); bossIntro(); if(S.enemies[0].heart) heartStart(); }
 }
 var lastStage=1;   // the normal stage to go back to when leaving boss mode
 function goStage(d){
