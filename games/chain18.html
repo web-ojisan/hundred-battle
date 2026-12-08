@@ -552,7 +552,7 @@ var NC=3, PAL=[0,1,2];   // PAL: the gem colors this stage uses (NC = PAL.length
 var WEAK=[1,2,0,4,3];            // enemy of color i takes double damage from WEAK[i]
 var COST={swap:6,row:3,col:3,bar:7,paint:8,rb:0};
 /* skill charge earned per chain, by length: 3-5 / 6-11 / 12-17 / 18 */
-function chGain(n){ return n>=18?6:n>=12?4:n>=10?3:n>=6?2:n>=3?1:0; }
+function chGain(n){ return n>=18?6:n>=10?3:n>=6?2:n>=3?1:0; }
 var CHG_KO=2;   // charge from beating a ⚡ enemy
 var MAXHITS=8;  // game over at this many hits
 var BOSS_HIT=2; // a boss's normal attack counts as this many hits
