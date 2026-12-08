@@ -592,10 +592,10 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 #bossfx .pose{position:absolute;left:50%;top:50%;width:78%;aspect-ratio:1;margin:-39% 0 0 -39%;z-index:2;
   filter:drop-shadow(0 0 4px #0d1b26) drop-shadow(0 6px 12px rgba(0,0,0,.5))}
 #bossfx .pose svg{width:100%;height:100%;display:block;overflow:visible}
-/* a boss with its own attack picture (BOSS_ART): the picture fills the whole board, edges fading out */
-#bossfx .pose.art{left:-8%;top:-8%;width:116%;height:116%;aspect-ratio:auto;margin:0;filter:none}
-#bossfx .pose.art img{width:100%;height:100%;display:block;object-fit:cover;object-position:50% 30%;
-  -webkit-mask:radial-gradient(ellipse 50% 50% at 50% 50%,#000 58%,transparent 100%);mask:radial-gradient(ellipse 50% 50% at 50% 50%,#000 58%,transparent 100%)}
+/* a boss with its own attack picture (BOSS_ART): the whole picture, as tall as the board (a little over), centred, edges fading out */
+#bossfx .pose.art{left:-4%;top:-4%;width:108%;height:108%;aspect-ratio:auto;margin:0;filter:none;display:flex;justify-content:center}
+#bossfx .pose.art img{flex:none;height:100%;width:auto;max-width:none;display:block;
+  -webkit-mask:radial-gradient(ellipse 50% 50% at 50% 50%,#000 68%,transparent 100%);mask:radial-gradient(ellipse 50% 50% at 50% 50%,#000 68%,transparent 100%)}
 #bossfx.e-left .pose{animation:poseL calc(.38s*var(--sp)) cubic-bezier(.2,1.3,.4,1) both}
 #bossfx.e-fade .pose{animation:poseF calc(.45s*var(--sp)) ease-out both}
 #bossfx.e-bottom .pose{animation:poseB calc(.4s*var(--sp)) cubic-bezier(.2,1.3,.4,1) both}
@@ -613,6 +613,12 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   animation:fxPtc calc(.8s*var(--sp)) cubic-bezier(.2,.8,.4,1) forwards}
 @keyframes fxRing{0%{opacity:1;transform:scale(.2)}100%{opacity:0;transform:scale(4)}}
 @keyframes fxPtc{0%{opacity:1;transform:translate(0,0) scale(.4)}70%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.1) rotate(var(--rot))}}
+/* エフェクト：ora（パンチ4発。当たった所に白いトゲトゲの衝撃の輪がはじける） */
+#bossfx .punch{position:absolute;width:calc(var(--cell)*3.2);aspect-ratio:1;margin:calc(var(--cell)*-1.6) 0 0 calc(var(--cell)*-1.6);pointer-events:none;
+  filter:drop-shadow(0 0 5px #9fe2ff) drop-shadow(0 0 14px #2f9bff);animation:punch calc(.34s*var(--sp)) cubic-bezier(.1,.9,.3,1) forwards}
+#bossfx .punch.big{width:calc(var(--cell)*4.6);margin:calc(var(--cell)*-2.3) 0 0 calc(var(--cell)*-2.3)}
+#bossfx .punch svg{display:block;width:100%;height:100%;overflow:visible}
+@keyframes punch{0%{opacity:1;transform:scale(.2) rotate(var(--rot))}55%{opacity:1}100%{opacity:0;transform:scale(1.12) rotate(var(--rot))}}
 /* エフェクト：tsunami（上から波が落ちて盤面を覆い、引くと新しい盤面） */
 #bossfx .wave{position:absolute;left:-5%;right:-5%;top:0;height:135%;transform:translateY(-102%);
   background:linear-gradient(180deg,#0b3d66 0%,#1567a6 55%,#3fa3e6 86%,#bfe9ff 96%);
@@ -784,7 +790,7 @@ function angrify(list){ var c=list.filter(function(e){ return !e.boss&&!e.chg&&!
    wave: 2 bombs on each other color, fuses 2 / 3 / 4 / erase: removes the biggest same-color group (rainbows stay) /
    rberase: removes every rainbow gem (none on the board: normal hit) /
    flood: つなみ。ジェムを全部押し流して盤面を入れ替える（爆弾・虹ジェムも流れる。フィーバー中のふたの段は残る）＋通常攻撃（BOSS_HIT） /
-   fruit: ボムの果実（全色2個ずつに爆弾、1〜5手でバラバラに爆発。scatter と同じ） / ora: オラオラ（1手で被弾 ORA_HIT。ボスの色のバリアで防げる） /
+   fruit: ボムの果実（全色2個ずつに爆弾、1〜5手でバラバラに爆発。scatter と同じ） / ora: オラオラ（1手で被弾 ORA_HIT＋弱点の色のジェムを ORA_GEMS 個こわす。ボスの色のバリアで両方防げる） /
    stop: 時よ止まれ（ジェムの約半分が STOP_TURNS 手のあいだ凍って、なぞれない） / fear: 恐れよ（FEAR_TURNS 手のあいだ 18チェインでもフィーバーにならない） /
    crush: 弱点ジェム破壊（ボスの弱点の色のジェムを全部こわす。1個も無ければ攻撃）
    weak・scatter・wave・erase は以前のボスの技。いまは使っていない（古いセーブの続き用に残している） */
@@ -799,7 +805,7 @@ var BOSSES={
   light:{name:'光の王', color:3, cyc:[['fear',2],['hit',2],['crush',3],['hit',2]], heart:true}
 };
 var KING=['fire','water','green','light','dark'];   // boss color -> its boss
-var ORA_HIT=4, STOP_TURNS=3, STOP_RATE=0.5, FEAR_TURNS=5;
+var ORA_HIT=4, ORA_GEMS=4, STOP_TURNS=3, STOP_RATE=0.5, FEAR_TURNS=5;
 /* boss scaling: from stage 11 its HP grows a little each stage and its moves come CUT turns sooner (never under 2) */
 var BOSS_TUNE={hp:4, hpGrow:0.05, cut:[[21,2],[11,1]]};
 function bossCut(n){ for(var i=0;i<BOSS_TUNE.cut.length;i++) if(n>=BOSS_TUNE.cut[i][0]) return BOSS_TUNE.cut[i][1]; return 0; }
@@ -812,7 +818,7 @@ var MOVE_DESC={hit:'プレイヤーを攻撃（被弾2）。ボスの色のバ�
   rberase:'虹ジェムを全部消す。虹が無ければ攻撃（被弾2）',
   flood:'ジェムを全部押し流して盤面を入れ替える（爆弾・虹ジェムも流れる。フィーバー中のふたの段は残る）＋攻撃（被弾2）。ボスの色のバリアで攻撃は防げる',
   fruit:'全色2個ずつに爆弾。1〜5手でバラバラに爆発',
-  ora:'1手で被弾'+ORA_HIT+'の連打。ボスの色のバリアで防げる',
+  ora:'1手で被弾'+ORA_HIT+'の連打＋弱点の色のジェムを'+ORA_GEMS+'個こわす。ボスの色のバリアで両方防げる',
   stop:'ジェムの約半分が'+STOP_TURNS+'手のあいだ凍って、なぞれない（となりのジェムを消すと、消えた数だけ早くとける）',
   fear:FEAR_TURNS+'手のあいだ、18チェインでもフィーバーにならない',
   crush:'弱点の色のジェムを全部こわす（1個も無ければ攻撃・被弾2）'};
@@ -1011,7 +1017,7 @@ var MOVE_FX={
   rberase:{enter:'bottom',fx:'burst', line:'にじ、いただきます！'},
   flood:  {enter:'fade',  fx:'tsunami', line:'すべてを のみこめ\n――おおつなみ！'},
   fruit:  {enter:'bottom',fx:'burst', line:'ボムの果実よ、恵あれ、、、！'},
-  ora:    {enter:'left',  fx:'burst', line:'オラオラ'},
+  ora:    {enter:'left',  fx:'ora',   line:'オラオラ'},
   stop:   {enter:'fade',  fx:'burst', line:'時よ止まれ'},
   fear:   {enter:'fade',  fx:'burst', line:'恐れよ'},
   crush:  {enter:'left',  fx:'burst', line:'弱点こわし！'}
@@ -1106,6 +1112,23 @@ var FX={
     setTimeout(function(){ thud(); },380*sp);
     return {impact:450*sp,total:1150*sp};
   },
+  // オラオラ：パンチ4発。oraT（こわす弱点ジェム、無ければ盤面のどこか）に衝撃の輪と打撃音を1発ずつ、最後の1発は大きく
+  ora:function(L,e,sp){
+    var alive=true, R=liveRows(), T=oraT.map(function(g){ return [g.r,g.c]; });
+    while(T.length<ORA_GEMS) T.push([Math.random()*R|0,Math.random()*COLS|0]);
+    T.forEach(function(p,k){
+      setTimeout(function(){
+        if(!alive) return;
+        var d=document.createElement('i'); d.className='punch'+(k===T.length-1?' big':'');
+        d.style.left='calc(var(--cell)*'+(p[1]+.5)+')'; d.style.top='calc(var(--cell)*'+(p[0]+.5)+')';
+        d.style.setProperty('--rot',(Math.random()*360|0)+'deg'); d.innerHTML=punchSvg(); L.appendChild(d);
+        punchSfx(k,k===T.length-1);
+        document.body.classList.remove('jolt'); void document.body.offsetWidth; document.body.classList.add('jolt');
+      },(420+k*170)*sp);
+    });
+    // the gems break as the picture leaves (it covers the board until then)
+    return {impact:1180*sp,total:1230*sp,done:function(){ alive=false; document.body.classList.remove('jolt'); }};
+  },
   // おおつなみ：波が上から落ちて盤面を覆う → その間に盤面を入れ替え → 波が下へ抜けて新しい盤面
   tsunami:function(L,e,sp){
     var h='<div class="wave"></div>'; L.parentNode.classList.add('pf');
@@ -1119,6 +1142,18 @@ var FX={
     return {impact:800*sp,total:1650*sp,onImpact:function(){ clean(); },done:clean};
   }
 };
+var oraT=[];   // オラオラでこわす弱点ジェム（enemyTurn が決めて FX.ora と共有）
+// a spiky white impact ring: random long/short spikes around a hollow centre
+function punchSvg(){
+  var n=30, d='';
+  for(var i=0;i<n;i++){ var a=i/n*Math.PI*2, r=i%2?44+Math.random()*8:62+Math.random()*38; d+=(i?'L':'M')+(Math.cos(a)*r).toFixed(1)+','+(Math.sin(a)*r).toFixed(1); }
+  return '<svg viewBox="-100 -100 200 200"><path fill="#fff" fill-rule="evenodd" d="'+d+'ZM34,0A34,34 0 1,0 -34,0A34,34 0 1,0 34,0Z"/><circle r="40" fill="none" stroke="#cfefff" stroke-width="3" opacity=".8"/></svg>';
+}
+function punchSfx(k,big){ sfx(function(t){
+  var v=big?1.35:1;
+  noise(sfxGain,t,.34*v,.07,'bandpass',1500-k*120); noise(sfxGain,t,.3*v,big?.22:.13,'lowpass',500);
+  osc(sfxGain,'sine',(big?190:230)-k*12,45,t,.4*v,big?.26:.15); osc(sfxGain,'square',150,60,t,.1,.05);
+}); }
 function anim(i,cls){
   var el=enemiesEl.children[i]; if(!el) return;
   el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
@@ -2134,7 +2169,7 @@ function merge(){
 /* ---------- enemy turn: counters tick once per attack the player makes ---------- */
 function enemyTurn(){
   var gd=S.guard; S.guard=null;
-  var boom=tickBombs(gd), atk=[], plant=-1, mv='', planted=0, wiped=0, eff=0, ora=-1;
+  var boom=tickBombs(gd), atk=[], plant=-1, mv='', planted=0, wiped=0, eff=0, ora=-1, oraN=0;
   tickFrz();
   S.enemies.forEach(function(e,i){
     if(e.hp<=0) return;
@@ -2157,7 +2192,13 @@ function enemyTurn(){
   // a move with an effect: cut-in, then the board effect; the move lands at the effect's peak
   if(be&&moveFx(be,mv)&&!(mv==='rberase'&&!rbGems().length)&&!(mv==='crush'&&!weakGems(be).length)) return playMoveFx(be,mv,apply).then(rest);
   if(be) apply();
-  else if(ora>=0) return playMoveFx(S.enemies[ora],'ora',function(){}).then(rest);
+  else if(ora>=0){
+    // オラオラ: 4 punches, each breaks one gem of the boss's weak colour (none when the boss-colour barrier is up)
+    var oe=S.enemies[ora], wg=gd&&gd.indexOf(oe.color)>=0?[]:weakGems(oe);
+    for(var k=wg.length-1;k>0;k--){ var j=Math.random()*(k+1)|0, tmp=wg[k]; wg[k]=wg[j]; wg[j]=tmp; }
+    oraT=wg.slice(0,ORA_GEMS);
+    return playMoveFx(oe,'ora',function(){ oraN=oraT.length; if(oraN) wipe(oraT); oraT=[]; }).then(rest);
+  }
   return rest();
   function rest(){
   if(plant>=0&&!planted&&!wiped&&!eff){ atk.push(plant); plant=-1; }
@@ -2187,7 +2228,7 @@ function enemyTurn(){
   if(boom.hit) msg.push('爆弾が爆発！'+(boom.hit>1?'（'+boom.hit+'個まとめて被弾1）':''));
   if(boom.guard) msg.push('バリアで爆弾'+boom.guard+'個を防いだ');
   if(blocked.length) msg.push(ora>=0&&blocked.indexOf(ora)>=0?'オラオラをバリアで防いだ！':blocked.length+'体の攻撃をバリアで防いだ');
-  else if(ora>=0) msg.push('オラオラ！ 被弾+'+ORA_HIT);
+  else if(ora>=0) msg.push('オラオラ！ 被弾+'+ORA_HIT+(oraN?'　弱点の色のジェム'+oraN+'個をこわされた！':''));
   if(plant>=0) msg.push(mv==='stop'?'時が止まった！ 凍ったジェムは'+STOP_TURNS+'手なぞれない':mv==='fear'?'恐れで'+FEAR_TURNS+'手のあいだフィーバーできない！':
     mv==='crush'?'弱点の色のジェム'+wiped+'個をこわされた！':mv==='fruit'?'ボムの果実が'+planted+'個実った！ 1〜5手でバラバラに爆発':mv==='weak'?'弱点の色ぜんぶに爆弾'+planted+'個！ 5手で爆発':mv==='scatter'?'爆弾'+planted+'個をばらまいた！ 1〜5手でバラバラに爆発':
     mv==='wave'?'爆弾'+planted+'個！ 2・3・4手で順に爆発':mv==='flood'?'つなみで盤面が流された！'+(atk.indexOf(plant)>=0?' 被弾+'+BOSS_HIT:''):mv==='erase'?'いちばん長いつながり'+wiped+'個をけずられた！':'虹ジェム'+wiped+'個を食べられた！');
