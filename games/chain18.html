@@ -550,6 +550,10 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 #bossfx .pose{position:absolute;left:50%;top:50%;width:78%;aspect-ratio:1;margin:-39% 0 0 -39%;z-index:2;
   filter:drop-shadow(0 0 4px #0d1b26) drop-shadow(0 6px 12px rgba(0,0,0,.5))}
 #bossfx .pose svg{width:100%;height:100%;display:block;overflow:visible}
+/* a boss with its own attack picture (BOSS_ART): the picture fills the whole board, edges fading out */
+#bossfx .pose.art{left:-8%;top:-8%;width:116%;height:116%;aspect-ratio:auto;margin:0;filter:none}
+#bossfx .pose.art img{width:100%;height:100%;display:block;object-fit:cover;object-position:50% 30%;
+  -webkit-mask:radial-gradient(ellipse 50% 50% at 50% 50%,#000 58%,transparent 100%);mask:radial-gradient(ellipse 50% 50% at 50% 50%,#000 58%,transparent 100%)}
 #bossfx.e-left .pose{animation:poseL calc(.38s*var(--sp)) cubic-bezier(.2,1.3,.4,1) both}
 #bossfx.e-fade .pose{animation:poseF calc(.45s*var(--sp)) ease-out both}
 #bossfx.e-bottom .pose{animation:poseB calc(.4s*var(--sp)) cubic-bezier(.2,1.3,.4,1) both}
@@ -968,6 +972,12 @@ var MOVE_FX={
   fear:   {enter:'fade',  fx:'burst', line:'恐れよ'},
   crush:  {enter:'left',  fx:'burst', line:'弱点こわし！'}
 };
+/* ボスの絵（ある王だけ）: atk … 盤面に出る攻撃ポーズ（盤面いっぱいに出して、ふちはぼかす） */
+var BOSS_ART={
+  fire:{atk:'img/chain18/fire-atk.webp'}
+};
+// load the pictures up front so the first attack doesn't pop in late
+Object.keys(BOSS_ART).forEach(function(k){ var a=BOSS_ART[k]; if(a.atk) (new Image()).src=a.atk; });
 var BOSS_FX={
   water:{flood:{line:'おし流せ、、、！'}, crush:{line:'忌まわしいっ'}},
   green:{crush:{line:'大地を崇めぬものよ去れ'}},
@@ -1027,7 +1037,8 @@ function cutIn(e,cfg,sp){
 // ② attack pose + effect over the board; apply() runs at the effect's peak
 function boardFx(e,cfg,sp,apply){
   var bx=$('bossfx'), pose=bx.querySelector('.pose'), fxl=bx.querySelector('.fxl');
-  pose.innerHTML=BOSS_ANGRY; pose.className='pose c'+e.color; fxl.innerHTML=''; fxl.className='fxl c'+e.color;
+  var art=(BOSS_ART[e.kit]||{}).atk;
+  pose.innerHTML=art?'<img src="'+art+'" alt="">':BOSS_ANGRY; pose.className='pose c'+e.color+(art?' art':''); fxl.innerHTML=''; fxl.className='fxl c'+e.color;
   bx.style.setProperty('--sp',sp); board.style.setProperty('--sp',sp);
   bx.className='show e-'+(cfg.enter||'fade');
   var f=(FX[cfg.fx]||FX.burst)(fxl,e,sp,cfg);
