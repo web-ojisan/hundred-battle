@@ -1184,7 +1184,8 @@ function rage(i){
   },k*110); });
   sfx(function(t){ osc(sfxGain,'sawtooth',180,90,t,.09,.35); osc(sfxGain,'square',260,130,t+.12,.06,.3); noise(sfxGain,t+.05,.07,.4,'bandpass',1800); });
 }
-/* barrier block: a shield dome rises over the board, each blocked attack flies in, rings on the shield and bounces back */
+/* barrier block: a shield dome rises over the board, each blocked attack flies in, rings on the shield and bounces back.
+   A boss shows its attack on the board itself, so it sends no shot: just the ring on the shield and the bounce */
 var GEMHEX=['#ff6f6f','#5aa9ff','#4fd67a','#ffcf3d','#b78cff','#ffffff'];
 function shieldFx(blocked,gems){
   var bd=$('board'), sh=$('shield'); if(!bd||!sh) return;
@@ -1210,11 +1211,16 @@ function shieldFx(blocked,gems){
       (function(e){ an.onfinish=function(){ e.remove(); }; })(sp);
     }
   },delay); }
-  // enemy attacks: a shot from the enemy to the shield's rim, then back
+  // enemy attacks: a shot from the enemy to the shield's rim, then back (mobs only)
   blocked.forEach(function(i,n){
     var el=enemiesEl.children[i]; if(!el) return;
     var er=el.getBoundingClientRect(), ex=er.left+er.width/2, ey=er.top+er.height/2;
     var dx=ex-cx, dy=ey-cy, len=Math.hypot(dx,dy)||1, hx=cx+dx/len*R, hy=cy+dy/len*R, delay=n*90;
+    if(S.enemies[i].boss){
+      ring(hx,hy,delay+(still?135:250));
+      setTimeout(function(){ anim(i,'guard'); floatDmg(i,'はじいた！'); },delay+(still?280:450));
+      return;
+    }
     var col=S.enemies[i].color, shot=document.createElement('div');
     shot.className='shot'; shot.style.left=ex+'px'; shot.style.top=ey+'px';
     shot.style.setProperty('--sc',GEMHEX[col]||'#ff6a3d'); document.body.appendChild(shot);
