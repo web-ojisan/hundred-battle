@@ -490,15 +490,17 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 /* tablet portrait: chain gauge on the left of the board, skills on the right, the enemy stage takes the rest of the height.
    The board's cell size is fixed from the width here; layout() reads it back from .boardwrap. */
 @media (orientation:portrait) and (min-width:600px){
-  .app{max-width:none;display:grid;column-gap:10px;row-gap:8px;--side:72px;--wvh:40px;
+  /* the gauge and skill columns hug the board (spare width goes to the outer edges); the last row is exactly the board's
+     height so the board always sits on the bottom; the enemy stage runs down through the hint row to just above the next gems */
+  .app{max-width:none;display:grid;column-gap:0;row-gap:8px;--side:72px;--wvh:40px;
     --cell:min((100vw - 32px - 2 * var(--side) - 20px) / 7,(100vh - 330px) / 8,(62vh - 140px) / 8);
-    grid-template-columns:var(--side) minmax(0,1fr) var(--side);
-    grid-template-rows:minmax(0,1fr) auto auto auto;
-    grid-template-areas:"en en en" "hr hr hr" ". pv ." "ga bd sk"}
-  #enemies{grid-area:en;height:auto;max-height:none;min-height:0}
+    grid-template-columns:minmax(0,1fr) var(--side) 10px calc(var(--cell) * 7) 10px var(--side) minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) auto auto calc(var(--cell) * 8);
+    grid-template-areas:"en en en en en en en" "hr hr hr hr hr hr hr" ". . . pv . . ." ". ga . bd . sk ."}
+  #enemies{grid-area:1 / 1 / 3 / -1;height:auto;max-height:none;min-height:0;padding-bottom:30px}
   .waverow{grid-area:en;align-self:start;margin:0;font-size:13px}.waverow b{font-size:16px}.prevwrap{grid-area:pv}
   .boardwrap{grid-area:bd;height:calc(var(--cell) * 8)}
-  .hintrow{grid-area:hr;display:block}
+  .hintrow{grid-area:hr;display:block;align-self:end;padding-bottom:4px}
   .hintrow #hint{text-align:center;font-size:13px;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .gauge{grid-area:ga;align-items:center;gap:8px}
   .gauge .top,.gauge .side{display:contents}
@@ -509,13 +511,13 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   .segs{flex:1;width:30px;height:auto;display:flex;flex-direction:column-reverse;align-items:center;gap:3px}
   .segs i{flex:1;width:65%;height:auto}
   .segs i.mark{width:100%}
-  .skills{grid-area:sk;gap:10px}
+  .skills{grid-area:sk;gap:10px;min-height:0}
   .en .bart{--bh:1.45}
   .skills .hits{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px}
   .skills .hits b{margin:0;font-size:24px}
   .charge{flex-direction:column;align-items:stretch;text-align:center;gap:4px}
   .charge .bar{flex:none}
-  .srow{grid-template-columns:1fr;grid-auto-rows:var(--side);gap:8px}
+  .srow{flex:1;min-height:0;grid-template-columns:1fr;grid-auto-rows:minmax(0,var(--side));align-content:end;gap:8px}
   .sk{justify-content:center;border-radius:14px}
   .sk .ic{font-size:28px}
   .sk small{font-size:11px}
