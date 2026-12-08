@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ジュークボックス（デバッグ）</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background: #12172a; color: #e6ebff; margin: 0; padding: 12px 14px 200px; font-size: 13px; }
+  a { color: #7fb4ff; }
+  h1 { font-size: 16px; margin: 6px 0 2px; }
+  h2 { font-size: 13px; margin: 18px 0 6px; color: #ffd34d; border-bottom: 1px solid #2b3354; padding-bottom: 3px; }
+  p.note { margin: 2px 0; color: #8f99c2; font-size: 11px; }
+  button { font: inherit; font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px solid #3d4a78; background: #1f2642; color: #e6ebff; cursor: pointer; }
+  button.on { background: #ffd34d; color: #2a1f00; border-color: #ffd34d; }
+  button small { opacity: .7; font-size: 10px; margin-left: 3px; }
+  .row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+
+  /* 曲リスト */
+  .track { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 6px; }
+  .track:nth-child(odd) { background: #171d34; }
+  .track.playing { background: #3a3320; }
+  .track .t { font-weight: 700; }
+  .track .m { color: #8f99c2; font-size: 11px; }
+  .badge { font-size: 10px; padding: 1px 6px; border-radius: 99px; border: 1px solid #3d4a78; color: #aab3d6; white-space: nowrap; }
+
+  /* いま再生中（画面下に固定） */
+  #np { position: fixed; left: 0; right: 0; bottom: 0; background: #0b0f1e; border-top: 2px solid #ffd34d; padding: 8px 14px 10px; max-height: 55vh; overflow: auto; }
+  #np .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  #npTitle { font-weight: 800; color: #ffd34d; font-size: 14px; }
+  #npState { color: #e6ebff; }
+  #npTime { font-variant-numeric: tabular-nums; color: #8f99c2; margin-left: auto; }
+  #npCtl .grp { margin-top: 6px; }
+  #npCtl .lbl { color: #8f99c2; font-size: 11px; margin-right: 4px; min-width: 64px; }
+  #bar { height: 4px; background: #2b3354; margin-top: 6px; border-radius: 2px; overflow: hidden; display: none; }
+  #bar i { display: block; height: 100%; width: 0; background: #ffd34d; }
+</style>
+</head>
+<body>
+<a href="index.html">← ゲームせんたくにもどる</a>
+<h1>🎵 ジュークボックス（デバッグ）</h1>
+<p class="note">収録曲の確認用。曲ごとに使える操作（あおり・段階・通し再生）が下のパネルに出る。</p>
+
+<div id="list"></div>
+
+<h2>効果音（sound.js）</h2>
+<div class="row" id="sfx"></div>
+
+<div id="np">
+  <div class="head">
+    <button id="npStop">■ とめる</button>
+    <span id="npTitle">—</span>
+    <span id="npState"></span>
+    <span id="npTime"></span>
+  </div>
+  <div id="bar"><i></i></div>
+  <div id="npCtl"></div>
+</div>
+
+<script src="sound.js"></script>
+<script src="games/bgm/chip-fminor.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const fmt = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); };
+const btn = (html, onclick) => { const b = document.createElement('button'); b.innerHTML = html; b.onclick = onclick; return b; };
+const mark = (row, i) => [...row.querySelectorAll('button')].forEach((b, j) => b.classList.toggle('on', j === i));
+function group(label, buttons) {
+  const g = document.createElement('div'); g.className = 'row grp';
+  const l = document.createElement('span'); l.className = 'lbl'; l.textContent = label; g.appendChild(l);
+  const r = document.createElement('span'); r.className = 'row'; buttons.forEach(b => r.appendChild(b)); g.appendChild(r);
+  return { el: g, row: r };
+}
+
+/* =====================================================================
+   曲の登録
+   各曲は次を持つ：
+     id, title, group（リストの見出し）, meta（説明）, badges（操作の種類）
+     start()            … 再生開始（ふつうの状態で）
+     stop()             … 停止
+     controls(box)      … パネルに操作ボタンを作る（任意）
+     status()           … { state, time, total? } を返す（100msごとに呼ばれる）
+   新しい曲を足すときはここに1件追加する。
+   ===================================================================== */
+const TRACKS = [];
+
+// ---------- sound.js のステップシーケンサ曲（あおり 0〜2 付き） ----------
+const SOUND_META = {
+  race:  { title: '8bitレーシング', meta: 'Aマイナー 152 BPM ／ ともだちマス' },
+  panic: { title: 'カウントダウン', meta: '時計＋心臓の鼓動 118 BPM ／ ともだちマス' },
+  rock:  { title: 'ロック',         meta: 'Eパワーコード 144 BPM ／ ともだちマス' },
+};
+const DANGER = ['0 ふつう', '1 テンポ＆キーUP', '2 さらにUP＋警告'];
+Sound.bgm.list().forEach(id => {
+  const info = SOUND_META[id] || { title: id, meta: '' };
+  let danger = 0, t0 = 0;
+  TRACKS.push({
+    id, title: info.title, group: '共通ライブラリ（sound.js）', meta: info.meta + ' ／ Sound.bgm.play(\'' + id + '\')',
+    badges: ['あおり'],
+    start() { t0 = Sound.now(); Sound.bgm.play(id, { danger: () => danger }); },
+    stop() { Sound.bgm.stop(); },
+    controls(box) {
+      const g = group('あおり', DANGER.map((d, i) => btn(d, () => { danger = i; mark(g.row, i); })));
+      box.appendChild(g.el); mark(g.row, danger);
+    },
+    status() { return { state: 'あおり ' + DANGER[danger], time: Sound.now() - t0 }; },
+  });
+});
+
+// ---------- チップ Fマイナー（段階・フィーバー・通し再生） ----------
+(function () {
+  const PH = [['p0 パルス', 0, 0], ['p1 ＋ビート', 1, 0], ['p2 ＋ベース', 2, 0], ['p3 ＋メロディ', 3, 0],
+              ['フィーバーLv1', 3, 1], ['フィーバーLv2', 3, 2], ['フィーバーLv3', 3, 3]];
+  const SECS = [['イントロ（p0）', 8, 0, 0], ['ウェーブ1（p1）', 8, 1, 0], ['ウェーブ2（p2）', 8, 2, 0], ['ウェーブ3（p3）', 16, 3, 0],
+                ['フィーバーLv1', 8, 3, 1], ['フィーバーLv2', 8, 3, 2], ['フィーバーLv3', 8, 3, 3], ['フィーバー明け（p3）', 8, 3, 0], ['アウトロ（p0）', 4, 0, 0]];
+  const BAR0 = []; let TOTAL = 0; SECS.forEach(s => { BAR0.push(TOTAL); TOTAL += s[1]; });
+  const BARLEN = ChipFminor.STEP * 16;
+  const secAt = bar => { for (let i = SECS.length - 1; i >= 0; i--) if (bar >= BAR0[i]) return i; return 0; };
+  let ac = null, out = null, bgm = null, mode = null, from = 0, phRow = null, secRow = null;
+
+  function fresh(onBar) {
+    ac = Sound.ctx(); if (!ac) return false;
+    if (bgm) bgm.stop();
+    out = ac.createGain(); out.connect(ac.destination);
+    bgm = ChipFminor.create(ac, out, { onBar });
+    return true;
+  }
+  function playPhase(i) {
+    const ph = PH[i];
+    if (mode !== 'phase' || !bgm || !bgm.playing()) { mode = 'phase'; if (!fresh(null)) return; bgm.setPhase(ph[1], ph[2]); bgm.start(); }
+    else bgm.setPhase(ph[1], ph[2]);
+    if (phRow) mark(phRow, i); if (secRow) mark(secRow, -1);
+  }
+  function playSong(i) {
+    mode = 'song'; from = BAR0[i];
+    if (!fresh(bar => {
+      const b = bar + from;
+      if (b >= TOTAL - 1) { bgm.end(); if (b >= TOTAL + 1) setTimeout(() => Player.stop(), 0); return; }
+      const s = SECS[secAt(b)]; bgm.setPhase(s[2], s[3]);
+    })) return;
+    const s = SECS[i]; bgm.setPhase(s[2], s[3]); bgm.start();
+    if (phRow) mark(phRow, -1);
+  }
+
+  TRACKS.push({
+    id: 'chip-fminor', title: 'チップ Fマイナー', group: '音楽素材（games/bgm/）',
+    meta: '125 BPM ／ D♭|C|B♭m7|A♭ の4小節ループ ／ games/bgm/chip-fminor.js ／ まだどのゲームでも未使用',
+    badges: ['段階', 'フィーバー', '通し'],
+    start() { playSong(0); },
+    stop() { if (bgm) bgm.stop(); bgm = null; mode = null; },
+    controls(box) {
+      const g1 = group('段階', PH.map((ph, i) => btn(ph[0], () => playPhase(i))));
+      const g2 = group('通し再生', SECS.map((s, i) => btn(fmt(BAR0[i] * BARLEN) + ' ' + s[0], () => playSong(i))));
+      phRow = g1.row; secRow = g2.row;
+      const n = document.createElement('p'); n.className = 'note'; n.textContent = '段階は鳴らしたままタップすると次の小節の頭で切り替わる';
+      box.append(g1.el, n, g2.el);
+    },
+    status() {
+      if (!bgm || !ac) return { state: '' };
+      const el = ac.currentTime - bgm.startTime;
+      if (mode === 'song') {
+        const t = el + from * BARLEN, bar = Math.floor(t / BARLEN);
+        const i = secAt(Math.min(bar, TOTAL - 1));
+        if (secRow) mark(secRow, i);
+        return { state: '通し：' + SECS[i][0], time: t, total: TOTAL * BARLEN + 2 };
+      }
+      const p = PH.find(x => x[1] === bgm.p && x[2] === bgm.lv);
+      if (phRow) mark(phRow, PH.indexOf(p));
+      return { state: '段階：' + (p ? p[0] : ''), time: el };
+    },
+  });
+})();
+
+/* =====================================================================
+   プレイヤー（1曲だけ鳴らす）
+   ===================================================================== */
+const rows = {};
+const Player = {
+  cur: null,
+  play(tr) {
+    Sound.unlock();
+    this.stop();
+    this.cur = tr;
+    $('npTitle').textContent = tr.title;
+    const box = $('npCtl'); box.innerHTML = '';
+    if (tr.controls) tr.controls(box);
+    tr.start();
+    rows[tr.id].classList.add('playing');
+  },
+  stop() {
+    const tr = this.cur; this.cur = null;
+    if (tr) { tr.stop(); rows[tr.id].classList.remove('playing'); }
+    $('npTitle').textContent = '—'; $('npState').textContent = ''; $('npTime').textContent = '';
+    $('npCtl').innerHTML = ''; $('bar').style.display = 'none';
+  },
+};
+$('npStop').onclick = () => Player.stop();
+setInterval(() => {
+  const tr = Player.cur; if (!tr) return;
+  const s = tr.status ? tr.status() : {};
+  $('npState').textContent = s.state || '';
+  $('npTime').textContent = s.time == null ? '' : fmt(s.time) + (s.total ? ' / ' + fmt(s.total) : '');
+  $('bar').style.display = s.total ? 'block' : 'none';
+  if (s.total) $('bar').firstChild.style.width = Math.min(100, s.time / s.total * 100) + '%';
+}, 100);
+
+// ---------- 曲リスト ----------
+const list = $('list');
+let lastGroup = null, box = null;
+TRACKS.forEach(tr => {
+  if (tr.group !== lastGroup) {
+    lastGroup = tr.group;
+    const h = document.createElement('h2'); h.textContent = tr.group; list.appendChild(h);
+    box = document.createElement('div'); list.appendChild(box);
+  }
+  const r = document.createElement('div'); r.className = 'track';
+  const b = btn('▶', () => Player.play(tr));
+  const info = document.createElement('div');
+  info.innerHTML = '<div class="t"></div><div class="m"></div>';
+  info.firstChild.textContent = tr.title; info.lastChild.textContent = tr.meta || '';
+  const bd = document.createElement('div'); bd.className = 'row';
+  (tr.badges || []).forEach(x => { const s = document.createElement('span'); s.className = 'badge'; s.textContent = x; bd.appendChild(s); });
+  r.append(b, info, bd);
+  rows[tr.id] = r; box.appendChild(r);
+});
+
+// ---------- 効果音（オプション違いも並べる） ----------
+const VARIANTS = { dedeen: [{}, { heavy: true }], finish: [{}, { timeUp: true }] };
+Sound.sfx.list().forEach(name => {
+  (VARIANTS[name] || [{}]).forEach(opt => {
+    const o = Object.keys(opt).length ? JSON.stringify(opt) : '';
+    $('sfx').appendChild(btn(name + (o ? '<small>' + o + '</small>' : ''), () => Sound.play(name, opt)));
+  });
+});
+</script>
+</body>
+</html>

@@ -21,7 +21,7 @@
 //   Sound.preload('sword', ...) … mp3 を先に読み込んでおく（効果音名 or BGM名）
 //
 // ※ 新しい音を作ったら、ほかのゲームでも使えるようにこのファイルのライブラリに足していくこと。
-//   一覧は sound-test.html で試聴できる。
+//   一覧は jukebox.html（トップのフッターの🎵）で試聴できる。
 (function () {
   'use strict';
 
