@@ -60,6 +60,7 @@
 <script src="sound.js"></script>
 <script src="games/bgm/chip-fminor.js"></script>
 <script src="games/bgm/chain18-house.js"></script>
+<script src="games/bgm/chiptune-pack.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -257,6 +258,54 @@ Sound.bgm.list().forEach(id => {
   });
 })();
 
+// ---------- チップチューン集（4曲。NIGHT HOUSE は6段の重なり）＋ 18パズルでの使用曲の切り替え ----------
+const C18KEY = 'chain18-bgm';   // 18パズルが読む（{wave, boss}。無ければいつものハウス）
+function c18get() { try { const v = JSON.parse(localStorage.getItem(C18KEY) || 'null'); return v && v.wave && v.boss ? v : null; } catch (e) { return null; } }
+function c18set(v) { try { if (v) localStorage.setItem(C18KEY, JSON.stringify(v)); else localStorage.removeItem(C18KEY); } catch (e) {} c18show(); }
+function c18show() {
+  const el = $('c18'); if (!el) return;
+  const v = c18get(), name = id => (ChipTunePack.SONGS.find(x => x.id === id) || {}).title || id;
+  el.querySelector('span').textContent = v ? 'ウェーブ＝' + name(v.wave) + '／ボス戦＝' + name(v.boss) : 'いつもの 18パズル ハウス';
+  el.querySelector('button').style.display = v ? '' : 'none';
+}
+ChipTunePack.SONGS.forEach(song => {
+  let ac = null, bgm = null, auto = true, n = 6, rows = null;
+  TRACKS.push({
+    id: 'chip-' + song.id, title: song.title, group: 'チップチューン集（games/bgm/chiptune-pack.js）',
+    meta: song.sub + ' ／ ' + song.bpm + ' BPM・' + song.ts + '/4・' + song.bars + '小節ループ ／ id: ' + song.id,
+    badges: song.layers ? ['重なり', '18パズル'] : ['18パズル'],
+    start() {
+      ac = Sound.ctx(); if (!ac) return;
+      const out = ac.createGain(); out.gain.value = .55; out.connect(ac.destination);   // ゲーム内の BGM 音量と同じ
+      // 重なり：自動なら8小節ごとに1段ずつ（全部そろったらそのまま）、ボタンで段を固定
+      bgm = ChipTunePack.create(ac, out, { song: song.id, layers: song.layers ? () => auto ? Math.min(bgm.state().loop + 1, 6) : n : undefined });
+      bgm.start();
+    },
+    stop() { if (bgm) bgm.stop(); bgm = null; },
+    controls(box) {
+      if (song.layers) {
+        const g = group('重なり', [btn('自動（8小節ごと）', () => { auto = true; })].concat(
+          song.layers.map((l, i) => btn((i + 1) + ' ' + l, () => { auto = false; n = i + 1; }))));
+        const note = document.createElement('p'); note.className = 'note';
+        note.textContent = '次の小節の頭で切り替え。18パズルでは ウェーブ1→2段、2→3段、3→4段、4→6段、フィーバー・ボス戦は6段';
+        box.append(g.el, note); rows = g.row;
+      }
+      const v = () => c18get() || {};
+      const g2 = group('18パズル', [
+        btn('ウェーブで使う', () => { const c = v(); c18set({ wave: song.id, boss: c.boss || song.id }); }),
+        btn('ボス戦で使う', () => { const c = v(); c18set({ wave: c.wave || song.id, boss: song.id }); }),
+      ]);
+      box.appendChild(g2.el);
+    },
+    status() {
+      if (!bgm || bgm.startTime == null) return { state: '' };
+      const st = bgm.state();
+      if (rows) mark(rows, auto ? 0 : n);
+      return { state: '小節 ' + (st.bar + 1) + '/' + song.bars + (st.layers ? '・' + st.layers + '段' : '') + '・' + (st.loop + 1) + '周目', time: ac.currentTime - bgm.startTime };
+    },
+  });
+});
+
 /* =====================================================================
    プレイヤー（1曲だけ鳴らす）
    ===================================================================== */
@@ -297,6 +346,12 @@ TRACKS.forEach(tr => {
   if (tr.group !== lastGroup) {
     lastGroup = tr.group;
     const h = document.createElement('h2'); h.textContent = tr.group; list.appendChild(h);
+    if (tr.id.startsWith('chip-') && tr.id !== 'chip-fminor') {
+      const c = document.createElement('p'); c.className = 'note'; c.id = 'c18';
+      c.innerHTML = '18パズルで流れる曲（この端末）：<span></span> <button>いつものハウスに戻す</button>';
+      c.querySelector('button').onclick = () => c18set(null);
+      list.appendChild(c);
+    }
     box = document.createElement('div'); list.appendChild(box);
   }
   const r = document.createElement('div'); r.className = 'track';
@@ -309,6 +364,8 @@ TRACKS.forEach(tr => {
   r.append(b, info, bd);
   rows[tr.id] = r; box.appendChild(r);
 });
+
+c18show();
 
 // ---------- 効果音（オプション違いも並べる） ----------
 const VARIANTS = { dedeen: [{}, { heavy: true }], finish: [{}, { timeUp: true }] };

@@ -616,6 +616,7 @@ body.fxfast #cutin,body.fxfast #cutin *,body.fxfast #bossfx,body.fxfast #bossfx 
 <div id="skmsg" aria-live="polite"></div><div id="fx" aria-hidden="true"></div><div id="fxflash" aria-hidden="true"></div><div id="shield" aria-hidden="true"></div>
 
 <script src="bgm/chain18-house.js"></script>
+<script src="bgm/chiptune-pack.js"></script>
 <script>
 (function(){
 'use strict';
@@ -1579,11 +1580,7 @@ function audio(){
       noiseBuf=ac.createBuffer(1,Math.floor(ac.sampleRate*0.5),ac.sampleRate);
       var d=noiseBuf.getChannelData(0); for(var i=0;i<d.length;i++) d[i]=Math.random()*2-1;
       setGains();
-      music=Chain18House.create(ac,bgmGain,{
-        want:wantMusic,
-        level:function(){ return S.over?0:flvNow(); },
-        enabled:function(){ return soundMode===0; },
-      });
+      music=makeMusic();
       music.setVocal(vocalBuf); music.start();
     }
     // 'interrupted' (Safari after backgrounding / a call) also needs resume, not only 'suspended'
@@ -1651,6 +1648,26 @@ function feverSfx(lv){ var m=Math.pow(2,((lv||1)-1)*4/12); sfx(function(t){ nois
 /* backing track: games/bgm/chain18-house.js (house, 122 BPM, E minor). The game tells it which wave is on
    (waves build the track up, the last wave is the witch theme) and the fever level; changes land on the bar line. */
 var music=null;
+/* BGM の選曲：null ならいつもの 18パズル ハウス（games/bgm/chain18-house.js）。
+   チップチューン集（games/bgm/chiptune-pack.js）の曲にするときは { wave:'曲', boss:'曲' }
+   曲：waltz（CHIP WALTZ）/ field（GREEN FIELD）/ house（NIGHT HOUSE）/ journey（DEPARTURE）
+   ジュークボックスの「18パズルで使う」ボタンで端末ごとに切り替えられる（localStorage 'chain18-bgm' が優先） */
+var BGM_SET=null;
+try{ var bs=JSON.parse(localStorage.getItem('chain18-bgm')||'null'); if(bs&&bs.wave&&bs.boss) BGM_SET=bs; }catch(e){}
+function makeMusic(){
+  var on=function(){ return soundMode===0; };
+  if(BGM_SET&&window.ChipTunePack) return ChipTunePack.create(ac,bgmGain,{
+    song:function(){ return wantMusic().boss?BGM_SET.boss:BGM_SET.wave; },
+    // NIGHT HOUSE: the waves stack the layers up like the usual house (kick+clap -> +bass -> +chords -> +arp & lead); boss and fever: all six
+    layers:function(){ var w=wantMusic(); return w.boss||(!S.over&&flvNow()>=1)?6:[2,3,4,6][Math.max(0,w.p)]; },
+    enabled:on
+  });
+  return Chain18House.create(ac,bgmGain,{
+    want:wantMusic,
+    level:function(){ return S.over?0:flvNow(); },
+    enabled:on
+  });
+}
 function wantMusic(){
   var W=S.waves.length, w=S.wave;
   if(w===W-1) return {p:3,boss:true};
