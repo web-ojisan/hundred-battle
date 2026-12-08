@@ -175,6 +175,13 @@ body.fever #hint{color:var(--gold)}
 .prevwrap{display:flex;justify-content:center}
 #prev{display:grid;grid-template-columns:repeat(7,1fr);height:30px}
 #prev .col{display:flex;flex-direction:column-reverse;align-items:center;justify-content:flex-start;gap:3px}
+/* 補充：プレビューは上から送られてくる／たくさん落ちてくる列には上から光の筋 */
+#prev .col.refill .pv{animation:pvIn .26s ease-out}
+@keyframes pvIn{from{transform:translateY(-9px);opacity:.2}}
+#board .stream{position:absolute;top:0;left:0;width:var(--cell);z-index:1;pointer-events:none;transform-origin:50% 0;
+  background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.1) 70%,rgba(255,255,255,0));border-radius:0 0 40% 40%;
+  animation:stream .46s ease-out forwards}
+@keyframes stream{0%{transform:scaleY(.15);opacity:.9}45%{transform:scaleY(1);opacity:.75}100%{transform:scaleY(1);opacity:0}}
 .pv{width:15px;height:15px}
 .pv.far{width:9px;height:9px;opacity:.5}
 .pv svg{display:block;width:100%;height:100%}
@@ -1896,12 +1903,20 @@ board.addEventListener('pointercancel',cancelChain);
 board.addEventListener('contextmenu',function(e){e.preventDefault()});
 
 /* ---------- gravity + refill from the previewed queue ---------- */
+/* gems fall a little longer the farther they go; the new ones come in from the top one after another (lowest first),
+   so it reads as the preview queue dropping in, not as gems popping up out of nowhere */
+function dropTime(el,dist,delay){
+  var dur=Math.min(.5,.2+.035*dist);
+  el.style.transitionDuration=dur.toFixed(3)+'s'; el.style.transitionDelay=delay.toFixed(3)+'s';
+  setTimeout(function(){ el.style.transitionDuration=''; el.style.transitionDelay=''; },(dur+delay)*1000+60);
+}
 function fall(){
+  var cols=[];
   for(var c=0;c<COLS;c++){
     var write=liveRows()-1;
     for(var r=write;r>=0;r--){
       var g=grid[r][c]; if(!g) continue;
-      if(r!==write){ grid[write][c]=g; grid[r][c]=null; place(g,write,c); }
+      if(r!==write){ grid[write][c]=g; grid[r][c]=null; dropTime(g.el,write-r,0); place(g,write,c); }
       write--;
     }
     var need=write+1;
@@ -1909,10 +1924,18 @@ function fall(){
       var ng=mkGem(nextDrop(c));
       place(ng,k-need,c,true);
       grid[k][c]=ng;
+      dropTime(ng.el,need,(write-k)*.028);
       place(ng,k,c);
+    }
+    if(need) cols.push(c);
+    if(need>=3){
+      var st=document.createElement('div'); st.className='stream';
+      st.style.left=(c*cell)+'px'; st.style.height=(need*cell)+'px';
+      board.appendChild(st); setTimeout(function(x){ x.remove(); }.bind(null,st),520);
     }
   }
   drawPrev();
+  cols.forEach(function(c){ var pc=prev.children[c]; pc.classList.remove('refill'); void pc.offsetWidth; pc.classList.add('refill'); });
 }
 
 /* ---------- merge rainbow gems (costs no turn) ---------- */
