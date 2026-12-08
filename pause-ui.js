@@ -14,6 +14,11 @@
 // このスクリプトを読み込む前に以下のように設定すると、右上・左下の⏸ボタンの代わりにそちらを使う：
 //   <script>window.PAUSE_UI_CONFIG = { trigger: '#battleBar' };</script>
 //   <script src="../pause-ui.js"></script>
+//
+// ゲーム側の操作（ステージ選択・音・やり直しなど）をポーズのパネルに入れたいときは extra に要素を渡す。
+// その要素は「つづける」の上に移されて、ゲーム側で付けたイベントもそのまま動く：
+//   window.PAUSE_UI_CONFIG = { trigger: '#pauseBtn', extra: '#pauseMenu' };
+// ゲーム側から閉じたいとき（やり直しを押したら閉じる、など）は window.PauseUI.close() を呼ぶ。
 (function () {
   function init() {
     var style = document.createElement('style');
@@ -50,7 +55,8 @@
         'cursor:pointer;-webkit-tap-highlight-color:transparent;font-family:inherit;' +
       '}' +
       '#pauseResumeBtn{background:#FFD34D;color:#3a2a00;}' +
-      '#pauseExitBtn{background:#2b3252;color:#EDF1FF;border:1.5px solid #4DA3FF;}';
+      '#pauseExitBtn{background:#2b3252;color:#EDF1FF;border:1.5px solid #4DA3FF;}' +
+      '#pauseOverlay .pauseExtra{margin:0 0 6px;}';
     document.head.appendChild(style);
 
     var cfg = window.PAUSE_UI_CONFIG || {};
@@ -81,6 +87,14 @@
       '</div>';
     document.body.appendChild(overlay);
 
+    var extra = cfg.extra
+      ? (typeof cfg.extra === 'string' ? document.querySelector(cfg.extra) : cfg.extra)
+      : null;
+    if (extra) {
+      extra.classList.add('pauseExtra');
+      overlay.querySelector('.pausePanel').insertBefore(extra, document.getElementById('pauseResumeBtn'));
+    }
+
     function openPause(e) { if (e) { e.preventDefault(); e.stopPropagation(); } overlay.classList.add('show'); }
     function closePause(e) { if (e) { e.preventDefault(); e.stopPropagation(); } overlay.classList.remove('show'); }
     function exitToMenu(e) { if (e) { e.preventDefault(); e.stopPropagation(); } location.href = '../index.html'; }
@@ -96,6 +110,7 @@
     });
     document.getElementById('pauseResumeBtn').addEventListener('pointerdown', closePause);
     document.getElementById('pauseExitBtn').addEventListener('pointerdown', exitToMenu);
+    window.PauseUI = { open: function () { openPause(); }, close: function () { closePause(); } };
   }
 
   if (document.readyState === 'loading') {
