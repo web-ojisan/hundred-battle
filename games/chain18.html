@@ -594,10 +594,10 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   .pc .in{width:min(60%,56px);height:auto;aspect-ratio:1}
   .pc.x{font-size:12px}
 }
-/* タブレット縦: 「あと N」と弱点ラベルの代わりに、敵の左下のカウントダウン札（数字が変わるとめくれる／1で赤く揺れて光る）、
-   HPの左に敵自身の属性ジェム、ステージ名の下に小さな相性表 */
+/* 縦持ち（タブレット・スマホ）: 「あと N」と弱点ラベルの代わりに、敵の左下のカウントダウン札（数字が変わるとめくれる／1で赤く揺れて光る）、
+   HPの左に敵自身の属性ジェム、小さな相性表（タブレットはステージ名の下、スマホは盤面の上の「0/18」の右） */
 .en .ct,.en .hp .own,#aff{display:none}
-@media (orientation:portrait) and (min-width:600px){
+@media (orientation:portrait){
   .en .top{display:none}
   .en .ct{display:flex;align-items:center;justify-content:center;position:absolute;left:max(4px,calc(50% - 125px));bottom:30px;z-index:4;
     min-width:36px;height:46px;padding:0 6px;box-sizing:border-box;border-radius:7px;background:#fff;color:#0d1b26;
@@ -621,13 +621,33 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   .en .hp .own{display:flex;width:16px;height:16px;font-style:normal}.en .hp .own svg{width:100%;height:100%}
   .en.boss .hp .own{width:19px;height:19px}
   .en.mob .hp .own{width:13px;height:13px}
-  #aff{display:block;position:absolute;left:10px;top:calc(100% - 6px);height:66px;padding:5px 6px;zoom:1.2;border-radius:10px;background:rgba(13,27,38,.6);
-    box-shadow:0 0 0 1px var(--line)}
+  #aff{display:block;position:relative}
   #aff .aar{position:absolute;left:6px;top:5px;overflow:visible}
   #aff .aar>path{stroke:#fff;stroke-width:2.4;fill:none;stroke-linecap:round}
   #aff marker path{fill:#fff;stroke:none}
   #aff i{position:absolute;display:block;width:19px;height:19px;margin:5px 0 0 6px;filter:drop-shadow(0 1px 1px #000)}
   #aff i svg{width:100%;height:100%;display:block}
+}
+@media (orientation:portrait) and (min-width:600px){
+  #aff{position:absolute;left:10px;top:calc(100% - 6px);height:66px;padding:5px 6px;zoom:1.2;border-radius:10px;background:rgba(13,27,38,.6);
+    box-shadow:0 0 0 1px var(--line)}
+}
+/* スマホ縦: 札は一回り小さく、相性表は「0/18」の右（layout() が .gauge .top へ移す） */
+@media (orientation:portrait) and (max-width:599px){
+  .en .ct{left:max(2px,calc(50% - 82px));bottom:26px;min-width:28px;height:36px;padding:0 4px;border-radius:6px}
+  .en .ct b{font-size:24px;margin-top:4px}
+  .en .ct .bms{right:-12px;top:-11px}
+  .en .ct .bm{min-width:20px;height:20px;font-size:11px}
+  .en.boss .ct{left:max(2px,calc(50% - 100px))}
+  .en.mob .ct{bottom:22px;left:0;min-width:24px;height:30px;padding:0 3px}
+  .en.mob .ct b{font-size:19px;margin-top:3px}
+  .gauge .top{align-items:center;gap:8px}
+  .gauge .side{flex:1 1 0}
+  #dmg{white-space:normal;text-align:right;line-height:1.15}
+  #dmg .ch{display:block;margin-left:0;font-size:10px}
+  #hint{font-size:12px;line-height:1.3}
+  .gauge #aff{flex:none;align-self:center;height:66px;padding:5px 6px;box-sizing:content-box;zoom:.78;border-radius:10px;
+    background:rgba(13,27,38,.6);box-shadow:0 0 0 1px var(--line)}
 }
 @keyframes ctflip{0%{transform:rotate(-8deg) rotateX(0)}45%{transform:rotate(-8deg) rotateX(90deg)}55%{transform:rotate(-8deg) rotateX(-90deg)}100%{transform:rotate(-8deg) rotateX(0)}}
 @keyframes ctsoon{0%,100%{transform:rotate(-8deg) translateX(0);box-shadow:0 3px 0 #8e1424,0 0 8px 1px rgba(255,60,80,.6)}
@@ -821,7 +841,7 @@ body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin 
     <div class="top">
       <div class="count"><b id="n">0</b><span>/18</span></div>
       <div class="side"><div id="dmg" aria-live="off">ダメージ<b id="dmgN">0</b><span class="all" id="dmgAll"></span><span class="ch" id="dmgCh"></span></div><div id="hint"></div></div>
-      <span class="hits" id="hitsbox">被弾<b id="hits">0</b></span>
+      <span class="hits" id="hitsbox">HP<b id="hits">8</b></span>
     </div>
     <div class="segs" id="segs"></div>
   </section>
@@ -874,7 +894,7 @@ var COST={swap:6,slide:3,bar:7,paint:8,rb:0};
 /* skill charge earned per chain, by length: 3-5 / 6-11 / 12-17 / 18 */
 function chGain(n){ return n>=18?6:n>=13?4:n>=10?3:n>=6?2:n>=3?1:0; }
 var CHG_KO=2;   // charge from beating a ⚡ enemy
-var MAXHITS=8;  // game over at this many hits
+var MAXHITS=8;  // the player's HP: each hit takes 1, game over at 0 (shown counting down from MAXHITS)
 var BOSS_HIT=2; // a boss's normal attack counts as this many hits
 /* leaders: one is picked before each stage; its skill works only while fever runs.
    atk: fever lasts FEVER_ATK moves (others FEVER_N) / def: each enemy attack counts DEF_CUT fewer hits (bombs are not cut) /
@@ -884,7 +904,7 @@ var LEADERS=[
   {k:'atk',id:'keisuke',ic:'👦',name:'けいすけ',role:'こうげき',col:'var(--g0)',say:'おれにまかせろ！',move:'グラップルレーザー',prof:'まっすぐ つっこむ ねっけつタイプ。すきなたべものは 牛タン。',
    t:'フィーバーが'+FEVER_ATK+'手つづく（ふつうは'+FEVER_N+'手）'},
   {k:'def',id:'masami',ic:'👧',name:'まさみ',role:'まもり',col:'var(--pk)',say:'おなかすいた〜',move:'すっごくまもるよ！',prof:'いつも なにか たべている。のんびりやだけど、みんなを まもるときは すごい。',
-   t:'フィーバー中、敵のこうげきの被弾 −'+DEF_CUT},
+   t:'フィーバー中、敵のこうげきで へるHPが −'+DEF_CUT},
   {k:'sup',id:'yosuke',ic:'🧑',name:'ようすけ',role:'ささえ',col:'var(--g2)',say:'頭つかおうぜ？',move:'ビットシフト！',prof:'いたずらずきの さくせんがかり。すきなものは パズル。',
    t:'フィーバー中、スライド（🔀）のコスト −'+SUP_CUT}
 ];
@@ -1013,19 +1033,19 @@ var ORA_HIT=4, ORA_GEMS=4, STOP_TURNS=3, STOP_RATE=0.5, FEAR_TURNS=5;
 var BOSS_TUNE={hp:4, hpGrow:0.05, cut:[[21,2],[11,1]]};
 function bossCut(n){ for(var i=0;i<BOSS_TUNE.cut.length;i++) if(n>=BOSS_TUNE.cut[i][0]) return BOSS_TUNE.cut[i][1]; return 0; }
 var MOVE_ICON={hit:'👊',weak:'💣',scatter:'🎲',wave:'⏳',erase:'✂️',rberase:'🌈',flood:'🌊',fruit:'🍎',ora:'💥',train:'💣',stop:'⏱️',fear:'😱',crush:'🔨'};
-var MOVE_DESC={hit:'プレイヤーを攻撃（被弾2）。ボスの色のバリアで防げる',
+var MOVE_DESC={hit:'プレイヤーを攻撃（HP−2）。ボスの色のバリアで防げる',
   weak:'弱点の色のジェム全部に爆弾。5手で爆発',
   scatter:'全色2個ずつに爆弾。1〜5手でバラバラに爆発',
   wave:'弱点以外の色に2個ずつ爆弾。2・3・4手で順に爆発',
   erase:'同じ色でいちばん大きいつながりを消す（虹ジェムは残る）',
-  rberase:'虹ジェムを全部消す。虹が無ければ攻撃（被弾2）',
-  flood:'ジェムを全部押し流して盤面を入れ替える（爆弾・虹ジェムも流れる。フィーバー中のふたの段は残る）＋攻撃（被弾2）。ボスの色のバリアで攻撃は防げる',
+  rberase:'虹ジェムを全部消す。虹が無ければ攻撃（HP−2）',
+  flood:'ジェムを全部押し流して盤面を入れ替える（爆弾・虹ジェムも流れる。フィーバー中のふたの段は残る）＋攻撃（HP−2）。ボスの色のバリアで攻撃は防げる',
   fruit:'全色2個ずつに爆弾。1〜5手でバラバラに爆発',
-  ora:'1手で被弾'+ORA_HIT+'の連打＋弱点の色のジェムを'+ORA_GEMS+'個こわす。ボスの色のバリアで両方防げる',
+  ora:'1手でHP−'+ORA_HIT+'の連打＋弱点の色のジェムを'+ORA_GEMS+'個こわす。ボスの色のバリアで両方防げる',
   stop:'ジェムの約半分が'+STOP_TURNS+'手のあいだ凍って、なぞれない（となりのジェムを消すと、消えた数だけ早くとける）',
   fear:FEAR_TURNS+'手のあいだ、18チェインでもフィーバーにならない',
   train:'ジェム3個に爆弾。4手で爆発（なぞって消せば爆発しない）',
-  crush:'弱点の色のジェムを全部こわす（1個も無ければ攻撃・被弾2）'};
+  crush:'弱点の色のジェムを全部こわす（1個も無ければ攻撃・HP−2）'};
 var MOVE_NAME={hit:'こうげき',weak:'弱点ボム',scatter:'ばらまきボム',wave:'じかんさボム',erase:'けずり',rberase:'にじくい',flood:'つなみ',
   fruit:'ボムの果実',ora:'オラオラ',train:'ばくだん',stop:'時よ止まれ',fear:'恐れよ',crush:'弱点こわし'};
 /* ボスだけと戦うステージ（デバッグ兼用）: BOSS1〜 は BOSS_ORDER の順。強さは BOSS_RUSH_LV ステージ相当 */
@@ -1597,7 +1617,7 @@ function showBossInfo(e){
   });
   h+='</ol>';
   if(n>1) h+='<div class="loop">↻ 最後まで行ったら最初にもどる</div>';
-  h+='<div class="sub" style="margin:6px 0 0">同じ手に爆発した爆弾は、何個でもまとめて被弾1。爆弾はその色のバリアで防げる。</div>';
+  h+='<div class="sub" style="margin:6px 0 0">同じ手に爆発した爆弾は、何個でもまとめてHP−1。爆弾はその色のバリアで防げる。</div>';
   if(e.heart) h+='<div class="note">💗 ハートの枠をひと筆でなぞると、こころがひらいて3手のあいだダメージが通る（それまでダメージ1/4）。つながるのはふだんと同じ、おなじ色か虹ジェムだけ（いろかえ・虹ジェムで色をそろえよう）。</div>';
   h+='<button type="button" class="close">とじる</button>';
   $('bossinfoC').innerHTML=h; $('bossinfo').classList.add('show'); infoBoss=e;
@@ -1768,7 +1788,12 @@ function place(g,r,c,instant){
   if(instant){ void g.el.offsetWidth; g.el.style.transition=''; }
 }
 var TABLET_TATE=window.matchMedia('(orientation:portrait) and (min-width:600px)');
+var SP_TATE=window.matchMedia('(orientation:portrait) and (max-width:599px)');
 function layout(){
+  // 相性表: tablet portrait under the stage name; phone portrait in the chain gauge row, right of 0/18
+  var aff=$('aff'), stl=$('stageL'), cnt=document.querySelector('.gauge .count');
+  if(SP_TATE.matches){ if(aff.previousElementSibling!==cnt) cnt.after(aff); }
+  else if(aff.previousElementSibling!==stl) stl.after(aff);
   // tablet portrait shows the hint in its own row under the enemy stage (the side columns are too narrow for it)
   var hint=$('hint'), wr=$('hintrow');
   if(TABLET_TATE.matches){ if(hint.parentNode!==wr) wr.appendChild(hint); }
@@ -1979,7 +2004,7 @@ function hintText(n){
   if(n>=3) return 'あと'+(6-n)+'で虹ジェム';
   if(n>0) return '3つ以上つなげる';
   var bg=bombGems();
-  if(S.tr&&!bg.length&&!S.over) return (TABLET_TATE.matches&&TR[S.wave].hintT)||TR[S.wave].hint||'';
+  if(S.tr&&!bg.length&&!S.over) return (TABLET_TATE.matches&&TR[S.wave].hintT)||(SP_TATE.matches&&TR[S.wave].hintP)||TR[S.wave].hint||'';
   if(bg.length){ var mn=Math.min.apply(null,bg.map(function(g){return g.bomb})); return '💣 爆弾'+bg.length+'個　あと'+mn+'手で爆発'; }
   return '';   // 敵をタップでねらいを変えられることは修行ステージで教える
 }
@@ -2065,7 +2090,7 @@ function hud(){
   $('overB').style.display=$('nextSt').disabled?'none':'';
   var bg=1+(((S.stage-1)/10|0)%4);   // 1-10 / 11-20 / 21-30 / 31-40, then round again
   if(enemiesEl.dataset.bg!==''+bg){ enemiesEl.dataset.bg=bg; enemiesEl.style.setProperty('--bgimg','url(img/chain18/bg'+bg+'.jpg)'); }
-  $('hits').innerHTML=S.hits+'<small>/'+MAXHITS+'</small>';
+  $('hits').innerHTML=Math.max(0,MAXHITS-S.hits)+'<small>/'+MAXHITS+'</small>';
   $('hitsbox').classList.toggle('danger',S.hits>=MAXHITS-2);
   $('prevSt').disabled=S.bk?S.bk<=1:S.stage<=0;
   $('chbar').style.width=(S.charge/MAXCH*100)+'%';
@@ -2084,10 +2109,10 @@ function hud(){
     var lose=S.over==='lose';
     $('over').classList.toggle('lose',lose);
     $('overT').textContent=lose?'GAME OVER':stars();
-    $('overP').textContent=lose?'被弾が'+MAXHITS+'回になった…　'+stName():stName()+' クリア';
+    $('overP').textContent=lose?'HPが0になった…　'+stName():stName()+' クリア';
     $('overB').style.display=lose?'none':'';
-    $('overD').innerHTML='<dt>被弾</dt><dd>'+S.hits+' 回</dd>'
-      +'<dt>ウェーブ別の被弾</dt><dd>'+S.whits.join(' · ')+'</dd>'
+    $('overD').innerHTML='<dt>のこりHP</dt><dd>'+Math.max(0,MAXHITS-S.hits)+' / '+MAXHITS+'</dd>'
+      +'<dt>ウェーブ別に へったHP</dt><dd>'+S.whits.join(' · ')+'</dd>'
       +'<dt>手数</dt><dd>'+S.used+' 手</dd>'
       +'<dt>最長チェイン</dt><dd>'+S.best+'</dd>'
       +'<dt>18チェイン</dt><dd>'+S.c18+' 回</dd>'
@@ -2580,7 +2605,7 @@ function enemyTurn(){
   hud();
   // no message repeating what the effects just showed (shield, はじいた！, the hit counter, gems breaking, bombs with their counts);
   // only a state that lasts and has no mark on screen yet still gets one
-  if(total) $('hint').textContent=(boom.hit?'爆弾':'攻撃')+'を受けた（被弾 +'+total+'）';
+  if(total) $('hint').textContent=(boom.hit?'爆弾':'攻撃')+'を受けた（HP −'+total+'）';
   if(plant>=0&&mv==='fear') oneMsg('bomb','恐れで'+FEAR_TURNS+'手のあいだフィーバーできない！',1800);
   // wait only as long as the effect runs: a mob's shot flies to the shield and back, a boss's block is just the ring
   var mobShot=blocked.some(function(i){ return !S.enemies[i].boss; });
@@ -2696,7 +2721,8 @@ var TR=[
   {t:'ねらいを かえる', say:'わしを タップ！', sayAt:1, hint:'右の村人を タップしてから こうげき', goal:'target',
    demo:function(){ return (S.target===1?[]:[{el:enemiesEl.children[1],tap:1}]).concat(trTrace(-1,4)||[]); }},
   {t:'じゃくてんの 色', say:'「弱点」の色で こうげきすると\nダメージが 2ばいじゃ', hint:'村人の上の「弱点」の色を なぞろう',
-    sayT:'左上の 表で 村人の色に\n矢印が むかう色が 弱点じゃ\nダメージ 2ばいじゃ', hintT:'左上の表で 村人の色に 矢印がむかう色を なぞろう', goal:'weak', runs:[[4,1,5,1]],
+    sayT:'左上の 表で 村人の色に\n矢印が むかう色が 弱点じゃ\nダメージ 2ばいじゃ', hintT:'左上の表で 村人の色に 矢印がむかう色を なぞろう',
+    sayP:'下の表で 村人の色に\n矢印が むかう色が 弱点\nダメージ 2ばいじゃ', hintP:'表で 村人の色に 矢印がむかう色を なぞろう', goal:'weak', runs:[[4,1,5,1]],
    ok:function(){ return !!trPath(1,3); }, demo:function(){ return trTrace(1,5); }},
   {t:'18チェインで フィーバー', say:'18こ つなぐと フィーバー！\nダメージが どーんと ふえるぞ', hint:'赤を 18こ つなげよう', goal:'c18',
    fill:[1,2], runs:[[2,0,7,0],[3,0,7,0],[4,0,7,0]],
@@ -2759,7 +2785,7 @@ function trEnter(){
 function trSay(){
   if(!S.tr||S.over) return;
   var L=TR[S.wave], i=L.sayAt||0, el=enemiesEl.children[i], b=el&&el.querySelector('.say');
-  if(b&&!b.classList.contains('on')&&S.enemies[i].hp>0&&!S.trOk) say(i,(TABLET_TATE.matches&&L.sayT)||L.say,0);
+  if(b&&!b.classList.contains('on')&&S.enemies[i].hp>0&&!S.trOk) say(i,(TABLET_TATE.matches&&L.sayT)||(SP_TATE.matches&&L.sayP)||L.say,0);
 }
 // something the lessons watch for happened: 'chain' {n,weak,tgt} / 'block' / a skill's name
 function trEvent(k,d){
