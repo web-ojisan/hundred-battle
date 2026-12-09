@@ -1184,7 +1184,8 @@ var MOVE_FX={
 var BOSS_ART={
   fire:{atk:'img/chain18/fire-atk.webp', body:'img/chain18/fire-boss.webp', eyes:'img/chain18/fire-eyes.webp'},
   green:{atk:'img/chain18/green-atk.webp', body:'img/chain18/green-boss.webp', eyes:'img/chain18/green-eyes.webp'},
-  dark:{atk:'img/chain18/dark-atk.webp', body:'img/chain18/dark-boss.webp', eyes:'img/chain18/dark-eyes.webp'}
+  dark:{atk:'img/chain18/dark-atk.webp', body:'img/chain18/dark-boss.webp', eyes:'img/chain18/dark-eyes.webp'},
+  water:{body:'img/chain18/water-boss.webp', eyes:'img/chain18/water-eyes.webp'}   // no attack picture yet
 };
 // load the pictures up front so the first attack doesn't pop in late
 Object.keys(BOSS_ART).forEach(function(k){ var a=BOSS_ART[k]; if(a.atk) (new Image()).src=a.atk; if(a.body) (new Image()).src=a.body; if(a.eyes) (new Image()).src=a.eyes; });
@@ -1268,7 +1269,8 @@ function duck(on){
    a boss without pictures: the cut-in with the stand-in face, then the stand-in pose and the effect on the board */
 function playMoveFx(e,mv,apply){
   var cfg=moveFx(e,mv), seen=e.fxSeen||(e.fxSeen={}), again=!!seen[mv], art=BOSS_ART[e.kit]||{}, sp=again?(BOSS_ART[e.kit]?0.85:0.6):1;   // repeats run shorter (a boss with pictures: only a little)
-  var hits=mv==='ora'||mv==='hit', mode=hits&&art.eyes?'fx':!hits&&art.atk?'big':'pose';
+  // (an eye picture but no attack picture yet: every move takes the cut-in, then the effect alone)
+  var hits=mv==='ora'||mv==='hit', mode=hits&&art.eyes?'fx':!hits&&art.atk?'big':art.eyes?'fx':'pose';
   seen[mv]=1; fxFast=false; updEnemies();   // the move fired: its warning bubble goes away
   duck(true);
   // the eye cut-in: full the first time, about half as long when the same move comes again (オラオラ comes three in a row)
