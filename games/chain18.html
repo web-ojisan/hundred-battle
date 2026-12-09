@@ -841,7 +841,7 @@ body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin 
     <div class="top">
       <div class="count"><b id="n">0</b><span>/18</span></div>
       <div class="side"><div id="dmg" aria-live="off">ダメージ<b id="dmgN">0</b><span class="all" id="dmgAll"></span><span class="ch" id="dmgCh"></span></div><div id="hint"></div></div>
-      <span class="hits" id="hitsbox">被弾<b id="hits">0</b></span>
+      <span class="hits" id="hitsbox">HP<b id="hits">8</b></span>
     </div>
     <div class="segs" id="segs"></div>
   </section>
@@ -894,7 +894,7 @@ var COST={swap:6,slide:3,bar:7,paint:8,rb:0};
 /* skill charge earned per chain, by length: 3-5 / 6-11 / 12-17 / 18 */
 function chGain(n){ return n>=18?6:n>=13?4:n>=10?3:n>=6?2:n>=3?1:0; }
 var CHG_KO=2;   // charge from beating a ⚡ enemy
-var MAXHITS=8;  // game over at this many hits
+var MAXHITS=8;  // the player's HP: each hit takes 1, game over at 0 (shown counting down from MAXHITS)
 var BOSS_HIT=2; // a boss's normal attack counts as this many hits
 /* leaders: one is picked before each stage; its skill works only while fever runs.
    atk: fever lasts FEVER_ATK moves (others FEVER_N) / def: each enemy attack counts DEF_CUT fewer hits (bombs are not cut) /
@@ -904,7 +904,7 @@ var LEADERS=[
   {k:'atk',id:'keisuke',ic:'👦',name:'けいすけ',role:'こうげき',col:'var(--g0)',say:'おれにまかせろ！',move:'グラップルレーザー',prof:'まっすぐ つっこむ ねっけつタイプ。すきなたべものは 牛タン。',
    t:'フィーバーが'+FEVER_ATK+'手つづく（ふつうは'+FEVER_N+'手）'},
   {k:'def',id:'masami',ic:'👧',name:'まさみ',role:'まもり',col:'var(--pk)',say:'おなかすいた〜',move:'すっごくまもるよ！',prof:'いつも なにか たべている。のんびりやだけど、みんなを まもるときは すごい。',
-   t:'フィーバー中、敵のこうげきの被弾 −'+DEF_CUT},
+   t:'フィーバー中、敵のこうげきで へるHPが −'+DEF_CUT},
   {k:'sup',id:'yosuke',ic:'🧑',name:'ようすけ',role:'ささえ',col:'var(--g2)',say:'頭つかおうぜ？',move:'ビットシフト！',prof:'いたずらずきの さくせんがかり。すきなものは パズル。',
    t:'フィーバー中、スライド（🔀）のコスト −'+SUP_CUT}
 ];
@@ -1033,19 +1033,19 @@ var ORA_HIT=4, ORA_GEMS=4, STOP_TURNS=3, STOP_RATE=0.5, FEAR_TURNS=5;
 var BOSS_TUNE={hp:4, hpGrow:0.05, cut:[[21,2],[11,1]]};
 function bossCut(n){ for(var i=0;i<BOSS_TUNE.cut.length;i++) if(n>=BOSS_TUNE.cut[i][0]) return BOSS_TUNE.cut[i][1]; return 0; }
 var MOVE_ICON={hit:'👊',weak:'💣',scatter:'🎲',wave:'⏳',erase:'✂️',rberase:'🌈',flood:'🌊',fruit:'🍎',ora:'💥',train:'💣',stop:'⏱️',fear:'😱',crush:'🔨'};
-var MOVE_DESC={hit:'プレイヤーを攻撃（被弾2）。ボスの色のバリアで防げる',
+var MOVE_DESC={hit:'プレイヤーを攻撃（HP−2）。ボスの色のバリアで防げる',
   weak:'弱点の色のジェム全部に爆弾。5手で爆発',
   scatter:'全色2個ずつに爆弾。1〜5手でバラバラに爆発',
   wave:'弱点以外の色に2個ずつ爆弾。2・3・4手で順に爆発',
   erase:'同じ色でいちばん大きいつながりを消す（虹ジェムは残る）',
-  rberase:'虹ジェムを全部消す。虹が無ければ攻撃（被弾2）',
-  flood:'ジェムを全部押し流して盤面を入れ替える（爆弾・虹ジェムも流れる。フィーバー中のふたの段は残る）＋攻撃（被弾2）。ボスの色のバリアで攻撃は防げる',
+  rberase:'虹ジェムを全部消す。虹が無ければ攻撃（HP−2）',
+  flood:'ジェムを全部押し流して盤面を入れ替える（爆弾・虹ジェムも流れる。フィーバー中のふたの段は残る）＋攻撃（HP−2）。ボスの色のバリアで攻撃は防げる',
   fruit:'全色2個ずつに爆弾。1〜5手でバラバラに爆発',
-  ora:'1手で被弾'+ORA_HIT+'の連打＋弱点の色のジェムを'+ORA_GEMS+'個こわす。ボスの色のバリアで両方防げる',
+  ora:'1手でHP−'+ORA_HIT+'の連打＋弱点の色のジェムを'+ORA_GEMS+'個こわす。ボスの色のバリアで両方防げる',
   stop:'ジェムの約半分が'+STOP_TURNS+'手のあいだ凍って、なぞれない（となりのジェムを消すと、消えた数だけ早くとける）',
   fear:FEAR_TURNS+'手のあいだ、18チェインでもフィーバーにならない',
   train:'ジェム3個に爆弾。4手で爆発（なぞって消せば爆発しない）',
-  crush:'弱点の色のジェムを全部こわす（1個も無ければ攻撃・被弾2）'};
+  crush:'弱点の色のジェムを全部こわす（1個も無ければ攻撃・HP−2）'};
 var MOVE_NAME={hit:'こうげき',weak:'弱点ボム',scatter:'ばらまきボム',wave:'じかんさボム',erase:'けずり',rberase:'にじくい',flood:'つなみ',
   fruit:'ボムの果実',ora:'オラオラ',train:'ばくだん',stop:'時よ止まれ',fear:'恐れよ',crush:'弱点こわし'};
 /* ボスだけと戦うステージ（デバッグ兼用）: BOSS1〜 は BOSS_ORDER の順。強さは BOSS_RUSH_LV ステージ相当 */
@@ -1617,7 +1617,7 @@ function showBossInfo(e){
   });
   h+='</ol>';
   if(n>1) h+='<div class="loop">↻ 最後まで行ったら最初にもどる</div>';
-  h+='<div class="sub" style="margin:6px 0 0">同じ手に爆発した爆弾は、何個でもまとめて被弾1。爆弾はその色のバリアで防げる。</div>';
+  h+='<div class="sub" style="margin:6px 0 0">同じ手に爆発した爆弾は、何個でもまとめてHP−1。爆弾はその色のバリアで防げる。</div>';
   if(e.heart) h+='<div class="note">💗 ハートの枠をひと筆でなぞると、こころがひらいて3手のあいだダメージが通る（それまでダメージ1/4）。つながるのはふだんと同じ、おなじ色か虹ジェムだけ（いろかえ・虹ジェムで色をそろえよう）。</div>';
   h+='<button type="button" class="close">とじる</button>';
   $('bossinfoC').innerHTML=h; $('bossinfo').classList.add('show'); infoBoss=e;
@@ -2090,7 +2090,7 @@ function hud(){
   $('overB').style.display=$('nextSt').disabled?'none':'';
   var bg=1+(((S.stage-1)/10|0)%4);   // 1-10 / 11-20 / 21-30 / 31-40, then round again
   if(enemiesEl.dataset.bg!==''+bg){ enemiesEl.dataset.bg=bg; enemiesEl.style.setProperty('--bgimg','url(img/chain18/bg'+bg+'.jpg)'); }
-  $('hits').innerHTML=S.hits+'<small>/'+MAXHITS+'</small>';
+  $('hits').innerHTML=Math.max(0,MAXHITS-S.hits)+'<small>/'+MAXHITS+'</small>';
   $('hitsbox').classList.toggle('danger',S.hits>=MAXHITS-2);
   $('prevSt').disabled=S.bk?S.bk<=1:S.stage<=0;
   $('chbar').style.width=(S.charge/MAXCH*100)+'%';
@@ -2109,10 +2109,10 @@ function hud(){
     var lose=S.over==='lose';
     $('over').classList.toggle('lose',lose);
     $('overT').textContent=lose?'GAME OVER':stars();
-    $('overP').textContent=lose?'被弾が'+MAXHITS+'回になった…　'+stName():stName()+' クリア';
+    $('overP').textContent=lose?'HPが0になった…　'+stName():stName()+' クリア';
     $('overB').style.display=lose?'none':'';
-    $('overD').innerHTML='<dt>被弾</dt><dd>'+S.hits+' 回</dd>'
-      +'<dt>ウェーブ別の被弾</dt><dd>'+S.whits.join(' · ')+'</dd>'
+    $('overD').innerHTML='<dt>のこりHP</dt><dd>'+Math.max(0,MAXHITS-S.hits)+' / '+MAXHITS+'</dd>'
+      +'<dt>ウェーブ別に へったHP</dt><dd>'+S.whits.join(' · ')+'</dd>'
       +'<dt>手数</dt><dd>'+S.used+' 手</dd>'
       +'<dt>最長チェイン</dt><dd>'+S.best+'</dd>'
       +'<dt>18チェイン</dt><dd>'+S.c18+' 回</dd>'
@@ -2605,7 +2605,7 @@ function enemyTurn(){
   hud();
   // no message repeating what the effects just showed (shield, はじいた！, the hit counter, gems breaking, bombs with their counts);
   // only a state that lasts and has no mark on screen yet still gets one
-  if(total) $('hint').textContent=(boom.hit?'爆弾':'攻撃')+'を受けた（被弾 +'+total+'）';
+  if(total) $('hint').textContent=(boom.hit?'爆弾':'攻撃')+'を受けた（HP −'+total+'）';
   if(plant>=0&&mv==='fear') oneMsg('bomb','恐れで'+FEAR_TURNS+'手のあいだフィーバーできない！',1800);
   // wait only as long as the effect runs: a mob's shot flies to the shield and back, a boss's block is just the ring
   var mobShot=blocked.some(function(i){ return !S.enemies[i].boss; });
