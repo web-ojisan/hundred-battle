@@ -881,7 +881,7 @@ var LEADERS=[
    t:'フィーバーが'+FEVER_ATK+'手つづく（ふつうは'+FEVER_N+'手）'},
   {k:'def',id:'masami',ic:'👧',name:'まさみ',role:'まもり',col:'var(--pk)',say:'おなかすいた〜',move:'すっごくまもるよ！',prof:'いつも なにか たべている。のんびりやだけど、みんなを まもるときは すごい。',
    t:'フィーバー中、敵のこうげきの被弾 −'+DEF_CUT},
-  {k:'sup',id:'yosuke',ic:'🧑',name:'ようすけ',role:'ささえ',col:'var(--g2)',say:'戦いは頭脳でやるものだぜ？',move:'ビットシフト！',prof:'いたずらずきの さくせんがかり。すきなものは パズル。',
+  {k:'sup',id:'yosuke',ic:'🧑',name:'ようすけ',role:'ささえ',col:'var(--g2)',say:'頭つかおうぜ？',move:'ビットシフト！',prof:'いたずらずきの さくせんがかり。すきなものは パズル。',
    t:'フィーバー中、スライド（↔️↕️）のコスト −'+SUP_CUT}
 ];
 /* leader pictures, like BOSS_ART: body = the whole figure for the fever entrance (tall, transparent background),
@@ -1204,11 +1204,12 @@ var BOSS_LINES={
            erase:['いちばん ながい つながりを けずってやる','そのならび、もらった！'],
            rberase:['にじジェム、いただきまーす','にじの においが するぞ…'],
            flood:['うみの そこより きたれ…\nすべてを のみこむ おおなみよ\nいまこそ だいちを あらいながせ！']},
-  water:{intro:['わが うみに ひざまずけ…'], flood:['おし流せ、、、！'], crush:['忌まわしいっ']},
-  green:{intro:['だいちの めぐみを しるがいい'], fruit:['ボムの果実よ、恵あれ、、、！'], crush:['大地を崇めぬものよ去れ']},
-  fire: {intro:['もえつきろ！'], ora:['オラオラ'], crush:['オラァ！']},
-  dark: {intro:['やみに のまれるがいい…'], stop:['時よ止まれ'], rberase:['その にじの かがやき、やみに くらわせてやろう'], crush:['暗き闇で静かに眠れ、、、！']},
-  light:{intro:['わが こころは かんたんには ひらかぬ…'], fear:['恐れよ'], crush:['光あれ、、、！']}
+  water:{intro:['ふふふ、ぼくのテリトリーにようこそ！'], flood:['お、、、いい波がくる、、、！'], hit:['凪いでるときこそ気をつけないとねっ','水になれ、、、！'], crush:['あーあ、嫌な風くるなぁ']},
+  // 緑の王の予告はルーン文字（Unicode の Runic ブロック）
+  green:{intro:['だいちの めぐみを しるがいい'], fruit:['ᛏᛟ ᛏᚺᛟᛋᛖ ᚥᚺᛟ ᛞᛟ ᚾᛟᛏ ᚴᚾᛟᚥ ᛈᛚᚪᚾᛏᛋ, ᚥᛁᛋᛞᛟᛗ'], hit:['ᚪᚱᛗ ᛟᚠ ᛏᚺᛖ ᚵᚱᛖᚪᛏ ᛏᚱᛖᛖ—ᛒᛖᚾᛞ.'], crush:['ᛟ ᛋᛟᛁᛚ, ᛗᛟᛏᚺᛖᚱ ᛏᛟ ᚪᛚᛚ ᛈᛚᚪᚾᛏᛋ—ᚺᚪᚡᛖ ᛗᛖᚱᚳᚤ ᚢᛈᛟᚾ ᚢᛋ.']},
+  fire: {intro:['もえつきろ！'], ora:['じゅんびはできたか？'], crush:['小細工が通用すると思うなよ？']},
+  dark: {intro:['わたしにあいにきたのかい？'], stop:['闇は好きかい？私は大好きだ。'], rberase:['本当の闇をみせてあげよう'], crush:['まぶしいのは、、、嫌いだ'], hit:['スコル、ハティ、手伝ってくれるかい？']},
+  light:{intro:['愛がなければ光は生まれぬ'], fear:['愛はどこだ？ 光はどこだ？'], hit:['きさまらにはみえるか？'], crush:['畏れを知らぬものよ']}
 };
 function bossLine(e,key){
   var a=(BOSS_LINES[e.kit]||{})[key]||BOSS_LINES._[key];
@@ -1263,11 +1264,11 @@ var BOSS_ART={
 // load the pictures up front so the first attack doesn't pop in late
 Object.keys(BOSS_ART).forEach(function(k){ var a=BOSS_ART[k]; if(a.atk) (new Image()).src=a.atk; if(a.body) (new Image()).src=a.body; if(a.eyes) (new Image()).src=a.eyes; });
 var BOSS_FX={
-  water:{flood:{line:'おし流せ、、、！'}, crush:{line:'忌まわしいっ'}},
-  green:{crush:{line:'大地を崇めぬものよ去れ'}},
-  fire: {crush:{line:'オラァ！'}},
-  dark: {crush:{line:'暗き闇で静かに眠れ、、、！'}},
-  light:{crush:{line:'光あれ、、、！'}}
+  water:{flood:{line:'いっけええええ！'}, hit:{line:'危ないよーっ'}, crush:{line:'まけないよっ'}},
+  green:{fruit:{line:'果実よ、恵あれ、、、！'}, hit:{line:'あぶないですよ'}, crush:{line:'大地を崇めぬものよ 去れ'}},
+  fire: {ora:{line:'オラオラ'}, crush:{line:'オラァ！'}},
+  dark: {stop:{line:'静かだろう？'}, rberase:{line:'光すら逃げられない、、、'}, hit:{line:'太陽を、月を、飲み込めっ！'}, crush:{line:'暗き闇に落ちるがいい'}},
+  light:{fear:{line:'見えぬものよ、恐れよ！'}, crush:{line:'光あれ、、、！'}}
 };
 function moveFx(e,mv){
   var a=MOVE_FX[mv]; if(!a) return null;
