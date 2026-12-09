@@ -1301,13 +1301,12 @@ function ldEyes(ld){ var a=LEADER_ART[ld.id]||{}; return a.eyes?'<img src="'+a.e
 var LD_SIL='<svg viewBox="0 0 55 100" preserveAspectRatio="xMidYMax meet"><g fill="#0d1b26" stroke="currentColor" stroke-width="1.2">'
   +'<path d="M17 30 Q27.5 24 38 30 L44 56 L37 57 L36 64 L39 98 L30 98 L27.5 70 L25 98 L16 98 L19 64 L18 57 L11 56 Z"/>'
   +'<path d="M17 31 L6 48 L10 51 L19 38 Z"/><path d="M38 31 L49 48 L45 51 L36 38 Z"/></g></svg>';
-// fever start: the leader rises over the board, name on both sides, the fever line in a bubble
+// fever start: the leader rises over the board with the fever line in a bubble (no name)
 function leaderEnter(ld){
   var L=$('ldfx'), a=LEADER_ART[ld.id]||{};
   fxFast=false; duck(true);
   L.style.setProperty('--lc',ld.col); L.style.color=ld.col;
   L.innerHTML='<div class="rays"></div><div class="body">'+(a.body?'<img src="'+a.body+'" alt="">':LD_SIL+'<span class="fc">'+ld.ic+'</span>')+'</div>'
-    +'<b class="nm a">'+ld.name.slice(0,Math.ceil(ld.name.length/2))+'</b><b class="nm b">'+ld.name.slice(Math.ceil(ld.name.length/2))+'</b>'
     +'<div class="say"></div>';
   L.querySelector('.say').textContent=ld.say;
   L.className='show';
