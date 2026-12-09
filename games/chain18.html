@@ -1166,7 +1166,8 @@ var MOVE_FX={
 };
 /* ボスの絵（ある王だけ）: atk … 盤面に出る攻撃ポーズ（盤面いっぱいに出して、ふちはぼかす） */
 var BOSS_ART={
-  fire:{atk:'img/chain18/fire-atk.webp', body:'img/chain18/fire-boss.webp', eyes:'img/chain18/fire-eyes.webp'}
+  fire:{atk:'img/chain18/fire-atk.webp', body:'img/chain18/fire-boss.webp', eyes:'img/chain18/fire-eyes.webp'},
+  green:{atk:'img/chain18/green-atk.webp', body:'img/chain18/green-boss.webp', eyes:'img/chain18/green-eyes.webp'}
 };
 // load the pictures up front so the first attack doesn't pop in late
 Object.keys(BOSS_ART).forEach(function(k){ var a=BOSS_ART[k]; if(a.atk) (new Image()).src=a.atk; if(a.body) (new Image()).src=a.body; if(a.eyes) (new Image()).src=a.eyes; });
