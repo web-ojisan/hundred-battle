@@ -580,6 +580,44 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   .pc .in{width:min(60%,56px);height:auto;aspect-ratio:1}
   .pc.x{font-size:12px}
 }
+/* タブレット縦: 「あと N」と弱点ラベルの代わりに、敵の左下のカウントダウン札（数字が変わるとめくれる／1で赤く揺れて光る）、
+   HPの左に敵自身の属性ジェム、ステージ名の下に小さな相性表 */
+.en .ct,.en .hp .own,#aff{display:none}
+@media (orientation:portrait) and (min-width:600px){
+  .en .top{display:none}
+  .en .ct{display:flex;align-items:center;justify-content:center;position:absolute;left:max(4px,calc(50% - 125px));bottom:30px;z-index:4;
+    min-width:36px;height:46px;padding:0 6px;box-sizing:border-box;border-radius:7px;background:#fff;color:#0d1b26;
+    transform:rotate(-8deg);box-shadow:0 3px 0 #b9c6d2,0 5px 10px rgba(0,0,0,.55);pointer-events:none}
+  .en .ct::before{content:'';position:absolute;top:4px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#9fb0bf}
+  .en .ct b{font-family:var(--display);font-weight:800;font-size:32px;line-height:1;margin-top:5px;font-variant-numeric:tabular-nums}
+  .en .ct .bms{position:absolute;right:-14px;top:-12px;display:flex;gap:2px}
+  .en .ct .bm{display:flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 3px;box-sizing:border-box;border-radius:12px;
+    background:#0d1b26;box-shadow:0 0 0 2px #fff;font-size:13px;font-weight:800;color:#fff;transform:rotate(8deg);white-space:nowrap}
+  .en.ct-flip .ct,.en .ct.flip{animation:ctflip .42s ease-in-out}
+  .en.soon .ct{background:linear-gradient(#ff5a63,#d8243a);color:#fff;box-shadow:0 3px 0 #8e1424,0 0 14px 3px rgba(255,60,80,.8);
+    animation:ctsoon .5s ease-in-out infinite}
+  .en.soon .ct::before{background:#8e1424}
+  .en.soon .ct.flip{animation:ctflip .42s ease-in-out,ctsoon .5s ease-in-out .42s infinite}
+  .en.mob .ct{bottom:24px;left:2px;min-width:28px;height:36px;padding:0 4px}
+  .en.mob .ct b{font-size:24px;margin-top:4px}
+  .en.boss .ct{left:max(4px,calc(50% - 150px))}
+  .en.calm .ct{visibility:hidden}
+  .en.angry:not(.soon) .ct{box-shadow:0 3px 0 #b9c6d2,0 0 0 2.5px #ff4d5e,0 5px 10px rgba(0,0,0,.55)}
+  .en .hp{display:flex;align-items:center;justify-content:center;gap:3px}
+  .en .hp .own{display:flex;width:16px;height:16px;font-style:normal}.en .hp .own svg{width:100%;height:100%}
+  .en.boss .hp .own{width:19px;height:19px}
+  .en.mob .hp .own{width:13px;height:13px}
+  #aff{display:block;position:absolute;left:10px;top:calc(100% - 6px);height:66px;padding:5px 6px;zoom:1.2;border-radius:10px;background:rgba(13,27,38,.6);
+    box-shadow:0 0 0 1px var(--line)}
+  #aff .aar{position:absolute;left:6px;top:5px;overflow:visible}
+  #aff .aar>path{stroke:#fff;stroke-width:2.4;fill:none;stroke-linecap:round}
+  #aff marker path{fill:#fff;stroke:none}
+  #aff i{position:absolute;display:block;width:19px;height:19px;margin:5px 0 0 6px;filter:drop-shadow(0 1px 1px #000)}
+  #aff i svg{width:100%;height:100%;display:block}
+}
+@keyframes ctflip{0%{transform:rotate(-8deg) rotateX(0)}45%{transform:rotate(-8deg) rotateX(90deg)}55%{transform:rotate(-8deg) rotateX(-90deg)}100%{transform:rotate(-8deg) rotateX(0)}}
+@keyframes ctsoon{0%,100%{transform:rotate(-8deg) translateX(0);box-shadow:0 3px 0 #8e1424,0 0 8px 1px rgba(255,60,80,.6)}
+  25%{transform:rotate(-12deg) translateX(-2px)}50%{box-shadow:0 3px 0 #8e1424,0 0 20px 6px rgba(255,60,80,.95)}75%{transform:rotate(-4deg) translateX(2px)}}
 @media (orientation:landscape) and (min-width:700px){
   .app{max-width:1280px;display:grid;column-gap:24px;row-gap:8px;
     grid-template-columns:minmax(300px,1fr) minmax(0,1.6fr);grid-template-rows:auto minmax(0,1fr) auto auto;
@@ -757,7 +795,7 @@ body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin 
 
 
   <section class="waverow">
-    <span><span id="stageL">ステージ<b id="stageN">1</b></span><span class="wv">　ウェーブ<b id="waveN">1</b>/ <span id="waveT">3</span></span></span>
+    <span><span id="stageL">ステージ<b id="stageN">1</b></span><span id="aff" aria-label="属性の相性"></span><span class="wv">　ウェーブ<b id="waveN">1</b>/ <span id="waveT">3</span></span></span>
     <span class="wright"><span class="nextw"><span>つぎの敵</span><span class="nextw" id="nextw"></span></span>
       <button class="nav" id="ldrB" type="button" aria-label="リーダーのフィーバースキル"></button>
       <button class="nav" id="pauseTrigger" type="button" aria-label="一時停止・せってい">⏸</button></span>
@@ -1091,13 +1129,28 @@ function buildEnemies(enter){
     h+='<button type="button" class="en c'+e.color+(e.boss?' boss':'')+(e.mob?' mob':'')+(e.angry?' angry':'')+(e.calm?' calm':'')+(enter?' enter':'')+'" data-i="'+i+'">'
       +(e.boss||e.vil?'<span class="say"></span>':'')
       +'<span class="top"><span class="cd">あと<b></b></span><span class="weak">弱点<i class="c'+w+'">'+SHAPE[w]+'</i></span></span>'
+      +'<span class="ct"><b></b><span class="bms"></span></span>'
       +(isArt(e)?MON(e):'')+'<span class="blob">'+(isArt(e)?'':MON(e))+(e.chg?'<span class="bolt"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#ffe27a" stroke="#0d1b26" stroke-width="1.6" stroke-linejoin="round"/></svg></span>':'')+(e.angry?ANG:'')+'<span class="lock"><i></i><i></i><i></i><i></i></span></span><span class="shadow"></span>'
-      +'<span class="info"><span class="dpv"></span><span class="hp"><b></b>/'+e.maxhp+'</span><span class="bar"><i></i><u></u></span>'+'</span></button>';
+      +'<span class="info"><span class="dpv"></span><span class="hp"><i class="own c'+e.color+'">'+SHAPE[e.color]+'</i><b></b>/'+e.maxhp+'</span><span class="bar"><i></i><u></u></span>'+'</span></button>';
   });
-  enemiesEl.innerHTML=h; lastTgt=-1; drawStamp();
+  enemiesEl.innerHTML=h; lastTgt=-1; drawStamp(); drawAff();
   updEnemies(); updWave();
 }
 var lastTgt=-1;
+/* 相性表（タブレット縦）: 水→火→木→水 の三すくみ（矢印の先が負けるほう）。光⇄闇 はその色を使うステージだけ */
+function drawAff(){
+  var el=$('aff'); if(!el) return;
+  var ld=PAL.indexOf(3)>=0||PAL.indexOf(4)>=0;
+  var key=ld?'5':'3'; if(el.dataset.k===key) return; el.dataset.k=key;
+  function g(c,x,y){ return '<i class="c'+c+'" style="left:'+x+'px;top:'+y+'px">'+SHAPE[c]+'</i>'; }
+  var ar='<marker id="affA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fff"/></marker>';
+  // gem centres: water (30,11) fire (51,47) wood (9,47)
+  var h='<svg class="aar" viewBox="0 0 '+(ld?96:60)+' 60" width="'+(ld?96:60)+'" height="60"><defs>'+ar+'</defs>'
+    +'<path d="M38 20L45 34" marker-end="url(#affA)"/><path d="M40 49H20" marker-end="url(#affA)"/><path d="M15 34L22 20" marker-end="url(#affA)"/>'
+    +(ld?'<path d="M80 20V40" marker-start="url(#affA)" marker-end="url(#affA)"/>':'')+'</svg>'
+    +g(1,21,2)+g(0,42,38)+g(2,0,38)+(ld?g(3,71,2)+g(4,71,40):'');
+  el.innerHTML=h; el.style.width=(ld?96:60)+'px';
+}
 function updEnemies(){
   fixTarget();
   enemiesEl.classList.toggle('multi',alive().length>1);
@@ -1112,9 +1165,19 @@ function updEnemies(){
     el.classList.toggle('target',i===S.target&&e.hp>0);
     el.querySelector('.hp b').textContent=e.hp;
     el.querySelector('.bar i').style.width=(e.hp/e.maxhp*100)+'%';
-    el.querySelector('.cd b').innerHTML=e.cd+(e.cyc&&e.cyc.length>1?'<span class="bm">'+MOVE_ICON[e.cyc[e.ci][0]]+'</span>':'')
+    var bms=(e.cyc&&e.cyc.length>1?'<span class="bm">'+MOVE_ICON[e.cyc[e.ci][0]]+'</span>':'')
       +(e.boss&&S.seal>0&&e.hp>0?'<span class="bm">😱'+S.seal+'</span>':'')
       +(e.heart&&e.hp>0?'<span class="bm">'+(S.stamp&&S.stamp.open?'💗'+(S.stamp.open):'🔒')+'</span>':'');
+    el.querySelector('.cd b').innerHTML=e.cd+bms;
+    // the countdown card (tablet portrait): flips when the number changes
+    var ct=el.querySelector('.ct');
+    if(ct){
+      if(ct.dataset.n!==''+e.cd){
+        if(ct.dataset.n){ ct.classList.remove('flip'); void ct.offsetWidth; ct.classList.add('flip'); }
+        ct.dataset.n=e.cd; ct.querySelector('b').textContent=e.cd;
+      }
+      var bb=ct.querySelector('.bms'); if(bb.innerHTML!==bms) bb.innerHTML=bms;
+    }
     el.classList.toggle('soon',e.cd<=1&&e.hp>0);
     if(e.boss) teleSay(e,i);
   });
@@ -1901,7 +1964,7 @@ function hintText(n){
   if(n>=3) return 'あと'+(6-n)+'で虹ジェム';
   if(n>0) return '3つ以上つなげる';
   var bg=bombGems();
-  if(S.tr&&!bg.length&&!S.over) return TR[S.wave].hint||'';
+  if(S.tr&&!bg.length&&!S.over) return (TABLET_TATE.matches&&TR[S.wave].hintT)||TR[S.wave].hint||'';
   if(bg.length){ var mn=Math.min.apply(null,bg.map(function(g){return g.bomb})); return '💣 爆弾'+bg.length+'個　あと'+mn+'手で爆発'; }
   return '';   // 敵をタップでねらいを変えられることは修行ステージで教える
 }
@@ -2618,7 +2681,8 @@ var TR=[
    demo:function(){ return trTrace(-1,4); }},
   {t:'ねらいを かえる', say:'わしを タップ！', sayAt:1, hint:'右の村人を タップしてから こうげき', goal:'target',
    demo:function(){ return (S.target===1?[]:[{el:enemiesEl.children[1],tap:1}]).concat(trTrace(-1,4)||[]); }},
-  {t:'じゃくてんの 色', say:'「弱点」の色で こうげきすると\nダメージが 2ばいじゃ', hint:'村人の上の「弱点」の色を なぞろう', goal:'weak', runs:[[4,1,5,1]],
+  {t:'じゃくてんの 色', say:'「弱点」の色で こうげきすると\nダメージが 2ばいじゃ', hint:'村人の上の「弱点」の色を なぞろう',
+    sayT:'左上の 表で 村人の色に\n矢印が むかう色が 弱点じゃ\nダメージ 2ばいじゃ', hintT:'左上の表で 村人の色に 矢印がむかう色を なぞろう', goal:'weak', runs:[[4,1,5,1]],
    ok:function(){ return !!trPath(1,3); }, demo:function(){ return trTrace(1,5); }},
   {t:'18チェインで フィーバー', say:'18こ つなぐと フィーバー！\nダメージが どーんと ふえるぞ', hint:'赤を 18こ つなげよう', goal:'c18',
    fill:[1,2], runs:[[2,0,7,0],[3,0,7,0],[4,0,7,0]],
@@ -2681,7 +2745,7 @@ function trEnter(){
 function trSay(){
   if(!S.tr||S.over) return;
   var L=TR[S.wave], i=L.sayAt||0, el=enemiesEl.children[i], b=el&&el.querySelector('.say');
-  if(b&&!b.classList.contains('on')&&S.enemies[i].hp>0&&!S.trOk) say(i,L.say,0);
+  if(b&&!b.classList.contains('on')&&S.enemies[i].hp>0&&!S.trOk) say(i,(TABLET_TATE.matches&&L.sayT)||L.say,0);
 }
 // something the lessons watch for happened: 'chain' {n,weak,tgt} / 'block' / a skill's name
 function trEvent(k,d){
