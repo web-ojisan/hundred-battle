@@ -599,6 +599,21 @@ body.cidim #enemies{filter:brightness(.22)}
 @keyframes ciBand{from{transform:skewY(-7deg) translateX(100%)}}
 @keyframes ciFace{from{transform:translateX(-60%) scale(1.4);opacity:0}}
 @keyframes ciTxt{0%,30%{opacity:0;transform:translateY(-50%) translateX(30px)}}
+/* a board move of a boss with an attack picture: the picture, big, from the middle of the enemy stage down to the board's
+   bottom (just the board when they sit side by side); no cut-in before it. The move's effect still plays on the board, above it */
+#bigart{position:fixed;z-index:5;display:none;overflow:hidden;pointer-events:auto;--sp:1;
+  background:linear-gradient(180deg,rgba(10,18,25,0),rgba(10,18,25,.94) 12%)}
+#bigart.show{display:flex;justify-content:center;animation:bigIn calc(.32s*var(--sp)) cubic-bezier(.2,1,.3,1)}
+#bigart.out{animation:bigOut calc(.28s*var(--sp)) ease-in forwards}
+#bigart img{flex:none;height:100%;width:auto;max-width:none;display:block;
+  -webkit-mask:linear-gradient(180deg,transparent 0,#000 12%,#000 90%,transparent 100%),linear-gradient(90deg,transparent 0,#000 12%,#000 88%,transparent 100%);
+  -webkit-mask-composite:source-in;mask:linear-gradient(180deg,transparent 0,#000 12%,#000 90%,transparent 100%),linear-gradient(90deg,transparent 0,#000 12%,#000 88%,transparent 100%);mask-composite:intersect}
+#bigart .txt{position:absolute;right:4%;top:6%;text-align:right;color:#fff;max-width:60%;
+  text-shadow:0 2px 0 #0d1b26,0 0 8px #0d1b26,2px 0 0 #0d1b26,-2px 0 0 #0d1b26;animation:ciTxtB calc(.45s*var(--sp)) ease-out}
+#bigart .txt small{display:block;font-size:clamp(11px,2.2vw,16px);font-weight:800;opacity:.9}
+#bigart .txt b{display:block;font-family:var(--display);font-weight:800;font-size:clamp(18px,4.6vw,40px);line-height:1.15;white-space:pre-line}
+@keyframes bigIn{from{opacity:0;transform:translateY(8%) scale(.96)}}
+@keyframes bigOut{to{opacity:0;transform:scale(1.06)}}
 /* 盤面の上に重ねる層 */
 #bossfx{position:absolute;inset:0;z-index:6;display:none;overflow:hidden;pointer-events:auto;--sp:1}
 #bossfx.show{display:block}
@@ -646,7 +661,7 @@ body.cidim #enemies{filter:brightness(.22)}
   animation:drop calc(.9s*var(--sp)) ease-out forwards}
 @keyframes drop{0%{opacity:.95;transform:translate(0,0)}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
 .gem.washed .in{transition:transform calc(.3s*var(--sp,1)) ease-in,opacity calc(.3s*var(--sp,1));transform:translateY(90%) rotate(35deg) scale(.6);opacity:0}
-body.fxfast #cutin,body.fxfast #cutin *,body.fxfast #bossfx,body.fxfast #bossfx *{animation-duration:.12s!important;transition-duration:.1s!important}
+body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin *,body.fxfast #bossfx,body.fxfast #bossfx *{animation-duration:.12s!important;transition-duration:.1s!important}
 #bossinfo li .fire{grid-column:1/-1;justify-self:end;font-size:11px;padding:4px 10px;margin-top:2px}
 </style>
 </head>
@@ -711,7 +726,7 @@ body.fxfast #cutin,body.fxfast #cutin *,body.fxfast #bossfx,body.fxfast #bossfx 
   </section>
 </main>
 <div id="vname" role="status"></div>
-<div id="cutin" aria-hidden="true"></div>
+<div id="cutin" aria-hidden="true"></div><div id="bigart" aria-hidden="true"></div>
 <div id="bossinfo" role="dialog" aria-modal="true" aria-label="ボスの技"><div class="card" id="bossinfoC"></div></div>
 <div id="skmsg" aria-live="polite"></div><div id="fx" aria-hidden="true"></div><div id="fxflash" aria-hidden="true"></div><div id="shield" aria-hidden="true"></div>
 
@@ -1055,7 +1070,8 @@ var MOVE_FX={
   ora:    {enter:'left',  fx:'ora',   line:'オラオラ'},
   stop:   {enter:'fade',  fx:'burst', line:'時よ止まれ'},
   fear:   {enter:'fade',  fx:'burst', line:'恐れよ'},
-  crush:  {enter:'left',  fx:'burst', line:'弱点こわし！'}
+  crush:  {enter:'left',  fx:'burst', line:'弱点こわし！'},
+  hit:    {enter:'fade',  fx:'strike',line:'くらえ！'}   // こうげき: only a boss with an eye picture gets an effect for it
 };
 /* ボスの絵（ある王だけ）: atk … 盤面に出る攻撃ポーズ（盤面いっぱいに出して、ふちはぼかす） */
 var BOSS_ART={
@@ -1092,17 +1108,25 @@ function fw(ms){
 }
 function fxSkip(){ if(fxFast) return; fxFast=true; document.body.classList.add('fxfast'); fxPend.slice().forEach(function(d){ d(); }); }
 $('cutin').addEventListener('pointerdown',fxSkip);
+$('bigart').addEventListener('pointerdown',fxSkip);
 $('bossfx').addEventListener('pointerdown',function(e){ e.stopPropagation(); fxSkip(); });
 
 function duck(on){
   if(!bgmGain||!ac||soundMode!==0) return;
   try{ bgmGain.gain.setTargetAtTime(on?0.18:0.55,ac.currentTime,.08); }catch(e){}
 }
+/* a boss with pictures shows each move one way only, so its face never shows twice at once:
+   a move that hits（こうげき・オラオラ）… the eye cut-in, then only the effect on the board (no attack picture)
+   a move that changes the board … no cut-in, the attack picture big over the lower stage and the board
+   a boss without pictures: the cut-in with the stand-in face, then the stand-in pose and the effect on the board */
 function playMoveFx(e,mv,apply){
-  var cfg=moveFx(e,mv), seen=e.fxSeen||(e.fxSeen={}), sp=seen[mv]?(BOSS_ART[e.kit]?0.85:0.6):1;   // repeats run shorter (a boss with pictures: only a little)
+  var cfg=moveFx(e,mv), seen=e.fxSeen||(e.fxSeen={}), again=!!seen[mv], art=BOSS_ART[e.kit]||{}, sp=again?(BOSS_ART[e.kit]?0.85:0.6):1;   // repeats run shorter (a boss with pictures: only a little)
+  var hits=mv==='ora'||mv==='hit', mode=hits&&art.eyes?'fx':!hits&&art.atk?'big':'pose';
   seen[mv]=1; fxFast=false; updEnemies();   // the move fired: its warning bubble goes away
   duck(true);
-  return cutIn(e,cfg,sp).then(function(){ return boardFx(e,cfg,sp,apply); }).then(function(){
+  // the eye cut-in: full the first time, about half as long when the same move comes again (オラオラ comes three in a row)
+  var ci=mode==='big'?Promise.resolve():cutIn(e,cfg,mode==='fx'&&again?sp*.58:sp);
+  return ci.then(function(){ return boardFx(e,cfg,sp,apply,mode); }).then(function(){
     duck(false); fxFast=false; document.body.classList.remove('fxfast');
   });
 }
@@ -1128,17 +1152,31 @@ function cutIn(e,cfg,sp){
   return fw((eyes?1900:950)*sp).then(function(){ ci.classList.add('out'); document.body.classList.remove('cidim'); return fw(200*sp); }).then(function(){ ci.className=''; ci.innerHTML=''; });
 }
 // ② attack pose + effect over the board; apply() runs at the effect's peak
-function boardFx(e,cfg,sp,apply){
-  var bx=$('bossfx'), pose=bx.querySelector('.pose'), fxl=bx.querySelector('.fxl');
-  var art=(BOSS_ART[e.kit]||{}).atk;
-  pose.innerHTML=art?'<img src="'+art+'" alt="">':BOSS_ANGRY; pose.className='pose c'+e.color+(art?' art':''); fxl.innerHTML=''; fxl.className='fxl c'+e.color;
+function boardFx(e,cfg,sp,apply,mode){
+  var bx=$('bossfx'), pose=bx.querySelector('.pose'), fxl=bx.querySelector('.fxl'), big=mode==='big'?bigArt(e,cfg,sp):null;
+  pose.innerHTML=mode==='pose'?BOSS_ANGRY:''; pose.className='pose c'+e.color; fxl.innerHTML=''; fxl.className='fxl c'+e.color;
   bx.style.setProperty('--sp',sp); board.style.setProperty('--sp',sp);
   bx.className='show e-'+(cfg.enter||'fade');
+  cfg.bare=mode!=='pose';   // no pose on the board: the effect needn't wait for one to come in
   var f=(FX[cfg.fx]||FX.burst)(fxl,e,sp,cfg);
-  var hold=art&&!f.own?800*sp:0;   // an attack picture stays up a while longer (an effect with its own timing already allows for it)
+  var hold=big&&!f.own?800*sp:0;   // the big picture stays up a while longer (an effect with its own timing already allows for it)
   return fw(f.impact).then(function(){ try{ apply(); }catch(err){} if(f.onImpact) f.onImpact(); return fw(Math.max(0,f.total-f.impact)+hold); })
-    .then(function(){ bx.classList.add('out'); return fw(300*sp); })
-    .then(function(){ bx.className=''; pose.innerHTML=''; fxl.innerHTML=''; if(f.done) f.done(); });
+    .then(function(){ bx.classList.add('out'); if(big) big.classList.add('out'); return fw(300*sp); })
+    .then(function(){ bx.className=''; pose.innerHTML=''; fxl.innerHTML=''; if(big){ big.className=''; big.innerHTML=''; document.body.classList.remove('cidim'); } if(f.done) f.done(); });
+}
+// the big attack picture: from the middle of the enemy stage to the board's bottom when the stage sits above the board, else the board alone
+function bigArt(e,cfg,sp){
+  var el=$('bigart'), er=enemiesEl.getBoundingClientRect(), br=board.getBoundingClientRect(), x, w, top;
+  if(er.bottom<=br.top+4){ x=er.left; w=er.width; top=er.top+er.height*.45; } else { x=br.left; w=br.width; top=br.top; }
+  el.style.left=x+'px'; el.style.width=w+'px'; el.style.top=top+'px'; el.style.height=(br.bottom-top)+'px';
+  el.style.setProperty('--sp',sp);
+  el.innerHTML='<img src="'+BOSS_ART[e.kit].atk+'" alt=""><div class="txt"><small></small><b></b></div>';
+  el.querySelector('small').textContent=e.bname+'の '+(MOVE_NAME[cfg.mv]||'');
+  el.querySelector('b').textContent=cfg.line||MOVE_NAME[cfg.mv]||'';
+  el.className=''; void el.offsetWidth; el.className='show c'+e.color;
+  document.body.classList.add('cidim');
+  sfx(function(t){ noise(sfxGain,t,.3,.25,'lowpass',400); osc(sfxGain,'sine',120,38,t,.4,.5); osc(sfxGain,'sawtooth',58,44,t+.08,.14,.9*sp); });
+  return el;
 }
 /* エフェクトの登録：FX.<名前>(layer, boss, sp, cfg) で layer に絵を足し、
    { impact: 技を反映するまでのms, total: 全体のms, onImpact?, done? } を返す */
@@ -1156,8 +1194,8 @@ var FX={
     return {impact:450*sp,total:1150*sp};
   },
   // オラオラ：パンチ4発。oraT（こわす弱点ジェム、無ければ盤面のどこか）に衝撃の輪と打撃音を1発ずつ、最後の1発は大きく
-  ora:function(L,e,sp){
-    var alive=true, R=liveRows(), T=oraT.map(function(g){ return [g.r,g.c]; });
+  ora:function(L,e,sp,cfg){
+    var alive=true, t0=cfg&&cfg.bare?250:900, R=liveRows(), T=oraT.map(function(g){ return [g.r,g.c]; });
     while(T.length<ORA_GEMS) T.push([Math.random()*R|0,Math.random()*COLS|0]);
     T.forEach(function(p,k){
       setTimeout(function(){
@@ -1167,10 +1205,23 @@ var FX={
         d.style.setProperty('--rot',(Math.random()*360|0)+'deg'); d.innerHTML=punchSvg(); L.appendChild(d);
         punchSfx(k,k===T.length-1);
         document.body.classList.remove('jolt'); void document.body.offsetWidth; document.body.classList.add('jolt');
-      },(900+k*210)*sp);
+      },(t0+k*210)*sp);
     });
-    // the gems break as the picture leaves (it covers the board until then)
-    return {own:true,impact:1900*sp,total:1950*sp,done:function(){ alive=false; document.body.classList.remove('jolt'); }};
+    // the gems break after the last punch
+    return {own:true,impact:(t0+(T.length-1)*210+400)*sp,total:(t0+(T.length-1)*210+450)*sp,done:function(){ alive=false; document.body.classList.remove('jolt'); }};
+  },
+  // こうげき: one big punch in the middle of the board
+  strike:function(L,e,sp){
+    var alive=true;
+    setTimeout(function(){
+      if(!alive) return;
+      var d=document.createElement('i'); d.className='punch big';
+      d.style.left='calc(var(--cell)*3.5)'; d.style.top='calc(var(--cell)*'+(liveRows()/2)+')';
+      d.style.setProperty('--rot',(Math.random()*360|0)+'deg'); d.innerHTML=punchSvg(); L.appendChild(d);
+      punchSfx(0,true);
+      document.body.classList.remove('jolt'); void document.body.offsetWidth; document.body.classList.add('jolt');
+    },200*sp);
+    return {own:true,impact:550*sp,total:650*sp,done:function(){ alive=false; document.body.classList.remove('jolt'); }};
   },
   // おおつなみ：波が上から落ちて盤面を覆う → その間に盤面を入れ替え → 波が下へ抜けて新しい盤面
   tsunami:function(L,e,sp){
@@ -2224,14 +2275,14 @@ function merge(){
 /* ---------- enemy turn: counters tick once per attack the player makes ---------- */
 function enemyTurn(){
   var gd=S.guard; S.guard=null;
-  var boom=tickBombs(gd), atk=[], plant=-1, mv='', planted=0, wiped=0, eff=0, ora=-1, oraN=0;
+  var boom=tickBombs(gd), atk=[], plant=-1, mv='', planted=0, wiped=0, eff=0, ora=-1, oraN=0, hitB=-1;
   tickFrz();
   S.enemies.forEach(function(e,i){
     if(e.hp<=0) return;
     e.cd--;
     if(e.cd<=0){
       // the boss runs its cycle; the next move's count starts right away
-      if(e.cyc){ var m=e.cyc[e.ci][0]; e.ci=(e.ci+1)%e.cyc.length; e.cd=e.cyc[e.ci][1]; if(m==='hit') atk.push(i); else if(m==='ora'){ atk.push(i); ora=i; } else { plant=i; mv=m; } }
+      if(e.cyc){ var m=e.cyc[e.ci][0]; e.ci=(e.ci+1)%e.cyc.length; e.cd=e.cyc[e.ci][1]; if(m==='hit'){ atk.push(i); if((BOSS_ART[e.kit]||{}).eyes) hitB=i; } else if(m==='ora'){ atk.push(i); ora=i; } else { plant=i; mv=m; } }
       else { e.cd=e.cdMax; atk.push(i); }
     }
   });
@@ -2254,6 +2305,7 @@ function enemyTurn(){
     oraT=wg.slice(0,ORA_GEMS);
     return playMoveFx(oe,'ora',function(){ oraN=oraT.length; if(oraN) wipe(oraT); oraT=[]; }).then(rest);
   }
+  else if(hitB>=0) return playMoveFx(S.enemies[hitB],'hit',function(){}).then(rest);
   return rest();
   function rest(){
   if(plant>=0&&!planted&&!wiped&&!eff){ atk.push(plant); plant=-1; }
