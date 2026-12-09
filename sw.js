@@ -3,7 +3,7 @@
 //
 // キャッシュの中身を変えたとき（画像やゲームの追加/更新）は、
 // CACHE_VERSION の値を書き換えてデプロイすること（古いキャッシュを破棄して新しいものに切り替わる）。
-const CACHE_VERSION = 'v205';
+const CACHE_VERSION = 'v206';
 const CACHE_NAME = `oyako-arcade-${CACHE_VERSION}`;
 const FONT_CACHE_NAME = 'oyako-arcade-fonts';
 
@@ -59,6 +59,15 @@ const PRECACHE_URLS = [
   './games/img/chain18/water-atk.webp',
   './games/img/chain18/water-boss.webp',
   './games/img/chain18/water-eyes.webp',
+  './games/img/chain18/keisuke-body.webp',
+  './games/img/chain18/keisuke-eyes.webp',
+  './games/img/chain18/masami-body.webp',
+  './games/img/chain18/masami-eyes.webp',
+  './games/img/chain18/yosuke-body.webp',
+  './games/img/chain18/yosuke-eyes.webp',
+  './games/img/chain18/keisuke-face.webp',
+  './games/img/chain18/masami-face.webp',
+  './games/img/chain18/yosuke-face.webp',
   './games/img/chain18/dark-atk.webp',
   './games/img/chain18/dark-boss.webp',
   './games/img/chain18/dark-eyes.webp',

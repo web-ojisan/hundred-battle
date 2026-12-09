@@ -408,7 +408,7 @@ body.f3 #lid::before{animation-duration:1.1s}
 #lead .pane{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:38% 1fr;gap:10px;align-items:stretch}
 #lead .fig{position:relative;min-height:0;color:var(--lc);border-radius:12px;overflow:hidden;
   background:radial-gradient(ellipse 80% 70% at 50% 70%,color-mix(in srgb,var(--lc) 35%,transparent),transparent 75%)}
-#lead .fig img{position:absolute;left:0;right:0;bottom:0;margin:auto;height:100%;width:auto;max-width:none;filter:drop-shadow(0 0 8px var(--lc))}
+#lead .fig img{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:100%;width:auto;max-width:none;filter:drop-shadow(0 0 8px var(--lc))}
 #lead .fig .sil{position:absolute;left:50%;bottom:0;height:96%;aspect-ratio:.55;transform:translateX(-50%)}
 #lead .fig svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 0 6px var(--lc))}
 #lead .fig .fc{position:absolute;left:50%;top:2%;transform:translateX(-50%);line-height:1}
@@ -424,7 +424,10 @@ body.f3 #lid::before{animation-duration:1.1s}
 #lead .go.next{background:var(--panel);color:var(--ink)}
 #lead .back{font-size:12px;color:var(--muted);text-decoration:underline;padding:2px;text-align:center}
 #lead.view .back{display:none}
-#ldrB{font-size:15px;padding:0;display:none}
+#ldrB{font-size:15px;padding:0;display:none;overflow:hidden}
+#ldrB .fcim{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
+#lead .tb .fcim{display:block;width:clamp(34px,calc(var(--cell)*.85),56px);aspect-ratio:1;object-fit:cover;border-radius:50%;box-shadow:0 0 0 2px var(--lc)}
+#cutin.ld.long .txt b{font-size:clamp(16px,3.6vw,30px);white-space:nowrap}
 #ldrB.has{display:block}
 body.ldon #ldrB{border-color:var(--gold);box-shadow:0 0 10px var(--gold)}
 .sk small.cut{color:var(--gold);font-weight:800}
@@ -697,7 +700,7 @@ body.cidim #enemies{filter:brightness(.22)}
 #ldfx.out{animation:ciOut .3s ease-in forwards}
 #ldfx .rays{position:absolute;inset:-50%;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,.13) 0 6deg,transparent 6deg 18deg);animation:ldSpin 6s linear infinite}
 #ldfx .body{position:absolute;left:50%;bottom:0;height:92%;aspect-ratio:.55;transform:translateX(-50%);animation:ldRise .6s cubic-bezier(.2,1.2,.4,1) both}
-#ldfx .body img{height:100%;width:auto;display:block;margin:0 auto;filter:drop-shadow(0 0 12px var(--lc))}
+#ldfx .body img{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:100%;width:auto;max-width:none;display:block;filter:drop-shadow(0 0 12px var(--lc))}
 #ldfx .body svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 0 10px var(--lc)) drop-shadow(0 0 3px #fff)}
 #ldfx .body .fc{position:absolute;left:50%;top:3%;transform:translateX(-50%);font-size:calc(var(--cell)*1.7);line-height:1}
 #ldfx .nm{position:absolute;font-family:var(--display);font-weight:800;font-size:calc(var(--cell)*1.15);line-height:1;color:#fff;
@@ -878,11 +881,11 @@ var LEADERS=[
    eyes = a wide crop around the eyes for the cut-in and the fever lid. Put e.g. body:'img/chain18/keisuke-body.webp'
    (and add it to sw.js); a leader without them uses a silhouette and the face emoji */
 var LEADER_ART={
-  keisuke:{},
-  masami:{},
-  yosuke:{}
+  keisuke:{body:'img/chain18/keisuke-body.webp',face:'img/chain18/keisuke-face.webp',eyes:'img/chain18/keisuke-eyes.webp'},
+  masami:{body:'img/chain18/masami-body.webp',face:'img/chain18/masami-face.webp',eyes:'img/chain18/masami-eyes.webp'},
+  yosuke:{body:'img/chain18/yosuke-body.webp',face:'img/chain18/yosuke-face.webp',eyes:'img/chain18/yosuke-eyes.webp'}
 };
-Object.keys(LEADER_ART).forEach(function(k){ var a=LEADER_ART[k]; if(a.body) (new Image()).src=a.body; if(a.eyes) (new Image()).src=a.eyes; });
+Object.keys(LEADER_ART).forEach(function(k){ var a=LEADER_ART[k]; if(a.body) (new Image()).src=a.body; if(a.eyes) (new Image()).src=a.eyes; if(a.face) (new Image()).src=a.face; });
 function leaderOf(k){ return LEADERS.filter(function(l){ return l.k===k; })[0]||null; }
 function leadPref(v){ try{ if(v) localStorage.setItem('chain18-leader',v); return localStorage.getItem('chain18-leader')||''; }catch(e){ return v||''; } }
 var $=function(id){return document.getElementById(id)};
@@ -1286,6 +1289,7 @@ $('bossfx').addEventListener('pointerdown',function(e){ e.stopPropagation(); fxS
 $('ldfx').addEventListener('pointerdown',function(e){ e.stopPropagation(); fxSkip(); });
 
 /* ---------- leader effects ---------- */
+function ldFace(ld){ var a=ld&&LEADER_ART[ld.id]||{}; return a.face?'<img class="fcim" src="'+a.face+'" alt="">':(ld?ld.ic:''); }
 function ldEyes(ld){ var a=LEADER_ART[ld.id]||{}; return a.eyes?'<img src="'+a.eyes+'" alt="">':'<span class="ph">'+ld.ic+'</span>'; }
 var LD_SIL='<svg viewBox="0 0 55 100" preserveAspectRatio="xMidYMax meet"><g fill="#0d1b26" stroke="currentColor" stroke-width="1.2">'
   +'<path d="M17 30 Q27.5 24 38 30 L44 56 L37 57 L36 64 L39 98 L30 98 L27.5 70 L25 98 L16 98 L19 64 L18 57 L11 56 Z"/>'
@@ -1310,7 +1314,7 @@ function leaderCut(ld){
   fxFast=false; duck(true);
   ci.style.left=r.left+'px'; ci.style.top=(r.top+(r.height-h)/2)+'px'; ci.style.width=r.width+'px'; ci.style.height=h+'px';
   ci.style.setProperty('--sp',1); ci.style.setProperty('--lc',ld.col);
-  ci.className='ld art';
+  ci.className='ld art'+(ld.move.length>10?' long':'');
   ci.innerHTML='<div class="lines"></div><div class="eyes">'+ldEyes(ld)+'</div><div class="txt"><small></small><b></b></div>';
   var ph=ci.querySelector('.eyes .ph'); if(ph) ph.style.fontSize=Math.round(h*1.25)+'px';
   ci.querySelector('small').textContent=ld.name+'の '+ld.role;
@@ -2058,7 +2062,7 @@ function hud(){
   $('chn').textContent=S.charge+'/'+MAXCH;
   $('stockN').textContent=S.stock+'/1';
   ['row','col'].forEach(function(k){ var sm=$('sk-'+k).querySelector('small'); sm.textContent=cost(k); sm.classList.toggle('cut',cost(k)<COST[k]); });
-  var ld=leaderOf(S.leader); $('ldrB').textContent=ld?ld.ic:''; $('ldrB').style.setProperty('--lc',ld?ld.col:''); $('ldrB').classList.toggle('has',!!ld);
+  var ld=leaderOf(S.leader); $('ldrB').innerHTML=ldFace(ld); $('ldrB').style.setProperty('--lc',ld?ld.col:''); $('ldrB').classList.toggle('has',!!ld);
   document.body.classList.toggle('ldon',!!ld&&lead(ld.k));
   document.body.classList.toggle('fever',S.fever>0);
   showLock();
@@ -2836,7 +2840,7 @@ function leadShow(on,then){
 function leadDraw(){
   var l=leaderOf(leadTab), a=LEADER_ART[l.id]||{}, cur=S.leader, next=leadPref();
   $('lead').style.setProperty('--lc',l.col);
-  $('leadT').innerHTML=LEADERS.map(function(x){ return '<button class="tb'+(x.k===leadTab?' on':'')+(x.k===cur?' cur':'')+'" type="button" data-tab="'+x.k+'" style="--lc:'+x.col+'"><span class="ic">'+x.ic+'</span><b>'+x.name+'</b></button>'; }).join('');
+  $('leadT').innerHTML=LEADERS.map(function(x){ return '<button class="tb'+(x.k===leadTab?' on':'')+(x.k===cur?' cur':'')+'" type="button" data-tab="'+x.k+'" style="--lc:'+x.col+'"><span class="ic">'+ldFace(x)+'</span><b>'+x.name+'</b></button>'; }).join('');
   var f=$('leadF');
   f.innerHTML=a.body?'<img src="'+a.body+'" alt="">':'<div class="sil">'+LD_SIL+'<span class="fc">'+l.ic+'</span></div>';
   var fc=f.querySelector('.fc'); if(fc) fc.style.fontSize=Math.round(f.clientHeight*.2)+'px';
