@@ -478,6 +478,7 @@ body.ldon #ldrB{border-color:var(--gold);box-shadow:0 0 10px var(--gold)}
 .charge .bar i{display:block;height:100%;background:var(--g2);border-radius:3px;transition:width .3s}
 .charge b{font-family:var(--display);font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
 .srow{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+#srow{grid-template-columns:repeat(5,1fr)}
 .sk{white-space:nowrap;padding:3px 2px 2px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.1}
 .sk .ic{font-size:19px;line-height:1.15}
 .sk small{font-family:var(--display);font-weight:500;font-size:9px;color:var(--muted)}
@@ -580,7 +581,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   .charge{flex-direction:column;align-items:stretch;text-align:center;gap:4px;font-size:clamp(10px,calc(var(--sw) * .09),13px)}
   .charge .bar{flex:none;height:8px;border-radius:4px;background:#1c3a55;box-shadow:inset 0 0 0 1px #35597a}
   .charge b{font-size:1.25em}
-  .srow{flex:1;min-height:0;grid-template-columns:1fr;grid-auto-rows:minmax(0,var(--side));align-content:end;gap:8px}
+  .srow,#srow{flex:1;min-height:0;grid-template-columns:1fr;grid-auto-rows:minmax(0,var(--side));align-content:end;gap:8px}
   .sk{justify-content:center;border-radius:14px}
   .sk .ic{font-size:28px}
   .sk small{font-size:11px}
@@ -843,8 +844,7 @@ body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin 
     <div class="charge"><span>スキルチャージ</span><div class="bar"><i id="chbar"></i></div><b id="chn">0/18</b></div>
     <div class="srow" id="srow">
       <button class="sk" id="sk-swap" type="button" data-skill="swap" aria-label="入れ替え" title="入れ替え"><span class="ic">🔄</span><small>6</small></button>
-      <button class="sk" id="sk-row" type="button" data-skill="row" aria-label="横スライド" title="横スライド"><span class="ic">↔️</span><small>3</small></button>
-      <button class="sk" id="sk-col" type="button" data-skill="col" aria-label="縦スライド" title="縦スライド"><span class="ic">↕️</span><small>3</small></button>
+      <button class="sk" id="sk-slide" type="button" data-skill="slide" aria-label="スライド" title="スライド"><span class="ic">🔀</span><small>3</small></button>
       <button class="sk" id="sk-bar" type="button" data-skill="bar" aria-label="バリア" title="バリア"><span class="ic">🛡️</span><small>7</small></button>
       <button class="sk pnt" id="sk-paint" type="button" data-skill="paint" aria-label="いろかえ" title="いろかえ"><span class="ic">🎨</span><small>8</small></button>
       <button class="sk rbk" id="sk-rb" type="button" data-skill="rb" aria-label="虹ジェム化" title="虹ジェム化"><span class="ic">🌈</span><small id="stockN">0/1</small></button>
@@ -866,7 +866,7 @@ body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin 
 var COLS=7, ROWS=8, RAINBOW=5, STEP=28, MAXLV=16, MAXCH=18;   // MAXLV 16: rainbow ×1.0 + 0.2 per level, up to ×4.0
 var NC=3, PAL=[0,1,2];   // PAL: the gem colors this stage uses (NC = PAL.length)
 var WEAK=[1,2,0,4,3];            // enemy of color i takes double damage from WEAK[i]
-var COST={swap:6,row:3,col:3,bar:7,paint:8,rb:0};
+var COST={swap:6,slide:3,bar:7,paint:8,rb:0};
 /* skill charge earned per chain, by length: 3-5 / 6-11 / 12-17 / 18 */
 function chGain(n){ return n>=18?6:n>=13?4:n>=10?3:n>=6?2:n>=3?1:0; }
 var CHG_KO=2;   // charge from beating a ⚡ enemy
@@ -874,7 +874,7 @@ var MAXHITS=8;  // game over at this many hits
 var BOSS_HIT=2; // a boss's normal attack counts as this many hits
 /* leaders: one is picked before each stage; its skill works only while fever runs.
    atk: fever lasts FEVER_ATK moves (others FEVER_N) / def: each enemy attack counts DEF_CUT fewer hits (bombs are not cut) /
-   sup: the two slides cost SUP_CUT less */
+   sup: スライド costs SUP_CUT less */
 var FEVER_N=4, FEVER_ATK=5, DEF_CUT=1, SUP_CUT=1;
 var LEADERS=[
   {k:'atk',id:'keisuke',ic:'👦',name:'けいすけ',role:'こうげき',col:'var(--g0)',say:'おれにまかせろ！',move:'グラップルレーザー',prof:'まっすぐ つっこむ ねっけつタイプ。すきなたべものは 牛タン。',
@@ -882,7 +882,7 @@ var LEADERS=[
   {k:'def',id:'masami',ic:'👧',name:'まさみ',role:'まもり',col:'var(--pk)',say:'おなかすいた〜',move:'すっごくまもるよ！',prof:'いつも なにか たべている。のんびりやだけど、みんなを まもるときは すごい。',
    t:'フィーバー中、敵のこうげきの被弾 −'+DEF_CUT},
   {k:'sup',id:'yosuke',ic:'🧑',name:'ようすけ',role:'ささえ',col:'var(--g2)',say:'頭つかおうぜ？',move:'ビットシフト！',prof:'いたずらずきの さくせんがかり。すきなものは パズル。',
-   t:'フィーバー中、スライド（↔️↕️）のコスト −'+SUP_CUT}
+   t:'フィーバー中、スライド（🔀）のコスト −'+SUP_CUT}
 ];
 /* leader pictures, like BOSS_ART: body = the whole figure for the fever entrance (tall, transparent background),
    eyes = a wide crop around the eyes for the cut-in and the fever lid. Put e.g. body:'img/chain18/keisuke-body.webp'
@@ -1096,7 +1096,7 @@ function syncLock(){
   sfx(function(t){ osc(sfxGain,'triangle',want?220:330,want?110:660,t,.12,.25); noise(sfxGain,t,.08,.12,'lowpass',900); });
 }
 function lead(k){ return S.leader===k&&S.fever>0&&!S.over; }   // is this leader's fever skill working right now
-function cost(k){ return COST[k]-((k==='row'||k==='col')&&lead('sup')?SUP_CUT:0); }
+function cost(k){ return COST[k]-(k==='slide'&&lead('sup')?SUP_CUT:0); }
 function flvNow(){ return S.fever>0&&!S.over?Math.max(1,S.flv||1):0; }
 function TH(){ return S.nc===3?10:8; }      // chain length that earns one rainbow-convert
 function canUse(k){ if(S.tr){ var o=TR[S.wave].only; if(o!=='*'&&(!o||o.indexOf(k)<0)) return false; }
@@ -1980,14 +1980,13 @@ function hintText(n){
   return '';   // 敵をタップでねらいを変えられることは修行ステージで教える
 }
 /* ---------- skill message band ---------- */
-var MSGC={bomb:'#ff6a3d',paint:'var(--pk)',rb:'var(--gold)',bar:'#7fd8ff',swap:'var(--ink)',row:'var(--ink)',col:'var(--ink)'};
+var MSGC={bomb:'#ff6a3d',paint:'var(--pk)',rb:'var(--gold)',bar:'#7fd8ff',swap:'var(--ink)',slide:'var(--ink)'};
 var msgOne=null, msgT=0, msgCur='';
 function skillMsg(){
   if(skill==='rb') return {k:'rb',t:'虹ジェムにする1個をタップ'};
   if(skill==='paint') return {k:'paint',t:grp?'何色にする？（'+grp.length+'個）':'色を変えるジェムをタップ'};
   if(skill==='swap') return {k:'swap',t:pick?'となりのジェムをタップ':'入れ替える1個目をタップ'};
-  if(skill==='row') return {k:'row',t:pick?'◀ ▶ どっちにずらす？':'ずらす段のジェムをタップ'};
-  if(skill==='col') return {k:'col',t:pick?'▲ ▼ どっちにずらす？':'ずらす列のジェムをタップ'};
+  if(skill==='slide') return {k:'slide',t:pick?'どっちにずらす？':'ずらす段・列のジェムをタップ'};
   if(S.bar&&chain.length) return {k:'bar',t:'バリア：'+(barColors(chain).length>1?'すべての色':'この色')+'の攻撃を防ぐ'};
   if(S.bar) return {k:'bar',t:'バリアON　消した色の攻撃を防ぐ（虹入りは全色）'};
   return null;
@@ -2025,7 +2024,7 @@ function refresh(){
   for(var r=0;r<ROWS;r++) for(var c=0;c<COLS;c++){
     var g=grid[r][c]; if(!g) continue;
     var inChain=chain.indexOf(g)>=0;
-    var line=!!pick&&((skill==='row'&&g.r===pick.r)||(skill==='col'&&g.c===pick.c&&r<liveRows()));
+    var line=!!pick&&skill==='slide'&&(g.r===pick.r||(g.c===pick.c&&r<liveRows()));
     g.el.classList.toggle('sel',inChain||g===pick||(!!grp&&grp.indexOf(g)>=0));
     g.el.classList.toggle('line',line&&g!==pick);
     g.el.classList.toggle('dim',dragging&&!inChain&&!!last&&!match(last,g));
@@ -2045,12 +2044,12 @@ function refresh(){
   $('sk-bar').disabled=!!S.over||!canUse('bar');
   document.body.classList.toggle('palette',!!grp);
   if(grp) buildPal();
-  ['swap','row','col','paint','rb'].forEach(function(k){
+  ['swap','slide','paint','rb'].forEach(function(k){
     var b=$('sk-'+k);
     b.classList.toggle('active',skill===k);
     b.disabled=!!S.over||(!canUse(k)&&skill!==k);
   });
-  ['swap','row','col','bar','paint','rb'].forEach(function(k){ var o=S.tr&&!S.trOk&&TR[S.wave].only; $('sk-'+k).classList.toggle('trhl',!!o&&o!=='*'&&o.indexOf(k)>=0&&!skill&&!S.bar); });
+  ['swap','slide','bar','paint','rb'].forEach(function(k){ var o=S.tr&&!S.trOk&&TR[S.wave].only; $('sk-'+k).classList.toggle('trhl',!!o&&o!=='*'&&o.indexOf(k)>=0&&!skill&&!S.bar); });
 }
 function hud(){
   $('stage').textContent=S.tr?'修行':S.bk?'BOSS'+S.bk:S.stage;
@@ -2068,7 +2067,7 @@ function hud(){
   $('chbar').style.width=(S.charge/MAXCH*100)+'%';
   $('chn').textContent=S.charge+'/'+MAXCH;
   $('stockN').textContent=S.stock+'/1';
-  ['row','col'].forEach(function(k){ var sm=$('sk-'+k).querySelector('small'); sm.textContent=cost(k); sm.classList.toggle('cut',cost(k)<COST[k]); });
+  var sm=$('sk-slide').querySelector('small'); sm.textContent=cost('slide'); sm.classList.toggle('cut',cost('slide')<COST.slide);
   var ld=leaderOf(S.leader); $('ldrB').innerHTML=ldFace(ld); $('ldrB').style.setProperty('--lc',ld?ld.col:''); $('ldrB').classList.toggle('has',!!ld);
   document.body.classList.toggle('ldon',!!ld&&lead(ld.k));
   document.body.classList.toggle('fever',S.fever>0);
@@ -2319,12 +2318,12 @@ function useSkill(g){
     place(g,ar,acc); place(a,r,c);
     spend('swap'); return;
   }
-  if(skill==='row'||skill==='col'){
-    // pick the gem first, then the direction arrows beside it do the slide
+  if(skill==='slide'){
+    // pick the gem first, then the arrows beside it slide its row or column
     pick=(g===pick)?null:g; tone(3,true); refresh(); return;
   }
 }
-/* 横スライド / 縦スライド: shift the picked gem's row (dir ±1 = right/left) or column (±1 = down/up), wrapping around */
+/* スライド: shift the picked gem's row (dir ±1 = right/left) or column (±1 = down/up), wrapping around */
 function slideRow(r,dir){
   var row=grid[r], g, i;
   if(dir>0){ g=row[COLS-1]; for(i=COLS-1;i>=1;i--){ row[i]=row[i-1]; place(row[i],r,i); } row[0]=g; place(g,r,-1,true); place(g,r,0); }
@@ -2337,25 +2336,25 @@ function slideCol(c,dir){
 }
 var arrowsEl=document.createElement('div'); arrowsEl.id='arrows'; board.appendChild(arrowsEl);
 function drawArrows(){
-  var on=(skill==='row'||skill==='col')&&pick&&!busy;
+  var on=skill==='slide'&&pick&&!busy;
   if(!on){ arrowsEl.innerHTML=''; arrowsEl.dataset.k=''; return; }
-  var k=skill, g=pick, sz=Math.round(cell*.66), W=cell*COLS, H=cell*liveRows();
-  var key=k+g.r+','+g.c+','+cell;
+  var g=pick, sz=Math.round(cell*.66), R=liveRows();
+  var key=g.r+','+g.c+','+cell+','+R;
   if(arrowsEl.dataset.k===key) return;
   arrowsEl.dataset.k=key;
+  // only the arrows that point into the board: an edge gem's line can still go the other way from any other gem on it
   var cx=(g.c+.5)*cell, cy=(g.r+.5)*cell, d=cell*.78;
-  var defs=k==='row'?[[-1,'◀',cx-d,cy],[1,'▶',cx+d,cy]]:[[-1,'▲',cx,cy-d],[1,'▼',cx,cy+d]];
-  arrowsEl.innerHTML=defs.map(function(a){
-    var x=Math.max(sz/2+2,Math.min(W-sz/2-2,a[2])), y=Math.max(sz/2+2,Math.min(H-sz/2-2,a[3]));
-    return '<button type="button" class="arw" data-d="'+a[0]+'" style="width:'+sz+'px;height:'+sz+'px;left:'+(x-sz/2)+'px;top:'+(y-sz/2)+'px;font-size:'+Math.round(sz*.42)+'px">'+a[1]+'</button>';
+  var defs=[['row',-1,'◀',cx-d,cy,g.c>0],['row',1,'▶',cx+d,cy,g.c<COLS-1],['col',-1,'▲',cx,cy-d,g.r>0],['col',1,'▼',cx,cy+d,g.r<R-1]];
+  arrowsEl.innerHTML=defs.filter(function(a){ return a[5]; }).map(function(a){
+    return '<button type="button" class="arw" data-a="'+a[0]+'" data-d="'+a[1]+'" style="width:'+sz+'px;height:'+sz+'px;left:'+(a[3]-sz/2)+'px;top:'+(a[4]-sz/2)+'px;font-size:'+Math.round(sz*.42)+'px">'+a[2]+'</button>';
   }).join('');
 }
 arrowsEl.addEventListener('pointerdown',function(e){
   var b=e.target.closest('.arw'); if(!b) return;
   e.stopPropagation(); e.preventDefault(); audio();
-  if(busy||!pick||(skill!=='row'&&skill!=='col')) return;
-  var dir=+b.getAttribute('data-d'), k=skill, at=pick;
-  var go=function(){ if(k==='row') slideRow(at.r,dir); else slideCol(at.c,dir); spend(k); };
+  if(busy||!pick||skill!=='slide') return;
+  var dir=+b.getAttribute('data-d'), ax=b.getAttribute('data-a'), at=pick;
+  var go=function(){ if(ax==='row') slideRow(at.r,dir); else slideCol(at.c,dir); spend('slide'); };
   if(!lead('sup')) return go();
   busy=true; skill=null; pick=null; refresh();
   ldCutIf('sup').then(function(){ busy=false; go(); });
@@ -2701,8 +2700,8 @@ var TR=[
    demo:function(){ return trSnake().map(function(g){ return {g:g,trace:1}; }); }},
   {t:'バリア', say:'🛡️を おしてから 青を けすと\nわしの こうげきを ふせげるぞ', hint:'🛡️を おしてから 青を なぞろう', goal:'block', only:['bar'], charge:7, keep:1, runs:[[4,1,4,1]],
    ok:function(){ return !!trPath(1,3); }, demo:function(){ return (S.bar?[]:[{el:$('sk-bar'),tap:1}]).concat(trTrace(1,4)||[]); }},
-  {t:'スライド', say:'↔️ ↕️ で ジェムの ならびを\nずらせるぞ', hint:'↔️を おして、ジェム → やじるし', goal:'slide', only:['row','col'], charge:3, keep:1,
-   demo:function(){ var g=grid[3][3]; return [{el:$('sk-row'),tap:1},{g:g,tap:1},{g:g,tap:1,dx:.78}]; }},
+  {t:'スライド', say:'🔀 で ジェムの ならびを\nたて・よこに ずらせるぞ', hint:'🔀を おして、ジェム → やじるし', goal:'slide', only:['slide'], charge:3, keep:1,
+   demo:function(){ var g=grid[3][3]; return [{el:$('sk-slide'),tap:1},{g:g,tap:1},{g:g,tap:1,dx:.78}]; }},
   {t:'いろかえ', say:'🎨で つながった ジェムを\nべつの色に かえられるぞ', hint:'🎨を おして、ジェム → 色を えらぶ', goal:'paint', only:['paint'], charge:8, keep:1,
    demo:function(){ return [{el:$('sk-paint'),tap:1},{g:grid[3][3],tap:1},{el:$('srow'),tap:1}]; }},
   {t:'村長と しあげ', say:'さいごは わしが あいてじゃ！\n💣は なぞって けせば ばくはつ せんぞ', hint:'スキルも つかって 村長を たおそう', only:'*', charge:7,
@@ -2762,7 +2761,7 @@ function trSay(){
 function trEvent(k,d){
   if(!S.tr||S.trOk) return;
   var g=TR[S.wave].goal, c=k==='chain';
-  var ok=g==='chain'?c:g==='target'?c&&d.tgt===1:g==='weak'?c&&d.weak:g==='c18'?c&&d.n>=18:g==='block'?k==='block':g==='slide'?k==='row'||k==='col':g==='paint'?k==='paint':false;
+  var ok=g==='chain'?c:g==='target'?c&&d.tgt===1:g==='weak'?c&&d.weak:g==='c18'?c&&d.n>=18:g==='block'?k==='block':g==='slide'?k==='slide':g==='paint'?k==='paint':false;
   if(!ok) return;
   S.trOk=true;
   S.enemies.forEach(function(e,i){
