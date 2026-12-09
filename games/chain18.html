@@ -391,6 +391,43 @@ body.f3 #lid::before{animation-duration:1.1s}
 #over{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;
   background:rgba(13,27,38,.88);z-index:6;text-align:center;padding:16px}
 #over.show{display:flex}
+/* leader pick: shown over the board before each stage; one of three fever skills */
+/* leader screen: face tabs on top, the picked leader's figure + profile + skill below, then the go button */
+#lead{position:absolute;inset:0;display:none;flex-direction:column;align-items:stretch;gap:8px;z-index:7;padding:10px;
+  background:radial-gradient(ellipse 90% 60% at 30% 65%,color-mix(in srgb,var(--lc) 22%,transparent),transparent 70%),rgba(13,27,38,.95)}
+#lead.show{display:flex}
+#lead h2{font-family:var(--display);font-weight:800;font-size:clamp(17px,calc(var(--cell)*.42),26px);color:var(--gold);text-align:center;line-height:1.1}
+#lead .x{position:absolute;right:8px;top:6px;width:32px;height:32px;padding:0;border-radius:50%;font-size:14px;display:none}
+#lead.view .x{display:block}
+#lead .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#lead .tb{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px 4px;border-radius:12px;opacity:.6;position:relative}
+#lead .tb .ic{font-size:clamp(24px,calc(var(--cell)*.6),40px);line-height:1}
+#lead .tb b{font-family:var(--display);font-weight:800;font-size:clamp(12px,calc(var(--cell)*.27),17px)}
+#lead .tb.on{opacity:1;border-color:var(--lc);box-shadow:0 0 0 1px var(--lc),0 0 14px color-mix(in srgb,var(--lc) 50%,transparent);background:color-mix(in srgb,var(--lc) 16%,var(--panel))}
+#lead .tb.cur::after{content:'いま';position:absolute;top:-6px;right:-2px;font-size:9px;font-weight:800;padding:1px 5px;border-radius:8px;background:var(--gold);color:var(--bg)}
+#lead .pane{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:38% 1fr;gap:10px;align-items:stretch}
+#lead .fig{position:relative;min-height:0;color:var(--lc);border-radius:12px;overflow:hidden;
+  background:radial-gradient(ellipse 80% 70% at 50% 70%,color-mix(in srgb,var(--lc) 35%,transparent),transparent 75%)}
+#lead .fig img{position:absolute;left:0;right:0;bottom:0;margin:auto;height:100%;width:auto;max-width:none;filter:drop-shadow(0 0 8px var(--lc))}
+#lead .fig .sil{position:absolute;left:50%;bottom:0;height:96%;aspect-ratio:.55;transform:translateX(-50%)}
+#lead .fig svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 0 6px var(--lc))}
+#lead .fig .fc{position:absolute;left:50%;top:2%;transform:translateX(-50%);line-height:1}
+#lead .info{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;text-align:left}
+#lead .info .role{font-size:11px;font-weight:800;color:var(--lc)}
+#lead .info .nm{font-family:var(--display);font-weight:800;font-size:clamp(18px,calc(var(--cell)*.44),28px);line-height:1.1}
+#lead .info .say{align-self:flex-start;padding:3px 10px;border-radius:12px;background:#fff;color:#0d1b26;font-size:12px;font-weight:800;box-shadow:0 0 0 2px var(--lc)}
+#lead .info .prof{font-size:12px;line-height:1.5;color:var(--ink)}
+#lead .info .sk{display:block;padding:7px 9px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:12px;line-height:1.45;white-space:normal;text-align:left}
+#lead .info .sk small{display:block;font-size:10px;color:var(--muted);font-weight:700}
+#lead .info .sk em{display:block;font-style:normal;font-family:var(--display);font-weight:800;color:var(--lc);font-size:14px}
+#lead .go{font-size:15px;padding:11px;background:var(--lc);color:#0d1b26;border-color:var(--lc);font-weight:800}
+#lead .go.next{background:var(--panel);color:var(--ink)}
+#lead .back{font-size:12px;color:var(--muted);text-decoration:underline;padding:2px;text-align:center}
+#lead.view .back{display:none}
+#ldrB{font-size:15px;padding:0;display:none}
+#ldrB.has{display:block}
+body.ldon #ldrB{border-color:var(--gold);box-shadow:0 0 10px var(--gold)}
+.sk small.cut{color:var(--gold);font-weight:800}
 /* boss schedule: long-press the boss; tap anywhere to close */
 #bossinfo{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(5,12,18,.72)}
 #bossinfo.show{display:flex}
@@ -605,15 +642,52 @@ body.cidim #enemies{filter:brightness(.22)}
   background:linear-gradient(180deg,rgba(10,18,25,0),rgba(10,18,25,.94) 12%)}
 #bigart.show{display:flex;justify-content:center;animation:bigIn calc(.32s*var(--sp)) cubic-bezier(.2,1,.3,1)}
 #bigart.out{animation:bigOut calc(.28s*var(--sp)) ease-in forwards}
+/* an oval fade, so a picture with a light background shows as a glow rather than a hard-edged box */
 #bigart img{flex:none;height:100%;width:auto;max-width:none;display:block;
-  -webkit-mask:linear-gradient(180deg,transparent 0,#000 12%,#000 90%,transparent 100%),linear-gradient(90deg,transparent 0,#000 12%,#000 88%,transparent 100%);
-  -webkit-mask-composite:source-in;mask:linear-gradient(180deg,transparent 0,#000 12%,#000 90%,transparent 100%),linear-gradient(90deg,transparent 0,#000 12%,#000 88%,transparent 100%);mask-composite:intersect}
-#bigart .txt{position:absolute;right:4%;top:6%;text-align:right;color:#fff;max-width:60%;
+  -webkit-mask:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent 100%);mask:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent 100%)}
+#bigart .txt{position:absolute;right:4%;top:6%;text-align:right;color:#fff;max-width:76%;
   text-shadow:0 2px 0 #0d1b26,0 0 8px #0d1b26,2px 0 0 #0d1b26,-2px 0 0 #0d1b26;animation:ciTxtB calc(.45s*var(--sp)) ease-out}
 #bigart .txt small{display:block;font-size:clamp(11px,2.2vw,16px);font-weight:800;opacity:.9}
 #bigart .txt b{display:block;font-family:var(--display);font-weight:800;font-size:clamp(18px,4.6vw,40px);line-height:1.15;white-space:pre-line}
 @keyframes bigIn{from{opacity:0;transform:translateY(8%) scale(.96)}}
 @keyframes bigOut{to{opacity:0;transform:scale(1.06)}}
+/* ---------- leader effects. The pictures come from LEADER_ART; until a leader has them, a silhouette and the face emoji stand in ---------- */
+/* fever start: the leader rises over the board with the name and the fever line */
+#ldfx{position:absolute;inset:0;z-index:8;display:none;overflow:hidden;pointer-events:auto;border-radius:inherit;--sp:1;
+  background:radial-gradient(ellipse 70% 60% at 50% 60%,color-mix(in srgb,var(--lc) 55%,transparent),rgba(13,27,38,.92) 75%)}
+#ldfx.show{display:block;animation:ciIn .2s ease-out}
+#ldfx.out{animation:ciOut .3s ease-in forwards}
+#ldfx .rays{position:absolute;inset:-50%;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,.13) 0 6deg,transparent 6deg 18deg);animation:ldSpin 6s linear infinite}
+#ldfx .body{position:absolute;left:50%;bottom:0;height:92%;aspect-ratio:.55;transform:translateX(-50%);animation:ldRise .6s cubic-bezier(.2,1.2,.4,1) both}
+#ldfx .body img{height:100%;width:auto;display:block;margin:0 auto;filter:drop-shadow(0 0 12px var(--lc))}
+#ldfx .body svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 0 10px var(--lc)) drop-shadow(0 0 3px #fff)}
+#ldfx .body .fc{position:absolute;left:50%;top:3%;transform:translateX(-50%);font-size:calc(var(--cell)*1.7);line-height:1}
+#ldfx .nm{position:absolute;font-family:var(--display);font-weight:800;font-size:calc(var(--cell)*1.15);line-height:1;color:#fff;
+  text-shadow:0 3px 0 rgba(0,0,0,.5),0 0 16px var(--lc);animation:ldNm .45s cubic-bezier(.2,1.4,.4,1) both}
+#ldfx .nm.a{left:4%;top:5%}#ldfx .nm.b{right:4%;top:5%;animation-delay:.1s}
+#ldfx .say{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);max-width:88%;padding:8px 16px;border-radius:999px;background:#fff;color:#0d1b26;
+  font-weight:800;font-size:calc(var(--cell)*.34);white-space:nowrap;box-shadow:0 0 0 3px var(--lc),0 6px 18px rgba(0,0,0,.5);animation:ldSay .4s .35s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes ldSpin{to{transform:rotate(360deg)}}
+@keyframes ldRise{from{transform:translateX(-50%) translateY(70%);opacity:0}}
+@keyframes ldNm{from{transform:scale(2.2);opacity:0}}
+@keyframes ldSay{from{transform:translateX(-50%) scale(.4);opacity:0}}
+/* skill cut-in over the middle of the board: the eyes in a slanted band, the move's name under it */
+#cutin.ld{background:rgba(10,18,25,.82);color:var(--lc);border-radius:0}
+#cutin.ld .eyes{border-color:var(--lc);box-shadow:0 0 24px var(--lc);top:8%;height:56%}
+#cutin.ld .eyes .ph{position:absolute;left:0;right:0;top:50%;margin-top:-.66em;text-align:center;line-height:1;animation:ciEyes calc(2s*var(--sp)) ease-out both}
+#cutin.ld .txt b{color:#fff;text-shadow:0 2px 0 #0d1b26,0 0 10px var(--lc),2px 0 0 #0d1b26,-2px 0 0 #0d1b26}
+body.ldcut #board .gem{filter:brightness(.4)}
+/* fever lid with a leader: the line in a bubble and the eyes on the left, the counts on the right */
+#lid .ldz{display:none;position:relative;flex:1 1 auto;min-width:0;height:100%;align-items:center;gap:4px}
+#lid.hasld .ldz{display:flex}
+#lid.hasld .lk,#lid.hasld .plate .lw{display:none}
+#lid.hasld{padding:0 4px}
+#lid .ldsay{flex:1 1 auto;min-width:0;padding:3px 9px;border-radius:12px;background:#fff;color:#0d1b26;font-size:calc(var(--cell)*.2);font-weight:800;line-height:1.2;
+  text-shadow:none;box-shadow:0 0 0 2px var(--lc);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#lid .ldeyes{flex:none;position:relative;width:calc(var(--cell)*1.5);height:86%;overflow:hidden;border-radius:6px;transform:skewX(-10deg);
+  border:2px solid var(--lc);background:#000;box-shadow:0 0 10px var(--lc)}
+#lid .ldeyes img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:skewX(10deg) scale(1.2)}
+#lid .ldeyes .ph{position:absolute;left:50%;top:50%;font-size:calc(var(--cell)*1.35);line-height:1;transform:translate(-50%,-64%) skewX(10deg)}
 /* 盤面の上に重ねる層 */
 #bossfx{position:absolute;inset:0;z-index:6;display:none;overflow:hidden;pointer-events:auto;--sp:1}
 #bossfx.show{display:block}
@@ -661,7 +735,7 @@ body.cidim #enemies{filter:brightness(.22)}
   animation:drop calc(.9s*var(--sp)) ease-out forwards}
 @keyframes drop{0%{opacity:.95;transform:translate(0,0)}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
 .gem.washed .in{transition:transform calc(.3s*var(--sp,1)) ease-in,opacity calc(.3s*var(--sp,1));transform:translateY(90%) rotate(35deg) scale(.6);opacity:0}
-body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin *,body.fxfast #bossfx,body.fxfast #bossfx *{animation-duration:.12s!important;transition-duration:.1s!important}
+body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin *,body.fxfast #bossfx,body.fxfast #bossfx *,body.fxfast #ldfx,body.fxfast #ldfx *{animation-duration:.12s!important;transition-duration:.1s!important}
 #bossinfo li .fire{grid-column:1/-1;justify-self:end;font-size:11px;padding:4px 10px;margin-top:2px}
 </style>
 </head>
@@ -685,6 +759,7 @@ body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin 
   <section class="waverow">
     <span><span id="stageL">ステージ<b id="stageN">1</b></span><span class="wv">　ウェーブ<b id="waveN">1</b>/ <span id="waveT">3</span></span></span>
     <span class="wright"><span class="nextw"><span>つぎの敵</span><span class="nextw" id="nextw"></span></span>
+      <button class="nav" id="ldrB" type="button" aria-label="リーダーのフィーバースキル"></button>
       <button class="nav" id="pauseTrigger" type="button" aria-label="一時停止・せってい">⏸</button></span>
   </section>
   <section id="enemies" aria-label="敵"></section>
@@ -703,10 +778,14 @@ body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin 
 
   <section class="boardwrap" id="wrap">
     <div id="board">
-      <div id="lid" aria-live="off"><span class="lk">🔒</span><div class="plate"><span class="lvl">FEVER Lv<em id="lidLv">1</em></span><i></i><span>ダメージ×<em id="lidMul">2</em></span><i></i><span class="left">あと<em id="lidLeft">4</em>手</span></div><span class="lk">🔒</span></div>
+      <div id="lid" aria-live="off"><span class="lk">🔒</span><div class="ldz"><span class="ldsay" id="ldSay"></span><span class="ldeyes" id="ldEyes"></span></div><div class="plate"><span class="lvl"><span class="lw">FEVER </span>Lv<em id="lidLv">1</em></span><i></i><span><span class="lw">ダメージ</span>×<em id="lidMul">2</em></span><i></i><span class="left">あと<em id="lidLeft">4</em>手</span></div><span class="lk">🔒</span></div>
       <div id="stamp"></div>
+      <div id="ldfx" aria-hidden="true"></div>
       <div id="bossfx" aria-hidden="true"><div class="pose"></div><div class="fxl"></div></div>
       <svg id="path"></svg><svg id="guide"></svg>
+      <div id="lead" role="dialog" aria-label="リーダーをえらぶ"><h2>リーダーをえらぼう</h2><button class="x" id="leadX" type="button" aria-label="とじる">✕</button>
+        <div class="tabs" id="leadT"></div><div class="pane"><div class="fig" id="leadF"></div><div class="info" id="leadI"></div></div>
+        <button class="go" id="leadGo" type="button"></button><a class="back" href="../index.html">← ゲームせんたくにもどる</a></div>
       <div id="over"><h2 id="overT"></h2><p id="overP"></p><dl id="overD"></dl><div class="obtn"><button id="overR" type="button">もう一度</button><button id="overB" type="button">次のステージへ</button></div><a class="back" href="../index.html">← ゲームせんたくにもどる</a></div>
     </div>
     <div id="banner"></div>
@@ -745,6 +824,29 @@ function chGain(n){ return n>=18?6:n>=13?4:n>=10?3:n>=6?2:n>=3?1:0; }
 var CHG_KO=2;   // charge from beating a ⚡ enemy
 var MAXHITS=8;  // game over at this many hits
 var BOSS_HIT=2; // a boss's normal attack counts as this many hits
+/* leaders: one is picked before each stage; its skill works only while fever runs.
+   atk: fever lasts FEVER_ATK moves (others FEVER_N) / def: each enemy attack counts DEF_CUT fewer hits (bombs are not cut) /
+   sup: the two slides cost SUP_CUT less */
+var FEVER_N=4, FEVER_ATK=5, DEF_CUT=1, SUP_CUT=1;
+var LEADERS=[
+  {k:'atk',id:'keisuke',ic:'👦',name:'けいすけ',role:'こうげき',col:'var(--g0)',say:'おれにまかせろ！',move:'グラップルレーザー',prof:'まっすぐ つっこむ ねっけつタイプ。すきなものは からあげ。',
+   t:'フィーバーが'+FEVER_ATK+'手つづく（ふつうは'+FEVER_N+'手）'},
+  {k:'def',id:'masami',ic:'👧',name:'まさみ',role:'まもり',col:'var(--pk)',say:'おなかすいた〜',move:'すっごくまもるよ！',prof:'いつも なにか たべている。のんびりやだけど、みんなを まもるときは すごい。',
+   t:'フィーバー中、敵のこうげきの被弾 −'+DEF_CUT},
+  {k:'sup',id:'yosuke',ic:'🧑',name:'ようすけ',role:'ささえ',col:'var(--g2)',say:'戦いは頭脳でやるものだぜ？',move:'ビットシフト、ローテート！',prof:'いたずらずきの さくせんがかり。すきなものは パズルと プログラミング。',
+   t:'フィーバー中、スライド（↔️↕️）のコスト −'+SUP_CUT}
+];
+/* leader pictures, like BOSS_ART: body = the whole figure for the fever entrance (tall, transparent background),
+   eyes = a wide crop around the eyes for the cut-in and the fever lid. Put e.g. body:'img/chain18/keisuke-body.webp'
+   (and add it to sw.js); a leader without them uses a silhouette and the face emoji */
+var LEADER_ART={
+  keisuke:{},
+  masami:{},
+  yosuke:{}
+};
+Object.keys(LEADER_ART).forEach(function(k){ var a=LEADER_ART[k]; if(a.body) (new Image()).src=a.body; if(a.eyes) (new Image()).src=a.eyes; });
+function leaderOf(k){ return LEADERS.filter(function(l){ return l.k===k; })[0]||null; }
+function leadPref(v){ try{ if(v) localStorage.setItem('chain18-leader',v); return localStorage.getItem('chain18-leader')||''; }catch(e){ return v||''; } }
 var $=function(id){return document.getElementById(id)};
 var board=$('board'), wrap=$('wrap'), pathEl=$('path'), guideEl=$('guide'), segs=$('segs'), prev=$('prev'), enemiesEl=$('enemies');
 var root=document.documentElement;
@@ -928,6 +1030,9 @@ function liveRows(){ return S.lock?ROWS-1:ROWS; }   // the bottom row is shut wh
 function showLock(){
   board.classList.toggle('locked',!!S.lock);
   if(S.fever>0){ var lv=flvNow(); $('lidLv').textContent=lv; $('lidMul').textContent=FMULT[lv]; $('lidLeft').textContent=S.fever; }
+  var ld=leaderOf(S.leader), lid=$('lid');
+  lid.classList.toggle('hasld',!!ld);
+  if(ld&&lid.dataset.ld!==ld.k){ lid.dataset.ld=ld.k; lid.style.setProperty('--lc',ld.col); $('ldSay').textContent=ld.say; $('ldEyes').innerHTML=ldEyes(ld); }
   $('lid').classList.toggle('last',S.fever===1);
   for(var c=0;c<COLS;c++){ var g=grid[ROWS-1]&&grid[ROWS-1][c]; if(g) g.el.classList.toggle('lock',!!S.lock); }
 }
@@ -942,10 +1047,12 @@ function syncLock(){
   }
   sfx(function(t){ osc(sfxGain,'triangle',want?220:330,want?110:660,t,.12,.25); noise(sfxGain,t,.08,.12,'lowpass',900); });
 }
+function lead(k){ return S.leader===k&&S.fever>0&&!S.over; }   // is this leader's fever skill working right now
+function cost(k){ return COST[k]-((k==='row'||k==='col')&&lead('sup')?SUP_CUT:0); }
 function flvNow(){ return S.fever>0&&!S.over?Math.max(1,S.flv||1):0; }
 function TH(){ return S.nc===3?10:8; }      // chain length that earns one rainbow-convert
 function canUse(k){ if(S.tr){ var o=TR[S.wave].only; if(o!=='*'&&(!o||o.indexOf(k)<0)) return false; }
-  return k==='rb'?S.stock>=1:k==='bar'?S.bar>0||S.charge>=COST.bar:S.charge>=COST[k]; }
+  return k==='rb'?S.stock>=1:k==='bar'?S.bar>0||S.charge>=COST.bar:S.charge>=cost(k); }
 // colors a barrier blocks: the chain's gem color; any rainbow in the chain blocks every color (fever gives no extra cover)
 function barColors(list){
   if(list.some(function(g){return g.color===RAINBOW})) return [0,1,2,3,4];
@@ -1075,7 +1182,9 @@ var MOVE_FX={
 };
 /* ボスの絵（ある王だけ）: atk … 盤面に出る攻撃ポーズ（盤面いっぱいに出して、ふちはぼかす） */
 var BOSS_ART={
-  fire:{atk:'img/chain18/fire-atk.webp', body:'img/chain18/fire-boss.webp', eyes:'img/chain18/fire-eyes.webp'}
+  fire:{atk:'img/chain18/fire-atk.webp', body:'img/chain18/fire-boss.webp', eyes:'img/chain18/fire-eyes.webp'},
+  green:{atk:'img/chain18/green-atk.webp', body:'img/chain18/green-boss.webp', eyes:'img/chain18/green-eyes.webp'},
+  dark:{atk:'img/chain18/dark-atk.webp', body:'img/chain18/dark-boss.webp', eyes:'img/chain18/dark-eyes.webp'}
 };
 // load the pictures up front so the first attack doesn't pop in late
 Object.keys(BOSS_ART).forEach(function(k){ var a=BOSS_ART[k]; if(a.atk) (new Image()).src=a.atk; if(a.body) (new Image()).src=a.body; if(a.eyes) (new Image()).src=a.eyes; });
@@ -1110,6 +1219,44 @@ function fxSkip(){ if(fxFast) return; fxFast=true; document.body.classList.add('
 $('cutin').addEventListener('pointerdown',fxSkip);
 $('bigart').addEventListener('pointerdown',fxSkip);
 $('bossfx').addEventListener('pointerdown',function(e){ e.stopPropagation(); fxSkip(); });
+$('ldfx').addEventListener('pointerdown',function(e){ e.stopPropagation(); fxSkip(); });
+
+/* ---------- leader effects ---------- */
+function ldEyes(ld){ var a=LEADER_ART[ld.id]||{}; return a.eyes?'<img src="'+a.eyes+'" alt="">':'<span class="ph">'+ld.ic+'</span>'; }
+var LD_SIL='<svg viewBox="0 0 55 100" preserveAspectRatio="xMidYMax meet"><g fill="#0d1b26" stroke="currentColor" stroke-width="1.2">'
+  +'<path d="M17 30 Q27.5 24 38 30 L44 56 L37 57 L36 64 L39 98 L30 98 L27.5 70 L25 98 L16 98 L19 64 L18 57 L11 56 Z"/>'
+  +'<path d="M17 31 L6 48 L10 51 L19 38 Z"/><path d="M38 31 L49 48 L45 51 L36 38 Z"/></g></svg>';
+// fever start: the leader rises over the board, name on both sides, the fever line in a bubble
+function leaderEnter(ld){
+  var L=$('ldfx'), a=LEADER_ART[ld.id]||{};
+  fxFast=false; duck(true);
+  L.style.setProperty('--lc',ld.col); L.style.color=ld.col;
+  L.innerHTML='<div class="rays"></div><div class="body">'+(a.body?'<img src="'+a.body+'" alt="">':LD_SIL+'<span class="fc">'+ld.ic+'</span>')+'</div>'
+    +'<b class="nm a">'+ld.name.slice(0,Math.ceil(ld.name.length/2))+'</b><b class="nm b">'+ld.name.slice(Math.ceil(ld.name.length/2))+'</b>'
+    +'<div class="say"></div>';
+  L.querySelector('.say').textContent=ld.say;
+  L.className='show';
+  sfx(function(t){ osc(sfxGain,'triangle',523,1046,t,.12,.35); osc(sfxGain,'triangle',784,1568,t+.12,.1,.4); osc(sfxGain,'sine',1568,2093,t+.3,.08,.5); noise(sfxGain,t,.1,.5,'highpass',5000); });
+  return fw(1500).then(function(){ L.classList.add('out'); return fw(300); })
+    .then(function(){ L.className=''; L.innerHTML=''; duck(false); fxFast=false; document.body.classList.remove('fxfast'); });
+}
+// skill at work: the eyes in a band across the middle of the board, the move's name under them
+function leaderCut(ld){
+  var ci=$('cutin'), r=board.getBoundingClientRect(), h=Math.round(r.height*.46);
+  fxFast=false; duck(true);
+  ci.style.left=r.left+'px'; ci.style.top=(r.top+(r.height-h)/2)+'px'; ci.style.width=r.width+'px'; ci.style.height=h+'px';
+  ci.style.setProperty('--sp',1); ci.style.setProperty('--lc',ld.col);
+  ci.className='ld art';
+  ci.innerHTML='<div class="lines"></div><div class="eyes">'+ldEyes(ld)+'</div><div class="txt"><small></small><b></b></div>';
+  var ph=ci.querySelector('.eyes .ph'); if(ph) ph.style.fontSize=Math.round(h*1.25)+'px';
+  ci.querySelector('small').textContent=ld.name+'の '+ld.role;
+  ci.querySelector('b').textContent=ld.move;
+  void ci.offsetWidth; ci.classList.add('show'); document.body.classList.add('ldcut');
+  sfx(function(t){ noise(sfxGain,t,.12,.3,'highpass',4000); osc(sfxGain,'square',660,1320,t,.06,.2); osc(sfxGain,'triangle',1320,1760,t+.18,.08,.3); osc(sfxGain,'sine',1760,2640,t+.36,.06,.35); });
+  return fw(1200).then(function(){ ci.classList.add('out'); document.body.classList.remove('ldcut'); return fw(200); })
+    .then(function(){ ci.className=''; ci.innerHTML=''; duck(false); fxFast=false; document.body.classList.remove('fxfast'); });
+}
+function ldCutIf(k){ var ld=leaderOf(S.leader); return ld&&lead(k)?leaderCut(ld):Promise.resolve(); }
 
 function duck(on){
   if(!bgmGain||!ac||soundMode!==0) return;
@@ -1844,6 +1991,9 @@ function hud(){
   $('chbar').style.width=(S.charge/MAXCH*100)+'%';
   $('chn').textContent=S.charge+'/'+MAXCH;
   $('stockN').textContent=S.stock+'/1';
+  ['row','col'].forEach(function(k){ var sm=$('sk-'+k).querySelector('small'); sm.textContent=cost(k); sm.classList.toggle('cut',cost(k)<COST[k]); });
+  var ld=leaderOf(S.leader); $('ldrB').textContent=ld?ld.ic:''; $('ldrB').style.setProperty('--lc',ld?ld.col:''); $('ldrB').classList.toggle('has',!!ld);
+  document.body.classList.toggle('ldon',!!ld&&lead(ld.k));
   document.body.classList.toggle('fever',S.fever>0);
   showLock();
   document.body.classList.toggle('f2',flvNow()>=2);
@@ -1860,7 +2010,8 @@ function hud(){
       +'<dt>ウェーブ別の被弾</dt><dd>'+S.whits.join(' · ')+'</dd>'
       +'<dt>手数</dt><dd>'+S.used+' 手</dd>'
       +'<dt>最長チェイン</dt><dd>'+S.best+'</dd>'
-      +'<dt>18チェイン</dt><dd>'+S.c18+' 回</dd>';
+      +'<dt>18チェイン</dt><dd>'+S.c18+' 回</dd>'
+      +(leaderOf(S.leader)?'<dt>リーダー</dt><dd>'+leaderOf(S.leader).ic+' '+leaderOf(S.leader).name+'（'+leaderOf(S.leader).role+'）</dd>':'');
   }
 }
 function flash(el,text){
@@ -2017,7 +2168,7 @@ $('vfile').addEventListener('change',function(){
 
 /* ---------- skills: move gems; only 虹ジェム化 and いろかえ recolor them ---------- */
 function spend(name){
-  S.charge-=COST[name]; skill=null; pick=null; grp=null; busy=true;
+  S.charge-=cost(name); skill=null; pick=null; grp=null; busy=true;
   tone(6); setTimeout(function(){tone(9)},70);
   trEvent(name);
   hud(); refresh();
@@ -2126,14 +2277,16 @@ arrowsEl.addEventListener('pointerdown',function(e){
   var b=e.target.closest('.arw'); if(!b) return;
   e.stopPropagation(); e.preventDefault(); audio();
   if(busy||!pick||(skill!=='row'&&skill!=='col')) return;
-  var dir=+b.getAttribute('data-d'), k=skill;
-  if(k==='row') slideRow(pick.r,dir); else slideCol(pick.c,dir);
-  spend(k);
+  var dir=+b.getAttribute('data-d'), k=skill, at=pick;
+  var go=function(){ if(k==='row') slideRow(at.r,dir); else slideCol(at.c,dir); spend(k); };
+  if(!lead('sup')) return go();
+  busy=true; skill=null; pick=null; refresh();
+  ldCutIf('sup').then(function(){ busy=false; go(); });
 });
 Array.prototype.slice.call(document.querySelectorAll('.sk')).forEach(function(b){
   b.addEventListener('click',function(){
     audio(); trStop();
-    if(busy||dragging||S.over) return;
+    if(busy||dragging||S.over||choosing) return;
     var k=b.getAttribute('data-skill');
     if(k==='bar'){
       // arming pays up front; tapping again before the chain cancels and refunds
@@ -2173,7 +2326,7 @@ function cancelChain(){
 }
 board.addEventListener('pointerdown',function(e){
   audio(); trStop();
-  if(busy||dragging||S.over) return;
+  if(busy||dragging||S.over||choosing) return;
   var g=cellAt(e,false); if(!g) return;
   e.preventDefault();
   if(skill){ useSkill(g); return; }
@@ -2310,8 +2463,13 @@ function enemyTurn(){
   return rest();
   function rest(){
   if(plant>=0&&!planted&&!wiped&&!eff){ atk.push(plant); plant=-1; }
-  // つなみ: the wave also hits like a normal attack (BOSS_HIT; the boss-colour barrier blocks it)
-  if(mv==='flood'&&plant>=0) atk.push(plant);
+  if(mv==='flood'&&plant>=0&&atk.indexOf(plant)<0) atk.push(plant);
+  // まもり: her cut-in comes before any attack the barrier lets through
+  if(lead('def')&&atk.some(function(i){ return !(gd&&gd.indexOf(S.enemies[i].color)>=0); })) return ldCutIf('def').then(land);
+  return land();
+  }
+  function land(){
+  // つなみ: the wave also hits like a normal attack (BOSS_HIT; the boss-colour barrier blocks it) — pushed in rest()
   if(!atk.length&&!boom.hit&&!boom.guard&&plant<0){ updEnemies(); return Promise.resolve(); }
   var blocked=gd?atk.filter(function(i){ return gd.indexOf(S.enemies[i].color)>=0; }):[];
   atk=atk.filter(function(i){ return blocked.indexOf(i)<0; });
@@ -2323,7 +2481,13 @@ function enemyTurn(){
     sfx(function(t){ osc(sfxGain,'square',880,220,t,.08,.35); noise(sfxGain,t+.05,.1,.2,'highpass',2000); });
   }
   var total=boom.hit?1:0;
-  atk.forEach(function(i){ total+=i===ora?ORA_HIT:S.enemies[i].boss?BOSS_HIT:1; });
+  var cut=lead('def')?DEF_CUT:0, soft=0;
+  atk.forEach(function(i){ var h=i===ora?ORA_HIT:S.enemies[i].boss?BOSS_HIT:1, c=Math.min(h,cut); total+=h-c; soft+=c; });
+  if(soft){
+    // まもり: the cut shows on each attacker; an attack cut to nothing still swings, with a soft ring instead of the thud
+    atk.forEach(function(i){ if(i!==plant) floatDmg(i,'まもり −'+cut); });
+    if(!total){ atk.forEach(function(i){ anim(i,'atk'); }); tone(8,true); }
+  }
   if(total){
     S.hits+=total;
     S.whits[S.wave]+=total;
@@ -2340,7 +2504,7 @@ function enemyTurn(){
   if(plant>=0&&mv==='fear') oneMsg('bomb','恐れで'+FEAR_TURNS+'手のあいだフィーバーできない！',1800);
   // wait only as long as the effect runs: a mob's shot flies to the shield and back, a boss's block is just the ring
   var mobShot=blocked.some(function(i){ return !S.enemies[i].boss; });
-  return wait(shielded?(mobShot?950:700):plant>=0?500:total?450:200);
+  return wait(shielded?(mobShot?950:700):plant>=0?500:total||soft?450:200);
   }
 }
 
@@ -2358,7 +2522,7 @@ function resolve(){
   drawPath();
   for(var r0=0;r0<ROWS;r0++) for(var c0=0;c0<COLS;c0++) if(grid[r0][c0]) grid[r0][c0].el.classList.remove('dim');
 
-  return wait(n*STEP+230).then(function(){
+  return wait(n*STEP+230).then(function(){ return ldCutIf('atk'); }).then(function(){
     var defused=list.filter(function(g){ return g.bomb; }).length;
     list.forEach(function(g){ grid[g.r][g.c]=null; g.el.remove(); });
     thawNext(list);
@@ -2387,14 +2551,14 @@ function resolve(){
     S.best=Math.max(S.best,n);
     if(n>=TH()&&S.stock<1) S.stock=1;
     S.charge=Math.min(MAXCH,S.charge+chGain(n)+koCh);
-    var wasFever=S.fever>0, sealed=S.seal>0;
+    var wasFever=S.fever>0, sealed=S.seal>0, ldIn=null;
     if(wasFever) S.fever--;
     if(sealed){ S.seal--; if(n>=18){ S.c18++; flash($('banner'),'😱 フィーバー封印'); setTimeout(function(){ oneMsg('bomb','恐れでフィーバーできない…（あと'+S.seal+'手）',1500); },300); } }
     else if(n>=18){
       // another 18 chain while fever is running only raises the level (max 3); the moves left stay as they are.
       // an 18 on fever's last move (or outside fever) starts a fresh 4-move fever at Lv1
       S.c18++;
-      if(wasFever&&S.fever>0) S.flv=Math.min(3,(S.flv||1)+1); else { S.flv=1; S.fever=4; }
+      if(wasFever&&S.fever>0) S.flv=Math.min(3,(S.flv||1)+1); else { S.flv=1; S.fever=S.leader==='atk'?FEVER_ATK:FEVER_N; ldIn=leaderOf(S.leader); }
       var ff=$('fxflash'); ff.classList.remove('go'); void ff.offsetWidth; ff.classList.add('go');
       feverSfx(S.flv);
       flash($('banner'),S.flv>=3?'MAX FEVER':S.flv===2?'FEVER ×2.5':'18 CHAIN');
@@ -2413,7 +2577,7 @@ function resolve(){
     fall();
     syncLock();
     hud();
-    return wait(330);
+    return ldIn?wait(250).then(function(){ return leaderEnter(ldIn); }):wait(330);
   }).then(function(){
     ensureMoves();
     if(!alive().length) return trGap().then(advance);
@@ -2583,13 +2747,56 @@ function startStage(n,bk){
   if(!tr) trSeen(1);
   PAL=d.pal; NC=PAL.length;
   S={stage:n,nc:d.nc,pal:d.pal,waves:d.waves,wave:0,enemies:d.waves[0],target:0,hits:0,whits:d.waves.map(function(){return 0}),
-     used:0,fever:0,flv:0,best:0,c18:0,charge:7,stock:0,bar:0,seal:0,over:null,bk:bk||0,tr:tr?1:0};
+     used:0,fever:0,flv:0,best:0,c18:0,charge:7,stock:0,bar:0,seal:0,over:null,bk:bk||0,tr:tr?1:0,leader:tr?'':leadPref()};
   setMarks();
   chain=[]; dragging=false; skill=null; pick=null; grp=null; busy=false;
   build(null); newQueue(null); buildEnemies(); hud(); refresh();
-  if(tr) trEnter();
-  if(bk){ flash($('banner'),S.enemies[0].bname); bossIntro(); if(S.enemies[0].heart) heartStart(); }
+  if(tr){ leadShow(false); trEnter(); return; }
+  var intro=function(){ if(bk){ flash($('banner'),S.enemies[0].bname); bossIntro(); if(S.enemies[0].heart) heartStart(); } };
+  if(leaderOf(S.leader)) intro(); else leadShow(true,intro);   // the first time only; after that the last leader goes on (change it from the face button)
 }
+/* leader screen. Opened at a stage's start the first time (no leader yet), or from the face button.
+   From the face button a change counts at once only before the stage's first move; later it is kept for the next stage */
+var choosing=false, leadThen=null, leadTab='';
+function leadFree(){ return !S.leader||(S.wave===0&&S.used===0&&!S.over); }
+function leadShow(on,then){
+  choosing=on; leadThen=on?then||null:null; $('lead').classList.toggle('show',on);
+  if(!on) return;
+  $('lead').classList.toggle('view',!!S.leader);
+  leadTab=leadPref()||S.leader||LEADERS[0].k;
+  leadDraw();
+}
+function leadDraw(){
+  var l=leaderOf(leadTab), a=LEADER_ART[l.id]||{}, cur=S.leader, next=leadPref();
+  $('lead').style.setProperty('--lc',l.col);
+  $('leadT').innerHTML=LEADERS.map(function(x){ return '<button class="tb'+(x.k===leadTab?' on':'')+(x.k===cur?' cur':'')+'" type="button" data-tab="'+x.k+'" style="--lc:'+x.col+'"><span class="ic">'+x.ic+'</span><b>'+x.name+'</b></button>'; }).join('');
+  var f=$('leadF');
+  f.innerHTML=a.body?'<img src="'+a.body+'" alt="">':'<div class="sil">'+LD_SIL+'<span class="fc">'+l.ic+'</span></div>';
+  var fc=f.querySelector('.fc'); if(fc) fc.style.fontSize=Math.round(f.clientHeight*.2)+'px';
+  $('leadI').innerHTML='<span class="role"></span><span class="nm"></span><span class="say"></span><p class="prof"></p>'
+    +'<div class="sk"><small>フィーバー中だけ はたらく</small><em></em><span class="t"></span></div>';
+  var I=$('leadI');
+  I.querySelector('.role').textContent=l.role; I.querySelector('.nm').textContent=l.name; I.querySelector('.say').textContent='「'+l.say+'」';
+  I.querySelector('.prof').textContent=l.prof; I.querySelector('em').textContent=l.move; I.querySelector('.t').textContent=l.t;
+  var go=$('leadGo');
+  if(leadFree()){ go.textContent=l.name+'で いく！'; go.className='go'; }
+  else if(l.k===cur&&next===cur){ go.textContent='とじる'; go.className='go next'; }
+  else if(l.k===next){ go.textContent='つぎのステージから '+l.name+'（とじる）'; go.className='go next'; }
+  else { go.textContent='つぎのステージから '+l.name+' にする'; go.className='go next'; }
+}
+$('leadT').addEventListener('click',function(e){
+  var b=e.target.closest('[data-tab]'); if(!b) return;
+  audio(); leadTab=b.getAttribute('data-tab'); tone(4,true); leadDraw();
+});
+$('leadGo').addEventListener('click',function(){
+  if(!choosing) return; audio();
+  leadPref(leadTab);
+  if(leadFree()) S.leader=leadTab;
+  var then=leadThen; leadShow(false); tone(6); setTimeout(function(){tone(10)},70);
+  hud(); refresh(); if(then) then();
+});
+$('leadX').addEventListener('click',function(){ audio(); leadShow(false); hud(); refresh(); });
+$('ldrB').addEventListener('click',function(){ audio(); if(busy||dragging||choosing||S.tr) return; skill=null; pick=null; grp=null; leadShow(true); refresh(); });
 var lastStage=1;   // the normal stage to go back to when leaving boss mode
 function goStage(d){
   if(S.bk){ var k=S.bk+d; if(k>=1&&k<=BOSS_ORDER.length) startStage(0,k); }
@@ -2623,7 +2830,7 @@ function start(d){
     // older saves could leave out the boss color or its weakness: put them back on the board
     S.waves[S.waves.length-1].forEach(function(e){ if(e.boss) [e.color,WEAK[e.color]].forEach(function(c){ if(S.pal.indexOf(c)<0) S.pal.push(c); }); });
     S.waves.forEach(function(l){ l.forEach(function(e){ if(e.boss&&!e.cyc){ var hp=e.hp, cd=e.cd; giveBoss(e,S.stage,S.bk?BOSS_ORDER[S.bk-1]:null); e.cd=Math.min(cd,e.cd); e.hp=hp; } }); });
-    S.nc=S.pal.length; PAL=S.pal; NC=PAL.length; S.enemies=S.waves[S.wave]; if(typeof S.flv!=='number') S.flv=S.fever>0?1:0; setMarks();
+    S.nc=S.pal.length; PAL=S.pal; NC=PAL.length; S.enemies=S.waves[S.wave]; if(typeof S.leader!=='string') S.leader=S.tr?'':leadPref(); if(typeof S.flv!=='number') S.flv=S.fever>0?1:0; setMarks();
     build(d.cells);
     (d.bombs||[]).forEach(function(b){ var g=grid[b[0]]&&grid[b[0]][b[1]]; if(g&&g.color!==RAINBOW){ g.bomb=b[2]; g.bcol=b[3]; g.nod=!!b[4]; drawBomb(g); } });
     (d.frz||[]).forEach(function(f){ var g=grid[f[0]]&&grid[f[0]][f[1]]; if(g){ g.frz=f[2]; drawFrz(g); } });
