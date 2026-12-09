@@ -310,7 +310,7 @@ body.f3 #lid::before{animation-duration:1.1s}
 /* slide skills: the picked line glows, two arrows beside the picked gem choose the way */
 .gem.line .in{filter:drop-shadow(0 0 5px rgba(255,255,255,.55))}
 #arrows{position:absolute;inset:0;z-index:4;pointer-events:none}
-/* heart stamp (こころのとびら): glowing cells + a dotted one-stroke guide; any colors link along it */
+/* heart stamp (こころのとびら): glowing cells + a dotted one-stroke guide; only the usual same-colour / rainbow links count */
 #stamp{position:absolute;inset:0;z-index:1;pointer-events:none;display:none}
 #stamp.on{display:block}
 #stamp .sc{position:absolute;width:var(--cell);height:var(--cell);border-radius:22%;
@@ -1370,7 +1370,7 @@ function showBossInfo(e){
   h+='</ol>';
   if(n>1) h+='<div class="loop">↻ 最後まで行ったら最初にもどる</div>';
   h+='<div class="sub" style="margin:6px 0 0">同じ手に爆発した爆弾は、何個でもまとめて被弾1。爆弾はその色のバリアで防げる。</div>';
-  if(e.heart) h+='<div class="note">💗 ハートの枠をひと筆でなぞると、こころがひらいて3手のあいだダメージが通る（それまでダメージ1/4）。枠の上は色がちがってもつながる。</div>';
+  if(e.heart) h+='<div class="note">💗 ハートの枠をひと筆でなぞると、こころがひらいて3手のあいだダメージが通る（それまでダメージ1/4）。つながるのはふだんと同じ、おなじ色か虹ジェムだけ（いろかえ・虹ジェムで色をそろえよう）。</div>';
   h+='<button type="button" class="close">とじる</button>';
   $('bossinfoC').innerHTML=h; $('bossinfo').classList.add('show'); infoBoss=e;
 }
@@ -1589,7 +1589,8 @@ function drawPrev(){
 }
 
 /* ---------- rules ---------- */
-function match(a,b){if(a.frz||b.frz) return false; return a.color===RAINBOW||b.color===RAINBOW||a.color===b.color||(onStamp(a)&&onStamp(b))}
+// the heart frame links nothing by itself: gems on it follow the same rule as anywhere else
+function match(a,b){if(a.frz||b.frz) return false; return a.color===RAINBOW||b.color===RAINBOW||a.color===b.color}
 /* ---------- heart stamp ---------- */
 // one-stroke heart outline in a 5x5 box, in drawing order (starts at the dip between the two bumps)
 var HEART=[[1,2],[0,1],[1,0],[2,0],[3,1],[4,2],[3,3],[2,4],[1,4],[0,3]];
@@ -2572,7 +2573,7 @@ function trDemo(){
 /* ---------- stage flow ---------- */
 function heartStart(){
   newStamp();
-  setTimeout(function(){ oneMsg('rb','💗ハートの枠をひと筆でなぞろう（枠の上は色ちがいでもつながる）',2600); },700);
+  setTimeout(function(){ oneMsg('rb','💗ハートの枠をひと筆でなぞろう（いろかえ・虹ジェムで色をそろえよう）',2600); },700);
   setTimeout(function(){ if(heartBoss()&&!S.stamp.open) oneMsg('rb','なぞるまでダメージ1/4。なぞると3手のあいだ全部通る',2600); },3400);
 }
 function startStage(n,bk){
