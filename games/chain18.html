@@ -85,13 +85,17 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
    at --fyT of the stage's height. Only ever lifted: a face already higher up stays where it is */
 .en .bart{--bz:1.5;--bH:calc(min(100cqh * var(--bh,1.6),115cqw / .874) * var(--bz));--bT:min(2px,100cqh * var(--fyT,.4) - var(--bH) * var(--fy,0));
   position:absolute;top:var(--bT);left:0;right:0;margin:0 auto;display:block;height:var(--bH);width:auto;max-width:none;
+  /* fades out at the stage's bottom edge, so the gauge / HP / next gems stay readable over it (the mask runs from the picture's
+     own top, so the lift --bT is taken back out) */
+  -webkit-mask-image:linear-gradient(#000 calc(100cqh - 34px - var(--bT)),transparent calc(100cqh + 18px - var(--bT)));
+  mask-image:linear-gradient(#000 calc(100cqh - 34px - var(--bT)),transparent calc(100cqh + 18px - var(--bT)));
   transform-origin:50% 100%;animation:bob 3.4s ease-in-out infinite;pointer-events:none;
   filter:drop-shadow(0 0 2px #0d1b26) drop-shadow(0 4px 10px rgba(0,0,0,.55))}
 .en.soon .bart{animation:tremble .18s linear infinite}
 .en:has(.bart) .shadow{visibility:hidden}
 .en:has(.bart) .top{position:relative;z-index:1}
 .gauge,.prevwrap,.hintrow,.skills{position:relative}
-.nb img.bart{position:static;height:100%;animation:none;filter:none}
+.nb img.bart{position:static;height:100%;animation:none;filter:none;-webkit-mask-image:none;mask-image:none}
 .nb img{display:block;width:100%;height:100%;object-fit:contain}
 .en:nth-child(2) .blob svg{animation-delay:-.9s}.en:nth-child(3) .blob svg{animation-delay:-1.7s}
 .en:nth-child(4) .blob svg{animation-delay:-.4s}.en:nth-child(5) .blob svg{animation-delay:-2.1s}
@@ -602,9 +606,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   .segs i.on.rbg{box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 0 10px rgba(255,255,255,.7)}
   .count{transform-origin:50% 50%}
   .skills{grid-area:sk;gap:8px;min-height:0}
-  .en .bart{--bh:1.2;
-    -webkit-mask-image:linear-gradient(#000 calc(100cqh - 34px - var(--bT)),transparent calc(100cqh + 18px - var(--bT)));
-    mask-image:linear-gradient(#000 calc(100cqh - 34px - var(--bT)),transparent calc(100cqh + 18px - var(--bT)))}
+  .en .bart{--bh:1.2}
   .skills .hits{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:clamp(11px,calc(var(--sw) * .1),14px)}
   .skills .hits b{margin:0;font-size:clamp(24px,calc(var(--sw) * .24),34px)}
   .charge{flex-direction:column;align-items:stretch;text-align:center;gap:4px;font-size:clamp(10px,calc(var(--sw) * .09),13px)}
