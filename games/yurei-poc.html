@@ -11,7 +11,7 @@
   ・カメラ映像の明るさで「通常 → 照れ → ささやき」に切り替え
   ・急に暗くなると、びっくりして近づいてくる
   ・キャラをタップするとしゃべる（吹き出し＋音声）
-  ・パーティー：2人があなたの左右（真横）にいて、見てもらえない方が「こっちだよ」と呼ぶ
+  ・パーティー：男の子2人があなたの左右（真横）にいて、見てもらえない方が「こっちだよ」と呼ぶ
   ・スマホを天井に向ける（仰向けで顔の上に構える）と、上から逆さまにのぞき込んでくる
 
   ■ 自分の絵に差し替えるとき
@@ -185,11 +185,11 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   <div>
     <h1>この部屋、だれかいる…？</h1>
     <div id="stepChara">
-      <p>背面カメラと傾きセンサーを使います。スマホを縦に持って、会いたいゆうれいを選んでください（「パーティー」はふたりがあなたの左右に）。部屋の電気を暗くすると、様子が変わります。</p>
+      <p>背面カメラと傾きセンサーを使います。スマホを縦に持って、会いたいゆうれいを選んでください（「パーティー」は男の子ふたりがあなたの左右に）。部屋の電気を暗くすると、様子が変わります。</p>
       <div class="goRow">
         <button class="go pick" data-chara="girl" aria-label="女の子のゆうれいをえらぶ"><span class="sym">♀</span>おんなのこ</button>
         <button class="go pick" data-chara="boy" aria-label="男の子のゆうれいをえらぶ"><span class="sym">♂</span>おとこのこ</button>
-        <button class="go pick" data-chara="party" aria-label="ふたりのゆうれいをえらぶ（パーティー）"><span class="sym">👥</span>パーティー</button>
+        <button class="go pick" data-chara="party" aria-label="男の子ふたりのゆうれいをえらぶ（パーティー）"><span class="sym">👥</span>パーティー</button>
       </div>
     </div>
     <div id="stepName">
@@ -320,6 +320,22 @@ const CHARAS = {
     },
   },
 };
+// 男の子（ふたりめ）：いまはパーティー専用。絵だけ別で、セリフ・声・呼び名の録音はひとりめ（boy）のものを借りる
+// びっくりの絵はまだ無い（急に暗くなっても顔は変わらない）
+CHARAS.boy2 = Object.assign({}, CHARAS.boy, {
+  images: {
+    normal:  { open: 'img/yurei-boy2/normal.webp', blink: '' },  // 通常：笑顔
+    blush:   { open: 'img/yurei-boy2/shy.webp',    blink: '' },  // 照れ：首に手をやって目をそらす
+    whisper: { open: 'img/yurei-boy2/think.webp',  blink: '' },  // ささやき：あごに手をあてて にやり
+    surprise:{ open: '' },
+    lie:     'img/yurei-boy2/lie.webp',                      // 寝そべり：ほおづえをついて こっちを見る
+    peek:    'img/yurei-boy2/peek.webp',                     // 天井に向けたとき：上から両手をついて のぞき込む（専用の絵なので逆さまにしない）
+  },
+  aspect: '470/720', lieAspect: '1400/967', peekAspect: '1500/1125',
+  lieFocus: { x: .38, y: .44, h: .55 },                     // 顔〜胸元が映るように
+  peekFocus: { x: .47, y: .30, h: .6 },                     // 顔のアップの絵なので、立ち絵より小さめに
+  nameKey: 'boy',                                            // 呼び名の録音は boy のフォルダのものを使う
+});
 const CONFIG = {
   fovDeg: 60,          // カメラの横の画角（度）。キャラが部屋に貼り付いて見えるよう調整
   hideDeg: 15,         // 起動時、左右どちらか（ランダム）の「画面からちょうど外れる位置」から、さらにこの角度外側に隠れて始まる
@@ -401,8 +417,10 @@ const svgURL = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
 /* ================= キャラ（1人ずつ部品を作る。パーティーでは2人） ================= */
 const STATES = ['normal', 'blush', 'whisper'];
 const $ = id => document.getElementById(id);
-const LABEL = { girl: '女の子のゆうれい', boy: '男の子のゆうれい' };
+const LABEL = { girl: '女の子のゆうれい', boy: '男の子のゆうれい', boy2: '男の子のゆうれい（ふたりめ）' };
 let chars = [], party = false;
+// パーティーの顔ぶれと呼び名（いまは固定：男の子2人が「まさみ」と呼ぶ。呼び名えらびの画面は出さない）
+const PARTY = { keys: ['boy', 'boy2'], names: { boy: { name: 'まさみ', id: 'masami' } } };
 // P：キャラ1人分。offYaw＝部屋のどの方向にいるか（度、正面が0）、home＝配置初期化で戻る方向
 function makeChara(key, idx) {
   const C = CHARAS[key] || CHARAS.girl;
@@ -418,7 +436,7 @@ function makeChara(key, idx) {
   $('peekStage').append(peek, peekBubble);
   const q = s => el.querySelector(s);
   const P = {
-    key, C, idx, lines: C.lines, files: C.voiceFiles || {}, el, hint,
+    key, nameKey: C.nameKey || key, C, idx, lines: C.lines, files: C.voiceFiles || {}, el, hint,
     chara: q('.chara'), lie: q('.lie'), bubble: q('.bubble'), jolt: q('.jolt'), peek, peekBubble, peekImg: peek.querySelector('img'),
     imgs: {}, srcs: {}, surpriseImg: null, surpriseTimer: 0, talkTimer: 0, lastTalk: 0, lastSaid: '',
     home: 0, offYaw: 0, slideTo: null, intro: null, introTimers: [], calls: 0, lastCall: 0, seenAt: 0, onScreen: false,
@@ -552,20 +570,20 @@ function speakTTS(P, text) {
 // パーティーでは呼び名をキャラごとに選ぶ
 const NAME_DIR = 'img/yurei-names/';
 const NAME_CHANCE = { found: 1, tap: 0.35, lie: 0.5 };  // その場面で名前つきセリフを使う確率
-// picks：{ girl: {name,id}, boy: {name,id} }（キャラごとに選んだ呼び名）
+// picks：{ girl: {name,id}, boy: {name,id} }（キャラごとに選んだ呼び名。P.nameKey で引く）
 async function loadNameVoices(picks) {
-  for (const P of chars) { P.nameVoices = {}; P.playerName = (picks[P.key] && picks[P.key].name) || ''; }
-  const show = voiced => { $('vName').textContent = chars.map(P => P.playerName ? P.playerName + (voiced[P.key] ? '（声あり）' : '') : '（なし）').join(' / '); };
+  for (const P of chars) { P.nameVoices = {}; P.playerName = (picks[P.nameKey] && picks[P.nameKey].name) || ''; }
+  const show = voiced => { $('vName').textContent = chars.map(P => P.playerName ? P.playerName + (voiced[P.nameKey] ? '（声あり）' : '') : '（なし）').join(' / '); };
   show({});
   try {
     const list = await (await fetch(NAME_DIR + 'names.json', { cache: 'no-cache' })).json();
     const voiced = {};
     for (const P of chars) {
-      const pick = picks[P.key]; if (!pick) continue;
-      const kinds = (list[P.key] && list[P.key][pick.id]) || {};
+      const pick = picks[P.nameKey]; if (!pick) continue;
+      const kinds = (list[P.nameKey] && list[P.nameKey][pick.id]) || {};
       for (const k in kinds) {
-        P.nameVoices[k] = Array.from({ length: kinds[k] }, (_, i) => NAME_DIR + P.key + '/' + pick.id + '-' + k + '-' + (i + 1) + '.mp3');
-        preload(P.nameVoices[k]); voiced[P.key] = true;
+        P.nameVoices[k] = Array.from({ length: kinds[k] }, (_, i) => NAME_DIR + P.nameKey + '/' + pick.id + '-' + k + '-' + (i + 1) + '.mp3');
+        preload(P.nameVoices[k]); voiced[P.nameKey] = true;
       }
     }
     show(voiced);
@@ -922,6 +940,7 @@ function selectName(key, n, list) {
 }
 document.querySelectorAll('.pick').forEach(btn => btn.addEventListener('click', () => {
   pickedChara = btn.dataset.chara; pickedNames = {};
+  if (pickedChara === 'party') { pickedNames = PARTY.names; begin('party'); return; }   // 顔ぶれも呼び名も固定なので、すぐ始める
   const keys = pickedChara === 'party' ? ['girl', 'boy'] : [pickedChara], box = $('nameBox');
   box.textContent = '';
   for (const key of keys) {
@@ -948,7 +967,7 @@ let begun = false;
 async function begin(key) {
   if (begun) return; begun = true;                // 2回押し防止
   party = key === 'party';
-  chars = (party ? ['girl', 'boy'] : [CHARAS[key] ? key : 'girl']).map(makeChara);
+  chars = (party ? PARTY.keys : [CHARAS[key] ? key : 'girl']).map(makeChara);
   document.body.dataset.chara = key;
   setState(state);
   // iPhone：ジャイロの許可と音声の準備は、タップ直後（await の前）に行う
