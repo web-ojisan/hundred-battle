@@ -11,7 +11,7 @@
   ・カメラ映像の明るさで「通常 → 照れ → ささやき」に切り替え
   ・急に暗くなると、びっくりして近づいてくる
   ・キャラをタップするとしゃべる（吹き出し＋音声）
-  ・パーティー：2人があなたの左右（真横）にいて、見てもらえない方が「こっちだよ」と呼ぶ
+  ・パーティー：男の子2人があなたの左右（真横）にいて、見てもらえない方が「こっちだよ」と呼ぶ
   ・スマホを天井に向ける（仰向けで顔の上に構える）と、上から逆さまにのぞき込んでくる
 
   ■ 自分の絵に差し替えるとき
@@ -185,11 +185,11 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
   <div>
     <h1>この部屋、だれかいる…？</h1>
     <div id="stepChara">
-      <p>背面カメラと傾きセンサーを使います。スマホを縦に持って、会いたいゆうれいを選んでください（「パーティー」はふたりがあなたの左右に）。部屋の電気を暗くすると、様子が変わります。</p>
+      <p>背面カメラと傾きセンサーを使います。スマホを縦に持って、会いたいゆうれいを選んでください（「パーティー」は男の子ふたりがあなたの左右に）。部屋の電気を暗くすると、様子が変わります。</p>
       <div class="goRow">
         <button class="go pick" data-chara="girl" aria-label="女の子のゆうれいをえらぶ"><span class="sym">♀</span>おんなのこ</button>
         <button class="go pick" data-chara="boy" aria-label="男の子のゆうれいをえらぶ"><span class="sym">♂</span>おとこのこ</button>
-        <button class="go pick" data-chara="party" aria-label="ふたりのゆうれいをえらぶ（パーティー）"><span class="sym">👥</span>パーティー</button>
+        <button class="go pick" data-chara="party" aria-label="男の子ふたりのゆうれいをえらぶ（パーティー）"><span class="sym">👥</span>パーティー</button>
       </div>
     </div>
     <div id="stepName">
@@ -403,6 +403,8 @@ const STATES = ['normal', 'blush', 'whisper'];
 const $ = id => document.getElementById(id);
 const LABEL = { girl: '女の子のゆうれい', boy: '男の子のゆうれい' };
 let chars = [], party = false;
+// パーティーの顔ぶれと呼び名（いまは固定：男の子2人が「まさみ」と呼ぶ。呼び名えらびの画面は出さない）
+const PARTY = { keys: ['boy', 'boy'], names: { boy: { name: 'まさみ', id: 'masami' } } };
 // P：キャラ1人分。offYaw＝部屋のどの方向にいるか（度、正面が0）、home＝配置初期化で戻る方向
 function makeChara(key, idx) {
   const C = CHARAS[key] || CHARAS.girl;
@@ -922,6 +924,7 @@ function selectName(key, n, list) {
 }
 document.querySelectorAll('.pick').forEach(btn => btn.addEventListener('click', () => {
   pickedChara = btn.dataset.chara; pickedNames = {};
+  if (pickedChara === 'party') { pickedNames = PARTY.names; begin('party'); return; }   // 顔ぶれも呼び名も固定なので、すぐ始める
   const keys = pickedChara === 'party' ? ['girl', 'boy'] : [pickedChara], box = $('nameBox');
   box.textContent = '';
   for (const key of keys) {
@@ -948,7 +951,7 @@ let begun = false;
 async function begin(key) {
   if (begun) return; begun = true;                // 2回押し防止
   party = key === 'party';
-  chars = (party ? ['girl', 'boy'] : [CHARAS[key] ? key : 'girl']).map(makeChara);
+  chars = (party ? PARTY.keys : [CHARAS[key] ? key : 'girl']).map(makeChara);
   document.body.dataset.chara = key;
   setState(state);
   // iPhone：ジャイロの許可と音声の準備は、タップ直後（await の前）に行う
