@@ -448,7 +448,7 @@ function makeChara(key, idx) {
     key, nameKey: C.nameKey || key, C, idx, lines: C.lines, files: C.voiceFiles || {}, el, hint,
     chara: q('.chara'), lie: q('.lie'), bubble: q('.bubble'), jolt: q('.jolt'), peek, peekBubble, peekImg: peek.querySelector('img'),
     imgs: {}, srcs: {}, surpriseImg: null, surpriseTimer: 0, talkTimer: 0, lastTalk: 0, lastSaid: '',
-    home: 0, offYaw: 0, slideTo: null, intro: null, introTimers: [], calls: 0, lastCall: 0, seenAt: 0, onScreen: false,
+    home: 0, offYaw: 0, slideTo: null, intro: null, introTimers: [], calls: 0, lastCall: 0, seenAt: 0, onScreen: false, lastSeen: 0,
     pan: 0, src: null, panNode: null, voiceTok: null, nameVoices: {},
   };
   P.chara.style.aspectRatio = C.aspect; P.lie.style.aspectRatio = C.lieAspect;
@@ -695,8 +695,8 @@ function layoutPeek() {
   const d = (((peekAngle - screenAngle()) % 360) + 360) % 360, side = d === 90 || d === 270;
   const W = side ? innerHeight : innerWidth, H = side ? innerWidth : innerHeight, st = $('peekStage');
   st.style.width = W + 'px'; st.style.height = H + 'px'; st.style.setProperty('--rot', d + 'deg');
-  const n = chars.length, big = Math.max(W, H);    // 絵の大きさは縦でも横でも同じにする
-  chars.forEach((P, i) => {
+  const n = peekWho.length, big = Math.max(W, H);  // 絵の大きさは縦でも横でも同じにする
+  peekWho.forEach((P, i) => {
     const F = P.C.peekFocus || { x: .5, y: .2, h: 1 }, h = F.h * (n > 1 ? .62 : 1) * big;   // ふたりのときは小さめにして、顔が両方見えるように
     // 立ち絵を逆さまにすると、顔の中心は左右も上下も反対側 (1 - x, 1 - y) に来る。そこが画面の 40% の高さに来るように下げる
     const flip = !P.C.images.peek, faceY = flip ? 1 - F.y : F.y;
@@ -707,6 +707,11 @@ function layoutPeek() {
     P.peekBubble.style.bottom = (n > 1 ? .24 - i * .10 : .16) * H + 'px';   // 吹き出しは中央に、ふたりなら上下にずらして重ねない
   });
 }
+// のぞき込むキャラ：最後に画面に入っていた1人（だれも見ていなければ1人め）
+let peekWho = [];
+function lastSeenChara() {
+  return chars.reduce((a, P) => (P.lastSeen > a.lastSeen ? P : a), chars[0]);
+}
 function setPeek(on) {
   peeking = on;
   peekTimers.forEach(clearTimeout); peekTimers = [];
@@ -714,19 +719,20 @@ function setPeek(on) {
   if (on) {
     if (!document.body.classList.contains('peeking')) peekAngle = screenAngle();   // 引っ込む途中に戻ってきたときは、前の向きのまま
     document.body.classList.add('peeking');
+    peekWho = chars.length ? [lastSeenChara()] : [];
     layoutPeek();
-    for (const P of chars) { endIntro(P); P.bubble.classList.remove('show'); stopVoice(P); showFace(P, state); }
-    chars.forEach((P, i) => {
+    for (const P of chars) {
+      endIntro(P); P.bubble.classList.remove('show'); stopVoice(P); showFace(P, state);
+      if (!peekWho.includes(P)) { P.peek.classList.remove('show'); P.peekBubble.classList.remove('show'); }
+    }
+    peekWho.forEach((P, i) => {
       peekTimers.push(setTimeout(() => P.peek.classList.add('show'), 300 + i * 700));
       peekTimers.push(setTimeout(() => say(P, 'peek'), 1400 + i * 1700));
     });
   } else {
     peekQuietUntil = performance.now() + CONFIG.peekQuietMs;
     orientSince = 0;
-    // 1人だけ、ひとこと言ってから戻る（録音があるキャラを優先。いなければ1人め）
-    const voiced = chars.filter(P => (P.files.peek_end || []).length);
-    const ender = voiced.length ? voiced[Math.random() * voiced.length | 0] : chars[0];
-    if (ender) say(ender, 'peek_end');
+    if (peekWho[0]) say(peekWho[0], 'peek_end');     // のぞき込んでいたキャラが、ひとこと言ってから戻る
     peekTimers.push(setTimeout(() => {               // 上に引っ込んでから、いつもの立ち位置に戻る
       for (const P of chars) P.peek.classList.remove('show');
     }, 1300));
@@ -837,6 +843,7 @@ function frame() {
     const cx = innerWidth / 2 + x, cy = innerHeight * 0.52 + y, m = 60;
     const off = cx < -m || cx > innerWidth + m || cy < -m || cy > innerHeight + m;
     P.onScreen = cx > innerWidth * .12 && cx < innerWidth * .88 && cy > 0 && cy < innerHeight;
+    if (P.onScreen && !peeking) P.lastSeen = now;   // 天井に向けたとき、最後に画面に入っていたキャラだけが のぞき込む
     // 見つけてもらえたか（キャラの中心が画面の内側に入ったら）
     if (P.intro && P.onScreen) {
       const wasCalled = P.intro === 'called'; endIntro(P);
