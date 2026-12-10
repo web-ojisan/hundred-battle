@@ -336,7 +336,13 @@ CHARAS.boy2 = Object.assign({}, CHARAS.boy, {
   lieFocus: { x: .38, y: .44, h: .55 },                     // 顔〜胸元が映るように
   peekFocus: { x: .47, y: .30, h: .6 },                     // 顔のアップの絵なので、立ち絵より小さめに
   lines: Object.assign({}, CHARAS.boy.lines, {
+    peek:     ['…顔、近いって？…お前が上向いたんだろ'],      // 天井に向けたとき（録音あり）
+    peek_end: ['…なんだ、もう終わりか？意外とあっけないな'],  // のぞき込みから戻るとき（録音あり）
     name_tap: ['ふっ…〇〇。'],                             // タップ：くすっと笑って名前を呼ぶ（録音あり）
+  }),
+  voiceFiles: Object.assign({}, CHARAS.boy.voiceFiles, {
+    peek:     ['img/yurei-boy2/voice/peek-1.mp3'],
+    peek_end: ['img/yurei-boy2/voice/peek_end-1.mp3'],
   }),
 });
 const CONFIG = {
@@ -717,7 +723,10 @@ function setPeek(on) {
   } else {
     peekQuietUntil = performance.now() + CONFIG.peekQuietMs;
     orientSince = 0;
-    if (chars[0]) say(chars[0], 'peek_end');          // 1人だけ、ひとこと言ってから戻る
+    // 1人だけ、ひとこと言ってから戻る（録音があるキャラを優先。いなければ1人め）
+    const voiced = chars.filter(P => (P.files.peek_end || []).length);
+    const ender = voiced.length ? voiced[Math.random() * voiced.length | 0] : chars[0];
+    if (ender) say(ender, 'peek_end');
     peekTimers.push(setTimeout(() => {               // 上に引っ込んでから、いつもの立ち位置に戻る
       for (const P of chars) P.peek.classList.remove('show');
     }, 1300));
