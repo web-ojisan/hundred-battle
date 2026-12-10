@@ -321,17 +321,18 @@ const CHARAS = {
   },
 };
 // 男の子（ふたりめ）：いまはパーティー専用。絵だけ別で、セリフ・声・呼び名の録音はひとりめ（boy）のものを借りる
-// 寝そべり・びっくりの絵はまだ無い（パーティーでは、全員に寝そべりの絵がそろうまで横向きでも立ち絵のまま）
+// びっくりの絵はまだ無い（急に暗くなっても顔は変わらない）
 CHARAS.boy2 = Object.assign({}, CHARAS.boy, {
   images: {
     normal:  { open: 'img/yurei-boy2/normal.webp', blink: '' },  // 通常：笑顔
     blush:   { open: 'img/yurei-boy2/shy.webp',    blink: '' },  // 照れ：首に手をやって目をそらす
     whisper: { open: 'img/yurei-boy2/think.webp',  blink: '' },  // ささやき：あごに手をあてて にやり
     surprise:{ open: '' },
-    lie:     '',
+    lie:     'img/yurei-boy2/lie.webp',                      // 寝そべり：ほおづえをついて こっちを見る
     peek:    '',
   },
-  aspect: '470/720',
+  aspect: '470/720', lieAspect: '1400/967',
+  lieFocus: { x: .38, y: .44, h: .55 },                     // 顔〜胸元が映るように
   peekFocus: { x: .42, y: .16, h: 1.0 },
   nameKey: 'boy',                                            // 呼び名の録音は boy のフォルダのものを使う
 });
