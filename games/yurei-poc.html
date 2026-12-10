@@ -329,11 +329,11 @@ CHARAS.boy2 = Object.assign({}, CHARAS.boy, {
     whisper: { open: 'img/yurei-boy2/think.webp',  blink: '' },  // ささやき：あごに手をあてて にやり
     surprise:{ open: '' },
     lie:     'img/yurei-boy2/lie.webp',                      // 寝そべり：ほおづえをついて こっちを見る
-    peek:    '',
+    peek:    'img/yurei-boy2/peek.webp',                     // 天井に向けたとき：上から両手をついて のぞき込む（専用の絵なので逆さまにしない）
   },
-  aspect: '470/720', lieAspect: '1400/967',
+  aspect: '470/720', lieAspect: '1400/967', peekAspect: '1500/1125',
   lieFocus: { x: .38, y: .44, h: .55 },                     // 顔〜胸元が映るように
-  peekFocus: { x: .42, y: .16, h: 1.0 },
+  peekFocus: { x: .47, y: .30, h: .6 },                     // 顔のアップの絵なので、立ち絵より小さめに
   nameKey: 'boy',                                            // 呼び名の録音は boy のフォルダのものを使う
 });
 const CONFIG = {
