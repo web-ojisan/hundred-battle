@@ -81,14 +81,21 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .en.boss .blob svg{animation-duration:3.4s}
 /* a boss drawn as a picture (BOSS_ART.body): a tall rectangle hung from the top of its box, running out past the stage's
    bottom edge so it sinks behind the gauge, the next gems and the board (they're positioned later, so they paint over it) */
-.en .bart{position:absolute;top:2px;left:0;right:0;margin:0 auto;display:block;height:min(100cqh * var(--bh,1.6),115cqw / .874);width:auto;max-width:none;
+/* --bz enlarges it (feet run off the bottom); --fy (BOSS_ART.face: the face's height in the picture, 0-1) lifts it so the face lands
+   at --fyT of the stage's height. Only ever lifted: a face already higher up stays where it is */
+.en .bart{--bz:1.5;--bH:calc(min(100cqh * var(--bh,1.6),115cqw / .874) * var(--bz));--bT:min(2px,100cqh * var(--fyT,.4) - var(--bH) * var(--fy,0));
+  position:absolute;top:var(--bT);left:0;right:0;margin:0 auto;display:block;height:var(--bH);width:auto;max-width:none;
+  /* fades out at the stage's bottom edge, so the gauge / HP / next gems stay readable over it (the mask runs from the picture's
+     own top, so the lift --bT is taken back out) */
+  -webkit-mask-image:linear-gradient(#000 calc(100cqh - 34px - var(--bT)),transparent calc(100cqh + 18px - var(--bT)));
+  mask-image:linear-gradient(#000 calc(100cqh - 34px - var(--bT)),transparent calc(100cqh + 18px - var(--bT)));
   transform-origin:50% 100%;animation:bob 3.4s ease-in-out infinite;pointer-events:none;
   filter:drop-shadow(0 0 2px #0d1b26) drop-shadow(0 4px 10px rgba(0,0,0,.55))}
 .en.soon .bart{animation:tremble .18s linear infinite}
 .en:has(.bart) .shadow{visibility:hidden}
 .en:has(.bart) .top{position:relative;z-index:1}
 .gauge,.prevwrap,.hintrow,.skills{position:relative}
-.nb img.bart{position:static;height:100%;animation:none;filter:none}
+.nb img.bart{position:static;height:100%;animation:none;filter:none;-webkit-mask-image:none;mask-image:none}
 .nb img{display:block;width:100%;height:100%;object-fit:contain}
 .en:nth-child(2) .blob svg{animation-delay:-.9s}.en:nth-child(3) .blob svg{animation-delay:-1.7s}
 .en:nth-child(4) .blob svg{animation-delay:-.4s}.en:nth-child(5) .blob svg{animation-delay:-2.1s}
@@ -599,9 +606,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   .segs i.on.rbg{box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 0 10px rgba(255,255,255,.7)}
   .count{transform-origin:50% 50%}
   .skills{grid-area:sk;gap:8px;min-height:0}
-  .en .bart{--bh:1.2;
-    -webkit-mask-image:linear-gradient(#000 calc(100cqh - 34px),transparent calc(100cqh + 18px));
-    mask-image:linear-gradient(#000 calc(100cqh - 34px),transparent calc(100cqh + 18px))}
+  .en .bart{--bh:1.2}
   .skills .hits{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:clamp(11px,calc(var(--sw) * .1),14px)}
   .skills .hits b{margin:0;font-size:clamp(24px,calc(var(--sw) * .24),34px)}
   .charge{flex-direction:column;align-items:stretch;text-align:center;gap:4px;font-size:clamp(10px,calc(var(--sw) * .09),13px)}
@@ -1001,7 +1006,7 @@ var CHIEF='<svg viewBox="0 0 100 100"><g stroke="#0d1b26" stroke-width="3" strok
   +'<path d="M36 26l11 4M64 26l-11 4" fill="none" stroke="#fff" stroke-width="5"/></g>'
   +'<path d="M36 26l11 4M64 26l-11 4" fill="none" stroke="#e8eef2" stroke-width="3" stroke-linecap="round"/>'
   +'<circle cx="42" cy="34" r="2.6" fill="#0d1b26"/><circle cx="58" cy="34" r="2.6" fill="#0d1b26"/><path d="M45 43q5 3 10 0" fill="none" stroke="#0d1b26" stroke-width="2.5" stroke-linecap="round"/></svg>';
-function MON(e){ if(e.chief) return CHIEF; if(e.vil) return VILLAGER; if(isArt(e)) return '<img class="bart" src="'+BOSS_ART[e.kit].body+'" alt="">';
+function MON(e){ if(e.chief) return CHIEF; if(e.vil) return VILLAGER; if(isArt(e)) return '<img class="bart" src="'+BOSS_ART[e.kit].body+'" alt="" style="--fy:'+(BOSS_ART[e.kit].face||0)+'">';
   return e.boss?BOSS:'<svg viewBox="0 0 100 100"><image href="img/chain18/m'+e.color+'.webp" width="100" height="100"/></svg>'; }
 var ANG='<span class="ang"><svg viewBox="0 0 24 24"><g fill="none" stroke-linecap="round"><g stroke="#0d1b26" stroke-width="6"><path d="M9 2.5v3.5a3 3 0 0 1-3 3H2.5"/><path d="M15 2.5v3.5a3 3 0 0 0 3 3h3.5"/><path d="M9 21.5V18a3 3 0 0 0-3-3H2.5"/><path d="M15 21.5V18a3 3 0 0 1 3-3h3.5"/></g><g stroke="#ff4d5e" stroke-width="3.2"><path d="M9 2.5v3.5a3 3 0 0 1-3 3H2.5"/><path d="M15 2.5v3.5a3 3 0 0 0 3 3h3.5"/><path d="M9 21.5V18a3 3 0 0 0-3-3H2.5"/><path d="M15 21.5V18a3 3 0 0 1 3-3h3.5"/></g></g></svg></span>';
 var BOSS='<svg viewBox="0 0 100 100"><polygon points="24,26 12,0 40,16" fill="currentColor"/><polygon points="76,26 88,0 60,16" fill="currentColor"/>'+BODY+FACE+'</svg>';
@@ -1303,10 +1308,10 @@ var MOVE_FX={
 };
 /* ボスの絵（ある王だけ）: atk … 盤面に出る攻撃ポーズ（盤面いっぱいに出して、ふちはぼかす） */
 var BOSS_ART={
-  fire:{atk:'img/chain18/fire-atk.webp', body:'img/chain18/fire-boss.webp', eyes:'img/chain18/fire-eyes.webp'},
-  green:{atk:'img/chain18/green-atk.webp', body:'img/chain18/green-boss.webp', eyes:'img/chain18/green-eyes.webp'},
-  dark:{atk:'img/chain18/dark-atk.webp', body:'img/chain18/dark-boss.webp', eyes:'img/chain18/dark-eyes.webp'},
-  water:{atk:'img/chain18/water-atk.webp', body:'img/chain18/water-boss.webp', eyes:'img/chain18/water-eyes.webp'}
+  fire:{atk:'img/chain18/fire-atk.webp', body:'img/chain18/fire-boss.webp', eyes:'img/chain18/fire-eyes.webp', face:.40},
+  green:{atk:'img/chain18/green-atk.webp', body:'img/chain18/green-boss.webp', eyes:'img/chain18/green-eyes.webp', face:.15},
+  dark:{atk:'img/chain18/dark-atk.webp', body:'img/chain18/dark-boss.webp', eyes:'img/chain18/dark-eyes.webp', face:.13},
+  water:{atk:'img/chain18/water-atk.webp', body:'img/chain18/water-boss.webp', eyes:'img/chain18/water-eyes.webp', face:.30}
 };
 // load the pictures up front so the first attack doesn't pop in late
 Object.keys(BOSS_ART).forEach(function(k){ var a=BOSS_ART[k]; if(a.atk) (new Image()).src=a.atk; if(a.body) (new Image()).src=a.body; if(a.eyes) (new Image()).src=a.eyes; });
