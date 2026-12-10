@@ -320,7 +320,8 @@ const CHARAS = {
     },
   },
 };
-// 男の子（ふたりめ）：いまはパーティー専用。絵だけ別で、セリフ・声・呼び名の録音はひとりめ（boy）のものを借りる
+// 男の子（ふたりめ）：いまはパーティー専用。絵は別。セリフと声は、録音がそろうまで ひとりめ（boy）のものを借りる
+// 呼び名の録音は自分のもの（img/yurei-names/boy2/）。いまは タップで くすっと笑って名前を呼ぶ 1本だけ
 // びっくりの絵はまだ無い（急に暗くなっても顔は変わらない）
 CHARAS.boy2 = Object.assign({}, CHARAS.boy, {
   images: {
@@ -334,7 +335,9 @@ CHARAS.boy2 = Object.assign({}, CHARAS.boy, {
   aspect: '470/720', lieAspect: '1400/967', peekAspect: '1500/1125',
   lieFocus: { x: .38, y: .44, h: .55 },                     // 顔〜胸元が映るように
   peekFocus: { x: .47, y: .30, h: .6 },                     // 顔のアップの絵なので、立ち絵より小さめに
-  nameKey: 'boy',                                            // 呼び名の録音は boy のフォルダのものを使う
+  lines: Object.assign({}, CHARAS.boy.lines, {
+    name_tap: ['ふっ…〇〇。'],                             // タップ：くすっと笑って名前を呼ぶ（録音あり）
+  }),
 });
 const CONFIG = {
   fovDeg: 60,          // カメラの横の画角（度）。キャラが部屋に貼り付いて見えるよう調整
@@ -420,7 +423,7 @@ const $ = id => document.getElementById(id);
 const LABEL = { girl: '女の子のゆうれい', boy: '男の子のゆうれい', boy2: '男の子のゆうれい（ふたりめ）' };
 let chars = [], party = false;
 // パーティーの顔ぶれと呼び名（いまは固定：男の子2人が「まさみ」と呼ぶ。呼び名えらびの画面は出さない）
-const PARTY = { keys: ['boy', 'boy2'], names: { boy: { name: 'まさみ', id: 'masami' } } };
+const PARTY = { keys: ['boy', 'boy2'], names: { boy: { name: 'まさみ', id: 'masami' }, boy2: { name: 'まさみ', id: 'masami' } } };
 // P：キャラ1人分。offYaw＝部屋のどの方向にいるか（度、正面が0）、home＝配置初期化で戻る方向
 function makeChara(key, idx) {
   const C = CHARAS[key] || CHARAS.girl;
