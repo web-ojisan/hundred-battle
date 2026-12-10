@@ -3,7 +3,7 @@
 //
 // キャッシュの中身を変えたとき（画像やゲームの追加/更新）は、
 // CACHE_VERSION の値を書き換えてデプロイすること（古いキャッシュを破棄して新しいものに切り替わる）。
-const CACHE_VERSION = 'v222';
+const CACHE_VERSION = 'v223';
 const CACHE_NAME = `oyako-arcade-${CACHE_VERSION}`;
 const FONT_CACHE_NAME = 'oyako-arcade-fonts';
 
@@ -142,6 +142,8 @@ const PRECACHE_URLS = [
   './games/img/yurei-boy2/think.webp',
   './games/img/yurei-boy2/lie.webp',
   './games/img/yurei-boy2/peek.webp',
+  './games/img/yurei-boy2/voice/peek-1.mp3',
+  './games/img/yurei-boy2/voice/peek_end-1.mp3',
   './games/img/yurei-names/names.json',
   './games/img/yurei-names/girl/keisuke-tap-1.mp3',
   './games/img/yurei-names/girl/yousuke-tap-1.mp3',
