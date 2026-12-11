@@ -1571,13 +1571,10 @@ function shieldFx(blocked,gems){
   var d=Math.min(br.width,br.height)*1.02, R=d/2, still=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
   sh.style.width=sh.style.height=d+'px'; sh.style.left=(cx-R)+'px'; sh.style.top=(cy-R)+'px';
   sh.className=''; void sh.offsetWidth; sh.className='hit';
-  sfx(function(t){
-    osc(sfxGain,'sine',220,660,t,.12,.25); noise(sfxGain,t,.08,.3,'bandpass',3000);        // shield up
-    var h=t+.4;                                                                             // the hit and the bounce
-    osc(sfxGain,'sine',1320,880,h,.14,.4); osc(sfxGain,'triangle',660,1320,h+.03,.09,.35);
-    osc(sfxGain,'square',2640,1760,h,.03,.18); noise(sfxGain,h,.16,.2,'highpass',6000);
-    osc(sfxGain,'sine',520,1560,h+.12,.08,.3);
-  });
+  sfx(function(t){ osc(sfxGain,'sine',220,660,t,.06,.25); noise(sfxGain,t,.04,.3,'bandpass',3000); });   // shield up (soft)
+  // キンッ！ on each hit, the moment it lands on the shield (up to 3, each a little higher)
+  var kinN=0;
+  function kinAt(delay){ var k=kinN++; if(k<3) setTimeout(function(){ sfx(function(t){ kin(t,k); }); },delay); }
   function ring(x,y,delay){ setTimeout(function(){
     var rp=document.createElement('div'); rp.className='ripple'; rp.style.left=x+'px'; rp.style.top=y+'px'; document.body.appendChild(rp);
     setTimeout(function(){ rp.remove(); },600);
@@ -1595,8 +1592,8 @@ function shieldFx(blocked,gems){
     var er=el.getBoundingClientRect(), ex=er.left+er.width/2, ey=er.top+er.height/2;
     var dx=ex-cx, dy=ey-cy, len=Math.hypot(dx,dy)||1, hx=cx+dx/len*R, hy=cy+dy/len*R, delay=n*90;
     if(S.enemies[i].boss){
-      ring(hx,hy,delay+(still?135:250));
-      setTimeout(function(){ anim(i,'guard'); floatDmg(i,'はじいた！'); },delay+(still?280:450));
+      ring(hx,hy,delay+(still?135:250)); kinAt(delay+(still?135:250));
+      setTimeout(function(){ anim(i,'guard'); },delay+(still?280:450));
       return;
     }
     var col=S.enemies[i].color, shot=document.createElement('div');
@@ -1611,12 +1608,12 @@ function shieldFx(blocked,gems){
       {transform:'translate(0,0) scale(.4)',opacity:0}],
       {duration:still?300:880,delay:delay,easing:'cubic-bezier(.5,0,.9,.5)',fill:'both'});
     an.onfinish=function(){ shot.remove(); };
-    ring(hx,hy,delay+(still?135:400));
-    setTimeout(function(){ anim(i,'guard'); floatDmg(i,'はじいた！'); },delay+(still?280:800));
+    ring(hx,hy,delay+(still?135:400)); kinAt(delay+(still?135:400));
+    setTimeout(function(){ anim(i,'guard'); },delay+(still?280:800));
   });
   // bombs that went off under the barrier: a ring on each gem
   (gems||[]).forEach(function(g,n){
-    var r=g.el.getBoundingClientRect(); ring(r.left+r.width/2,r.top+r.height/2,380+n*60);
+    var r=g.el.getBoundingClientRect(); ring(r.left+r.width/2,r.top+r.height/2,380+n*60); kinAt(380+n*60);
   });
   setTimeout(function(){ document.body.classList.remove('jolt'); void document.body.offsetWidth; document.body.classList.add('jolt'); },400);
   setTimeout(function(){ document.body.classList.remove('jolt'); },760);
@@ -2225,6 +2222,14 @@ function noise(dest,t,vol,len,type,freq){
   env(g,t,vol,len); src.connect(f); f.connect(g); g.connect(dest);
   src.start(t); src.stop(t+len+.03); freeOnEnd([src],[f,g]);
 }
+/* キンッ！: a metal click, three bright inharmonic partials cut short, then a quick whoosh as the hit flies back off. k: 0-2, pitch step */
+function kin(t,k){
+  var m=[1,1.12,1.26][k]||1;
+  noise(sfxGain,t,.22,.025,'highpass',7000);
+  osc(sfxGain,'sine',2350*m,2250*m,t,.2,.22); osc(sfxGain,'sine',3760*m,0,t,.11,.16); osc(sfxGain,'sine',5520*m,0,t,.06,.1);
+  osc(sfxGain,'triangle',1175*m,0,t,.07,.12);
+  noise(sfxGain,t+.06,.13,.14,'bandpass',2200); osc(sfxGain,'sine',1400*m,500*m,t+.06,.04,.12);
+}
 function sfx(fn){
   var a=audio(); if(!a||a.state!=='running') return;
   try{ fn(a.currentTime); }catch(e){}
@@ -2648,7 +2653,7 @@ function enemyTurn(){
     if(S.hits>=MAXHITS){ S.over='lose'; S.fever=0; S.flv=0; }
   }
   hud();
-  // no message repeating what the effects just showed (shield, はじいた！, the hit counter, gems breaking, bombs with their counts);
+  // no message repeating what the effects just showed (shield + キンッ, the hit counter, gems breaking, bombs with their counts);
   // only a state that lasts and has no mark on screen yet still gets one
   if(total) $('hint').textContent=(boom.hit?'爆弾':'攻撃')+'を受けた（HP −'+total+'）';
   if(plant>=0&&mv==='fear') oneMsg('bomb','恐れで'+FEAR_TURNS+'手のあいだフィーバーできない！',1800);
