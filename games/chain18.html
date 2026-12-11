@@ -1263,37 +1263,65 @@ var BOSS_LINES={
            wave:['じゅんばんに どかーん だ','じかんさで ばくはつさせてやる'],
            erase:['いちばん ながい つながりを けずってやる','そのならび、もらった！'],
            rberase:['にじジェム、いただきまーす','にじの においが するぞ…'],
-           flood:['うみの そこより きたれ…\nすべてを のみこむ おおなみよ\nいまこそ だいちを あらいながせ！']},
+           flood:['うみの そこより きたれ…\nすべてを のみこむ おおなみよ\nいまこそ だいちを あらいながせ！'],
+           // lines that stay up while a state lasts (stateLine); {n} = moves left
+           frz:['こおった ジェムは なぞれないぞ\nとなりを けせば とけるがな'],
+           seal:['あと{n}手、フィーバーは させないぞ'],
+           heart:['ハートの わくを ひと筆で なぞれるかな？\nそれまで ダメージは 1/4だ'],
+           heartOpen:['くっ、こころが ひらいた…！\nあと{n}手 ダメージが とおる'],
+           // after the intro, a boss that runs through its moves in turn says them once; {list} = the moves
+           cycle:['わたしの わざは\n{list}\nの くりかえしだ']},
   water:{intro:['ふふふ、ぼくのテリトリーにようこそ！'], flood:['お、、、いい波がくる、、、！'], hit:['凪いでるときこそ気をつけないとねっ','水になれ、、、！'], crush:['あーあ、嫌な風くるなぁ']},
   // 緑の王の予告はルーン文字（Unicode の Runic ブロック）
   green:{intro:['だいちの めぐみを しるがいい'], fruit:['ᛏᛟ ᛏᚺᛟᛋᛖ ᚥᚺᛟ ᛞᛟ ᚾᛟᛏ ᚴᚾᛟᚥ ᛈᛚᚪᚾᛏᛋ, ᚥᛁᛋᛞᛟᛗ'], hit:['ᚪᚱᛗ ᛟᚠ ᛏᚺᛖ ᚵᚱᛖᚪᛏ ᛏᚱᛖᛖ—ᛒᛖᚾᛞ.'], crush:['ᛟ ᛋᛟᛁᛚ, ᛗᛟᛏᚺᛖᚱ ᛏᛟ ᚪᛚᛚ ᛈᛚᚪᚾᛏᛋ—ᚺᚪᚡᛖ ᛗᛖᚱᚳᚤ ᚢᛈᛟᚾ ᚢᛋ.']},
   fire: {intro:['もえつきろ！'], ora:['じゅんびはできたか？'], crush:['小細工が通用すると思うなよ？']},
-  dark: {intro:['わたしにあいにきたのかい？'], stop:['闇は好きかい？私は大好きだ。'], rberase:['本当の闇をみせてあげよう'], crush:['まぶしいのは、、、嫌いだ'], hit:['スコル、ハティ、手伝ってくれるかい？']},
-  light:{intro:['愛がなければ光は生まれぬ'], fear:['愛はどこだ？ 光はどこだ？'], hit:['きさまらにはみえるか？'], crush:['畏れを知らぬものよ']}
+  dark: {intro:['わたしにあいにきたのかい？'], frz:['静かだろう？ こおったジェムは なぞれないよ\nとなりを けせば とけるけどね'], stop:['闇は好きかい？私は大好きだ。'], rberase:['本当の闇をみせてあげよう'], crush:['まぶしいのは、、、嫌いだ'], hit:['スコル、ハティ、手伝ってくれるかい？']},
+  light:{intro:['愛がなければ光は生まれぬ'], seal:['畏れよ… あと{n}手 フィーバーは ゆるさぬ'], fear:['愛はどこだ？ 光はどこだ？'], hit:['きさまらにはみえるか？'], crush:['畏れを知らぬものよ']}
 };
 function bossLine(e,key){
   var a=(BOSS_LINES[e.kit]||{})[key]||BOSS_LINES._[key];
   return a?a[Math.random()*a.length|0]:'';
 }
-function say(i,txt,ms,tele){
+// mode: 'tele' (the coming move's warning, red rim) / 'keep' (a state's line) — both stay up while teleSay wants them.
+// With ms the line is a one-off (intro, cycle): it holds the bubble that long, then teleSay puts back whatever should stay up
+function say(i,txt,ms,mode){
   var el=enemiesEl.children[i], b=el&&el.querySelector('.say'); if(!b||!txt) return;
-  clearTimeout(b._t); b.textContent=txt; b._tele=!!tele; b.classList.toggle('tele',!!tele); b.classList.toggle('long',txt.split('\n').length>=3||txt.length>40);
+  clearTimeout(b._t); b.textContent=txt; b._tele=!!mode; b.classList.toggle('tele',mode==='tele'); b.classList.toggle('long',txt.split('\n').length>=3||txt.length>40);
   b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
-  if(ms) b._t=setTimeout(function(){ b.classList.remove('on'); },ms);
+  b._busy=!!ms;
+  if(ms) b._t=setTimeout(function(){ b._busy=false; b.classList.remove('on'); var e=S.enemies[i]; if(e&&e.boss&&b.isConnected) teleSay(e,i); },ms);
 }
-// the next move fires on the coming turn: keep its line up until it does
+function nLine(t,n){ return t.replace('{n}',n); }
+function keepLine(e,k){ var c=e.sl||(e.sl={}); if(!(k in c)) c[k]=bossLine(e,k); return c[k]; }   // one pick per boss, so it doesn't flicker
+// what a boss keeps saying while a state lasts: its heart door, a fear seal, frozen gems (they stack, one per line)
+function stateLine(e){
+  var a=[];
+  if(e.heart&&S.stamp) a.push(S.stamp.open?nLine(keepLine(e,'heartOpen'),S.stamp.open):keepLine(e,'heart'));
+  if(S.seal>0) a.push(nLine(keepLine(e,'seal'),S.seal));
+  if(frzGems().length) a.push(keepLine(e,'frz'));
+  return a.filter(Boolean).join('\n');
+}
+// the next move fires on the coming turn: keep its line up until it does; otherwise the state line, if any
 function teleSay(e,i){
   var b=enemiesEl.children[i]&&enemiesEl.children[i].querySelector('.say'); if(!b) return;
-  if(e.hp>0&&e.cyc&&e.cd<=1&&!S.over){
-    if(!e.tele) e.tele=bossLine(e,e.cyc[e.ci][0]);
-    if(!b._tele||b.textContent!==e.tele) say(i,e.tele,0,true);
-  }else{
-    e.tele=null;
-    if(b._tele){ b._tele=false; b.classList.remove('on'); }
-  }
+  var live=e.hp>0&&!S.over, soon=live&&!!e.cyc&&e.cd<=1;
+  if(soon){ if(!e.tele) e.tele=bossLine(e,e.cyc[e.ci][0]); } else e.tele=null;
+  var tele=soon&&!!e.tele, txt=tele?e.tele:live?stateLine(e):'';
+  if(b._busy&&!tele) return;   // an intro / cycle line is up: wait for it (a warning cuts in)
+  if(txt){ if(!b._tele||b.textContent!==txt||b.classList.contains('tele')!==tele) say(i,txt,0,tele?'tele':'keep'); }
+  else if(b._tele){ b._tele=false; b.classList.remove('on'); }
 }
 function bossIntro(){
-  S.enemies.forEach(function(e,i){ if(e.boss) setTimeout(function(){ if(S.enemies[i]===e&&!(e.cd<=1)){ var t=bossLine(e,'intro'); say(i,t,Math.max(2600,1200+t.length*110)); } },650); });
+  S.enemies.forEach(function(e,i){ if(e.boss) setTimeout(function(){
+    if(S.enemies[i]!==e||e.cd<=1) return;
+    var t=bossLine(e,'intro'), d=Math.max(2600,1200+t.length*110);
+    say(i,t,d);
+    if(e.cyc&&e.cyc.length>1&&!e.heart) setTimeout(function(){
+      if(S.enemies[i]!==e||e.cd<=1||e.hp<=0||S.over) return;
+      var l=e.cyc.map(function(x){ return MOVE_ICON[x[0]]+MOVE_NAME[x[0]]; }).join(' → ');
+      say(i,bossLine(e,'cycle').replace('{list}',l),3600);
+    },d+200);
+  },650); });
 }
 
 /* ---------- boss move effects（演出） ----------
@@ -2030,29 +2058,19 @@ function hintText(n){
     return '離すと合体　×'+gmult(lv).toFixed(1)+(lv>=MAXLV?'（上限）':'');
   }
   var rb=chain.some(function(g){return g.color===RAINBOW});
-  if(n>=18) return S.seal>0?'18チェイン（恐れでフィーバー封印中）':'18チェイン！離すとフィーバー';
+  if(n>=18) return '';   // the 18 itself pops and the path turns gold; a fear seal is on the boss's bubble
   if(n>=TH()&&S.stock<1) return '離すと虹ジェム化が1回たまる';
   if(n>=3&&rb) return '全体攻撃';
   if(n>=6) return '虹ジェム確定。あと'+(18-n)+'で18';
   if(n>=3) return 'あと'+(6-n)+'で虹ジェム';
-  if(n>0) return '3つ以上つなげる';
-  var bg=bombGems();
-  if(S.tr&&!bg.length&&!S.over) return (TABLET_TATE.matches&&TR[S.wave].hintT)||(SP_TATE.matches&&TR[S.wave].hintP)||TR[S.wave].hint||'';
-  if(bg.length){ var mn=Math.min.apply(null,bg.map(function(g){return g.bomb})); return '💣 爆弾'+bg.length+'個　あと'+mn+'手で爆発'; }
-  return '';   // 敵をタップでねらいを変えられることは修行ステージで教える
+  if(n>0) return '';
+  if(S.tr&&!S.over) return (TABLET_TATE.matches&&TR[S.wave].hintT)||(SP_TATE.matches&&TR[S.wave].hintP)||TR[S.wave].hint||'';
+  return '';   // bombs show their own fuse counts; 修行 teaches that tracing them defuses   // 敵をタップでねらいを変えられることは修行ステージで教える
 }
 /* ---------- skill message band ---------- */
+/* skills show no how-to here (修行 teaches each one, and the button / arrows / palette show the state); only one-off news */
 var MSGC={bomb:'#ff6a3d',paint:'var(--pk)',rb:'var(--gold)',bar:'#7fd8ff',swap:'var(--ink)',slide:'var(--ink)'};
 var msgOne=null, msgT=0, msgCur='';
-function skillMsg(){
-  if(skill==='rb') return {k:'rb',t:'虹ジェムにする1個をタップ'};
-  if(skill==='paint') return {k:'paint',t:grp?'何色にする？（'+grp.length+'個）':'色を変えるジェムをタップ'};
-  if(skill==='swap') return {k:'swap',t:pick?'となりのジェムをタップ':'入れ替える1個目をタップ'};
-  if(skill==='slide') return {k:'slide',t:pick?'どっちにずらす？':'ずらす段・列のジェムをタップ'};
-  if(S.bar&&chain.length) return {k:'bar',t:'バリア：'+(barColors(chain).length>1?'すべての色':'この色')+'の攻撃を防ぐ'};
-  if(S.bar) return {k:'bar',t:'バリアON　消した色の攻撃を防ぐ（虹入りは全色）'};
-  return null;
-}
 function placeMsg(){
   var m=$('skmsg'), er=enemiesEl.getBoundingClientRect(), top=er.top+er.height*.25, bot=er.bottom-er.height*.25;
   // fit between the lowest turn/weak row and the highest HP row so neither is ever covered
@@ -2068,7 +2086,7 @@ function placeMsg(){
   m.style.fontSize=Math.round(Math.max(14,Math.min(40,h*.42,er.width/16)))+'px';
 }
 function showMsg(){
-  var m=$('skmsg'), cur=msgOne||skillMsg();
+  var m=$('skmsg'), cur=msgOne;
   if(!cur){ m.classList.remove('show','pop'); msgCur=''; return; }
   placeMsg();
   m.style.setProperty('--mc',MSGC[cur.k]||'var(--ink)');
@@ -2485,7 +2503,7 @@ board.addEventListener('pointerdown',function(e){
   var g=cellAt(e,false); if(!g) return;
   e.preventDefault();
   if(skill){ useSkill(g); return; }
-  if(g.frz){ oneMsg('bomb','⏱️ 凍ったジェムはなぞれない（あと'+g.frz+'手・となりを消すと早くとける）',1400); return; }
+  if(g.frz) return;   // the boss's bubble says frozen gems can't be traced
   try{board.setPointerCapture(e.pointerId)}catch(err){}
   dragging=true; chain=[g]; finger=boardXY(e); tone(1); refresh();
 });
@@ -2656,7 +2674,6 @@ function enemyTurn(){
   // no message repeating what the effects just showed (shield + キンッ, the hit counter, gems breaking, bombs with their counts);
   // only a state that lasts and has no mark on screen yet still gets one
   if(total) $('hint').textContent=(boom.hit?'爆弾':'攻撃')+'を受けた（HP −'+total+'）';
-  if(plant>=0&&mv==='fear') oneMsg('bomb','恐れで'+FEAR_TURNS+'手のあいだフィーバーできない！',1800);
   // wait only as long as the effect runs: a mob's shot flies to the shield and back, a boss's block is just the ring
   var mobShot=blocked.some(function(i){ return !S.enemies[i].boss; });
   return wait(shielded?(mobShot?950:700):plant>=0?500:total||soft?450:200);
@@ -2686,7 +2703,7 @@ function resolve(){
     var st=chainStat(list), cnt=st.cnt, rbN=st.rbN, bonus=st.bonus;
     // heart traced: the door opens for this chain and 3 more moves
     var opened=stampDone(list);
-    if(opened){ S.stamp.open=4; drawStamp(); flash($('banner'),'💗 ハート！'); setTimeout(function(){ oneMsg('rb','こころがひらいた！ 3手のあいだダメージが通る',1600); },300); }
+    if(opened){ S.stamp.open=4; drawStamp(); flash($('banner'),'💗 ハート！'); }
     fixTarget();
     var targets=rbN>0?alive():[S.target], anyWeak=false, anyKo=false, koCh=0;
     targets.forEach(function(i){
@@ -2697,7 +2714,7 @@ function resolve(){
       floatDmg(i,'-'+dmg+(shut?' 🔒':weak?' 弱点':resist?' 半減':''));
       anim(i,'hit');
     });
-    trEvent('chain',{n:n,weak:anyWeak,tgt:S.target}); if(S.trOk) anyKo=true;
+    trEvent('chain',{n:n,weak:anyWeak,tgt:S.target,rb:rbN>0}); if(S.trOk) anyKo=true;
     if(S.stamp&&!heartBoss()) drawStamp();
     hitSfx(anyWeak,rbN>0);
     if(anyKo) setTimeout(koSfx,140);
@@ -2708,7 +2725,7 @@ function resolve(){
     S.charge=Math.min(MAXCH,S.charge+chGain(n)+koCh);
     var wasFever=S.fever>0, sealed=S.seal>0, ldIn=null;
     if(wasFever) S.fever--;
-    if(sealed){ S.seal--; if(n>=18){ S.c18++; flash($('banner'),'😱 フィーバー封印'); setTimeout(function(){ oneMsg('bomb','恐れでフィーバーできない…（あと'+S.seal+'手）',1500); },300); } }
+    if(sealed){ S.seal--; if(n>=18){ S.c18++; flash($('banner'),'😱 フィーバー封印'); } }
     else if(n>=18){
       // another 18 chain while fever is running only raises the level (max 3); the moves left stay as they are.
       // an 18 on fever's last move (or outside fever) starts a fresh 4-move fever at Lv1
@@ -2725,7 +2742,7 @@ function resolve(){
     if(raged) setTimeout(function(){ oneMsg('bomb','フィーバーで'+raged+'体が怒った！ 次の手で攻撃してくる',1600); },500);
 
     // the open door counts down one per move; when it shuts the heart shows up somewhere else
-    if(S.stamp&&S.stamp.open){ S.stamp.open--; if(!S.stamp.open){ newStamp(); if(heartBoss()) setTimeout(function(){ oneMsg('bomb','とびらがしまった！ 新しいハートをなぞろう',1500); },400); } }
+    if(S.stamp&&S.stamp.open){ S.stamp.open--; if(!S.stamp.open) newStamp(); }
     if(n>=6){
       var rg=mkGem(RAINBOW); grid[lr][lc]=rg; place(rg,lr,lc,true); rg.el.classList.add('born');
     }
@@ -2753,7 +2770,6 @@ function waveNext(){
     flash($('banner'),boss?boss.bname:'WAVE '+(S.wave+1));
     if(boss) bossIntro();
     if(boss&&boss.heart) heartStart();
-    else if(boss&&boss.cyc.length>1) setTimeout(function(){ oneMsg('bomb',boss.bname+'：'+boss.cyc.map(function(x){return MOVE_ICON[x[0]]+MOVE_NAME[x[0]]}).join(' → ')+' をくり返す（長押しで確認）',2600); },700);
     tone(5); setTimeout(function(){tone(8)},90);
     return true;
   }
@@ -2780,17 +2796,26 @@ var TR=[
    demo:function(){ return trSnake().map(function(g){ return {g:g,trace:1}; }); }},
   {t:'バリア', say:'🛡️を おしてから 青を けすと\nわしの こうげきを ふせげるぞ', hint:'🛡️を おしてから 青を なぞろう', goal:'block', only:['bar'], charge:7, keep:1, runs:[[4,1,4,1]],
    ok:function(){ return !!trPath(1,3); }, demo:function(){ return (S.bar?[]:[{el:$('sk-bar'),tap:1}]).concat(trTrace(1,4)||[]); }},
+  {t:'いれかえ', say:'🔄で となりどうしの\nジェムを 入れかえられるぞ', hint:'🔄を おして、ジェム → となりの ジェム', goal:'swap', only:['swap'], charge:6, keep:1,
+   demo:function(){ return [{el:$('sk-swap'),tap:1},{g:grid[3][3],tap:1},{g:grid[3][4],tap:1}]; }},
   {t:'スライド', say:'🔀 で ジェムの ならびを\nたて・よこに ずらせるぞ', hint:'🔀を おして、ジェム → やじるし', goal:'slide', only:['slide'], charge:3, keep:1,
    demo:function(){ var g=grid[3][3]; return [{el:$('sk-slide'),tap:1},{g:g,tap:1},{g:g,tap:1,dx:.78}]; }},
   {t:'いろかえ', say:'🎨で つながった ジェムを\nべつの色に かえられるぞ', hint:'🎨を おして、ジェム → 色を えらぶ', goal:'paint', only:['paint'], charge:8, keep:1,
    demo:function(){ return [{el:$('sk-paint'),tap:1},{g:grid[3][3],tap:1},{el:$('srow'),tap:1}]; }},
+  // 虹ジェム: 🌈 turns the red gem at the end of the blue row into a rainbow, then the four are traced: a rainbow hits every enemy
+  {t:'虹ジェム', say:'6こ つなぐか 🌈で 虹ジェム！\n虹を いれると 全体攻撃じゃ', hint:'🌈を おして ジェムを 虹に → 虹を いれて なぞろう',
+   goal:'rb', only:['rb'], stock:1, runs:[[4,1,3,1],[4,4,1,0]],
+   ok:function(){ var g=grid[4][4]; return [1,2,3].every(function(c){ var x=grid[4][c]; return x&&x.color===1; })&&!!g&&(g.color===RAINBOW||S.stock>=1); },
+   demo:function(){ var g=grid[4][4], row=[grid[4][1],grid[4][2],grid[4][3],g];
+     if(row.some(function(x){ return !x; })) return null;
+     return (g.color===RAINBOW?[]:[{el:$('sk-rb'),tap:1},{g:g,tap:1}]).concat(row.map(function(x){ return {g:x,trace:1}; })); }},
   {t:'村長と しあげ', say:'さいごは わしが あいてじゃ！\n💣は なぞって けせば ばくはつ せんぞ', hint:'スキルも つかって 村長を たおそう', only:'*', charge:7,
    demo:function(){ var b=bombGems(), p=null; for(var i=0;i<b.length&&!p;i++) p=trPath(b[i].color,4,b[i]); return p&&p.map(function(g){ return {g:g,trace:1}; }); }}
 ];
 function makeTraining(){
   function V(c,cd){ var e=E(c,60,cd||99); e.vil=1; if(!cd) e.calm=1; return e; }
   var ch=E(2,360,2,true); ch.chief=1; ch.bname='村長'; ch.cyc=[['train',2],['hit',3]]; ch.ci=0;
-  return {nc:3,pal:[0,1,2],waves:[[V(1)],[V(0),V(2)],[V(0)],[V(2)],[V(1,1)],[V(0)],[V(2)],[ch]]};
+  return {nc:3,pal:[0,1,2],waves:[[V(1)],[V(0),V(2)],[V(0)],[V(2)],[V(1,1)],[V(1)],[V(0)],[V(2)],[V(0),V(2)],[ch]]};
 }
 function trSeen(v){ try{ if(v) localStorage.setItem('chain18-tr','1'); return !!localStorage.getItem('chain18-tr'); }catch(e){ return true; } }
 function trFloor(){ return S.tr&&TR[S.wave].goal&&!S.trOk?1:0; }
@@ -2826,7 +2851,7 @@ function trTrace(col,len){ var p=trPath(col,len); return p&&p.map(function(g){ r
 // a lesson starts: its own board and charge, nothing carried over
 function trEnter(){
   var L=TR[S.wave];
-  S.trOk=false; S.hits=0; S.charge=L.charge||0; S.bar=0; S.stock=0; S.fever=0; S.flv=0; S.seal=0; S.guard=null; S.lock=false;
+  S.trOk=false; S.hits=0; S.charge=L.charge||0; S.bar=0; S.stock=L.stock||0; S.fever=0; S.flv=0; S.seal=0; S.guard=null; S.lock=false;
   skill=null; pick=null; grp=null; chain=[];
   build(trCells(L)); newQueue(null); hud(); refresh();
   flash($('banner'),L.t);
@@ -2841,7 +2866,7 @@ function trSay(){
 function trEvent(k,d){
   if(!S.tr||S.trOk) return;
   var g=TR[S.wave].goal, c=k==='chain';
-  var ok=g==='chain'?c:g==='target'?c&&d.tgt===1:g==='weak'?c&&d.weak:g==='c18'?c&&d.n>=18:g==='block'?k==='block':g==='slide'?k==='slide':g==='paint'?k==='paint':false;
+  var ok=g==='chain'?c:g==='target'?c&&d.tgt===1:g==='weak'?c&&d.weak:g==='c18'?c&&d.n>=18:g==='rb'?c&&d.rb:['block','swap','slide','paint'].indexOf(g)>=0?k===g:false;
   if(!ok) return;
   S.trOk=true;
   S.enemies.forEach(function(e,i){
@@ -2857,6 +2882,7 @@ function trKeep(){
   if(!S.trOk){
     if(L.keep&&!S.bar&&S.charge<L.charge) S.charge=L.charge;
     if(L.ok&&!L.ok()){ build(trCells(L)); newQueue(null); }
+    if(L.stock&&S.stock<L.stock&&!rbGems().length) S.stock=L.stock;   // 🌈 used on nothing that's still here: give it back
     hud(); refresh();
   }
   trSay(); trArm(4500);
@@ -2892,11 +2918,7 @@ function trDemo(){
 }
 
 /* ---------- stage flow ---------- */
-function heartStart(){
-  newStamp();
-  setTimeout(function(){ oneMsg('rb','💗ハートの枠をひと筆でなぞろう（いろかえ・虹ジェムで色をそろえよう）',2600); },700);
-  setTimeout(function(){ if(heartBoss()&&!S.stamp.open) oneMsg('rb','なぞるまでダメージ1/4。なぞると3手のあいだ全部通る',2600); },3400);
-}
+function heartStart(){ newStamp(); }   // the boss's bubble explains the heart after its intro
 function startStage(n,bk){
   trStop(); clearTimeout(trIdle);
   var tr=!bk&&n===0, d=bk?makeBossStage(bk):tr?makeTraining():makeStage(n);
