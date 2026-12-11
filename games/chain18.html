@@ -1224,6 +1224,7 @@ function updEnemies(){
   S.enemies.forEach(function(e,i){
     var el=enemiesEl.children[i]; if(!el) return;
     el.classList.toggle('dead',e.hp<=0);
+    if(e.boss&&e.hp<=0&&!e.voiced){ e.voiced=true; voicePlay(e,'ko'); }
     el.classList.toggle('target',i===S.target&&e.hp>0);
     el.querySelector('.hp b').textContent=e.hp;
     el.querySelector('.bar i').style.width=(e.hp/e.maxhp*100)+'%';
@@ -1285,6 +1286,7 @@ function teleSay(e,i){
   }
 }
 function bossIntro(){
+  S.enemies.forEach(voicePreload);
   S.enemies.forEach(function(e,i){ if(e.boss) setTimeout(function(){ if(S.enemies[i]===e&&!(e.cd<=1)){ var t=bossLine(e,'intro'); say(i,t,Math.max(2600,1200+t.length*110)); } },650); });
 }
 
@@ -2242,6 +2244,31 @@ function hitSfx(weak,all){
     if(lv>=3){ osc(sfxGain,'sine',90,35,t,.35,.4); noise(sfxGain,t+.02,.12,.45,'highpass',4500); }
   });
 }
+/* ---------- boss voice（録音した mp3。ファイルが無ければ何も鳴らさない） ----------
+   games/img/chain18/voice/<kit>-ko.mp3  … ボスがやられたとき
+   games/img/chain18/voice/<kit>-win.mp3 … こちらが負けたとき（そのときに生きているボス）
+   <kit> は water / green / fire / dark / light、ステージ1〜2の色なしボスは boss。修行（村長）では鳴らさない。
+   ファイルを置いたら sw.js の PRECACHE_URLS に足して CACHE_VERSION を上げる
+   （無いファイルを PRECACHE_URLS に入れると SW のインストールが失敗するので、置いたものだけ足すこと）。
+   効果音と同じ sfxGain に流すので、サウンド「オフ」では鳴らず「効果音のみ」では鳴る。 */
+var VOICE_DIR='img/chain18/voice/', voiceBuf={};
+function voiceName(e,kind){ return (e.kit||'boss')+'-'+kind; }
+// 1ファイルにつき1回だけ取りに行く。無い・読めないときは null を覚えておき、以後は取りに行かない
+function voiceLoad(name){
+  if(voiceBuf[name]) return voiceBuf[name];
+  var a=audio(); if(!a) return Promise.resolve(null);   // サウンドオフ中は覚えずに、あとで取り直す
+  return voiceBuf[name]=fetch(VOICE_DIR+name+'.mp3').then(function(r){ if(!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(function(b){ return new Promise(function(res,rej){ a.decodeAudioData(b,res,rej); }); })
+    .catch(function(){ return null; });
+}
+function voicePreload(e){ if(e&&e.boss&&!S.tr){ voiceLoad(voiceName(e,'ko')); voiceLoad(voiceName(e,'win')); } }
+function voicePlay(e,kind){
+  if(!e||!e.boss||S.tr) return;
+  voiceLoad(voiceName(e,kind)).then(function(buf){
+    if(!buf) return;
+    sfx(function(t){ var s=ac.createBufferSource(); s.buffer=buf; s.connect(sfxGain); s.start(t); freeOnEnd([s],[]); });
+  });
+}
 function koSfx(){ sfx(function(t){ osc(sfxGain,'triangle',720,170,t,.13,.28); noise(sfxGain,t,.1,.2,'highpass',3000); }); }
 function lockSfx(){ sfx(function(t){ osc(sfxGain,'square',1760,1760,t,.05,.06); osc(sfxGain,'square',2350,2350,t+.08,.05,.07); }); }
 function thud(){ sfx(function(t){ noise(sfxGain,t,.28,.18,'lowpass',600); osc(sfxGain,'sine',150,40,t,.32,.32); }); }
@@ -2637,7 +2664,11 @@ function enemyTurn(){
     thud();
     var hb=$('hitsbox'); hb.classList.remove('bump'); void hb.offsetWidth; hb.classList.add('bump');
     if(S.tr) S.hits=Math.min(S.hits,MAXHITS-1);   // 修行ではゲームオーバーにならない
-    if(S.hits>=MAXHITS){ S.over='lose'; S.fever=0; S.flv=0; }
+    if(S.hits>=MAXHITS){
+      S.over='lose'; S.fever=0; S.flv=0;
+      var wb=S.enemies.filter(function(e){ return e.boss&&e.hp>0; })[0];
+      if(wb) setTimeout(function(){ voicePlay(wb,'win'); },400);
+    }
   }
   hud();
   // no message repeating what the effects just showed (shield, はじいた！, the hit counter, gems breaking, bombs with their counts);
