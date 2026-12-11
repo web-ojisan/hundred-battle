@@ -91,7 +91,15 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   mask-image:linear-gradient(#000 calc(100cqh - 34px - var(--bT)),transparent calc(100cqh + 18px - var(--bT)));
   transform-origin:50% 100%;animation:bob 3.4s ease-in-out infinite;pointer-events:none;
   filter:drop-shadow(0 0 2px #0d1b26) drop-shadow(0 4px 10px rgba(0,0,0,.55))}
-.en.soon .bart{animation:tremble .18s linear infinite}
+/* a boss about to strike (count 1): one heavy shudder as it gets there, then it slowly leans in (growing around its face) with
+   a red glow pulsing in time with the red countdown card. No constant shaking: a big boss reads stronger when it barely moves */
+.en.boss.soon .bart{transform-origin:50% calc(var(--fy,0) * 100%);animation:bossgo .34s ease-out,bossloom 1.5s ease-in-out .34s infinite}
+.en.boss.soon .blob svg{animation:bossgo .34s ease-out,bossloom 1.5s ease-in-out .34s infinite}
+@keyframes bossgo{0%{transform:none}15%{transform:translate(-1.4%,.6%)}32%{transform:translate(1.2%,-.4%)}50%{transform:translate(-.8%,.3%)}
+  68%{transform:translate(.5%,0)}85%{transform:translate(-.2%,0)}100%{transform:none}}
+@keyframes bossloom{0%,100%{transform:scale(1)}
+  50%{transform:scale(1.04);filter:drop-shadow(0 0 3px #0d1b26) drop-shadow(0 0 8px rgba(255,60,70,.95)) drop-shadow(0 0 22px rgba(255,40,50,.65))}}
+@keyframes bossaura{50%{filter:drop-shadow(0 0 3px #0d1b26) drop-shadow(0 0 8px rgba(255,60,70,.95)) drop-shadow(0 0 22px rgba(255,40,50,.65))}}
 .en:has(.bart) .shadow{visibility:hidden}
 .en:has(.bart) .top{position:relative;z-index:1}
 .gauge,.prevwrap,.hintrow,.skills{position:relative}
@@ -105,7 +113,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .en.mob .top{gap:3px}.en.mob .cd{padding:1px 5px}.en.mob .weak{font-size:0}
 .en.mob .info{width:96%}.en.mob .hp{font-size:0}.en.mob .hp b{margin:0}
 @keyframes bob{50%{transform:translateY(-3%) scaleY(.97)}}
-.en.soon .blob svg{animation:tremble .18s linear infinite}
+.en.soon .blob svg{animation:trembleS .18s linear infinite}
 /* ボスの吹き出し：ボスの右横。登場のひとこと／次の手で技を出すときの予兆（その手が来るまで出しっぱなし）。
    セリフの \n で改行（3〜4行の詠唱もOK）。入りきらないときは文字が少し小さくなる */
 .en .say{position:absolute;left:calc(50% + var(--s)*.36);top:22px;z-index:6;width:max-content;
@@ -118,7 +126,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .en .say.tele{background:#ffe9ec;outline:2px solid #ff5a6e}
 .en .say.tele::after{border-right-color:#ff5a6e}
 .en .say.long{font-size:clamp(11px,2.1cqw,17px);line-height:1.4}
-@keyframes tremble{25%{transform:translateX(-2%)}75%{transform:translateX(2%)}}
+@keyframes trembleS{25%{transform:translateX(-1%)}75%{transform:translateX(1%)}}
 .en .shadow{width:calc(var(--s)*.85);height:8px;margin-top:-5px;border-radius:50%;background:rgba(0,0,0,.35);transition:box-shadow .15s,background .15s}
 .en.boss .shadow{height:10px}
 .en.target .shadow{background:rgba(255,226,122,.16)}
@@ -690,7 +698,7 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
 @media (prefers-reduced-motion:reduce){
   .en .blob svg{animation:none}
   #fx::before,#fx::after,body.f3 #fx{animation:none}#fxflash.go{animation-duration:.2s}
-  .rb{animation:none}.segs i.rbg::before,.segs i.rbg::after,.segs.sweep i{animation:none}.count.c18{animation:none}.gem{transition-duration:.01s}.gem .tw,#path .flow,#guide circle.ring{animation:none}#banner.go{animation-duration:.6s}
+  .rb{animation:none}.en.boss.soon .bart,.en.boss.soon .blob svg{animation:bossaura 1.5s ease-in-out infinite}.segs i.rbg::before,.segs i.rbg::after,.segs.sweep i{animation:none}.count.c18{animation:none}.gem{transition-duration:.01s}.gem .tw,#path .flow,#guide circle.ring{animation:none}#banner.go{animation-duration:.6s}
 }
 
 /* ===== ボスの技の演出：① 敵の表示領域が顔アップのカットイン → ② 盤面に攻撃ポーズ＋エフェクト（技の効果はいちばん強い瞬間に反映）
