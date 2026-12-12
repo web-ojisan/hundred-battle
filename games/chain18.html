@@ -894,23 +894,44 @@ body.ldcut #board .gem{filter:brightness(.4)}
 @keyframes drop{0%{opacity:.95;transform:translate(0,0)}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
 .gem.washed .in{transition:transform calc(.3s*var(--sp,1)) ease-in,opacity calc(.3s*var(--sp,1));transform:translateY(90%) rotate(35deg) scale(.6);opacity:0}
 body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin *,body.fxfast #bossfx,body.fxfast #bossfx *,body.fxfast #ldfx,body.fxfast #ldfx *{animation-duration:.12s!important;transition-duration:.1s!important}
+/* タイトル画面: ストーリーモード／デバッグモード（ステージ・ボスを選べる）。いちばん上に重ねる */
+#title{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.4vmin,22px);
+  padding:16px;text-align:center;background:radial-gradient(ellipse 80% 60% at 50% 35%,#1f3a52,var(--bg) 70%)}
+#title.show{display:flex}
+#title .figs{display:flex;align-items:flex-end;justify-content:center;height:clamp(150px,34vmin,320px);margin-bottom:-4px}
+#title .figs img{height:100%;width:auto;margin:0 -4%;filter:drop-shadow(0 0 10px rgba(255,226,122,.35))}
+#title .figs img:nth-child(2){height:112%;position:relative;z-index:1}
+#title h1{font-family:var(--display);font-weight:800;font-size:clamp(40px,11vmin,96px);line-height:1;letter-spacing:.02em;
+  background:linear-gradient(90deg,var(--g0),var(--g3),var(--g2),var(--g1),var(--g4));-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 0 #08121a)}
+#title .tsub{font-size:clamp(13px,2.4vmin,18px);color:var(--muted);font-weight:700;margin-top:-6px}
+#title .tbtn{display:flex;flex-direction:column;gap:12px;width:min(360px,100%)}
+#title .tbtn button{padding:clamp(14px,2.4vmin,20px);font-size:clamp(18px,3.2vmin,26px);font-weight:800;border-radius:16px}
+#title #tStory{background:var(--gold);color:#0d1b26;border-color:var(--gold)}
+#title #tStory small{display:block;font-size:.6em;font-weight:700}
+#title #tNew{font-size:13px;padding:8px;border-radius:12px;background:none;color:var(--muted);border-color:var(--line)}
+#title #tNew:not(.show){display:none}
+#title #tDebug{font-size:clamp(14px,2.4vmin,18px);padding:10px;background:#2b3252;color:#EDF1FF;border:1.5px dashed #4a5480}
+#title .back{font-size:13px;color:var(--muted);text-decoration:underline;padding:4px}
+body.story #pmenu .dbg{display:none}
 #bossinfo li .fire{grid-column:1/-1;justify-self:end;font-size:11px;padding:4px 10px;margin-top:2px}
 </style>
 </head>
 <body>
 <main class="app">
   <div id="pmenu" aria-label="せってい">
-    <div class="prow">
+    <div class="prow dbg">
       <button class="pn" id="prevSt" type="button" aria-label="前のステージ">◀</button>
       <span class="pst"><i id="stw">ステージ</i><b id="stage">1</b></span>
       <button class="pn" id="nextSt" type="button" aria-label="次のステージ">▶</button>
     </div>
-    <label class="prow psel">👹 ボス<select id="bossSel" aria-label="ボスだけと戦う"></select></label>
+    <label class="prow psel dbg">👹 ボス<select id="bossSel" aria-label="ボスだけと戦う"></select></label>
     <div class="prow">
       <button class="pb" id="mute" type="button">音 ON</button>
       <label class="pb vfile" for="vfile" title="ボーカル素材を重ねて試す" aria-label="ボーカル素材を重ねて試す">🎤</label><input type="file" id="vfile" accept="audio/*">
     </div>
     <button class="pb pwide" id="reset" type="button">🔁 やりなおす</button>
+    <button class="pb pwide" id="toTitle" type="button">🏠 タイトルへ</button>
   </div>
 
 
@@ -962,6 +983,16 @@ body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin 
   <div class="car"><button class="ar l" id="leadL" type="button" aria-label="まえのリーダー">◀</button><div class="pane" id="leadP"><div class="fig" id="leadF"></div><div class="info" id="leadI"></div></div><button class="ar r" id="leadR" type="button" aria-label="つぎのリーダー">▶</button></div>
   <div class="dots" id="leadT"></div>
   <button class="go" id="leadGo" type="button"></button><a class="back" href="../index.html">← ゲームせんたくにもどる</a></div></div>
+<div id="title" role="dialog" aria-modal="true" aria-label="タイトル">
+  <div class="figs" aria-hidden="true"><img src="img/chain18/masami-body.webp" alt=""><img src="img/chain18/keisuke-body.webp" alt=""><img src="img/chain18/yosuke-body.webp" alt=""></div>
+  <h1>18チェイン</h1><p class="tsub">なぞって つなげて モンスターを たおそう</p>
+  <div class="tbtn">
+    <button id="tStory" type="button">📖 ストーリーモード<small id="tStoryS"></small></button>
+    <button id="tNew" type="button">はじめから（修行から）</button>
+    <button id="tDebug" type="button">🛠 デバッグモード<small style="display:block;font-size:.7em;font-weight:700;color:#aab3d6">ステージ・ボスを えらんで あそぶ</small></button>
+  </div>
+  <a class="back" href="../index.html">← ゲームせんたくにもどる</a>
+</div>
 <div id="vname" role="status"></div>
 <div id="cutin" aria-hidden="true"></div><div id="bossin" aria-hidden="true"></div><div id="bigart" aria-hidden="true"></div>
 <div id="bossinfo" role="dialog" aria-modal="true" aria-label="ボスの技"><div class="card" id="bossinfoC"></div></div>
@@ -2911,7 +2942,9 @@ function waveNext(){
     tone(5); setTimeout(function(){tone(8)},90);
     return true;
   }
-  S.over='win'; S.fever=0; S.flv=0; if(S.tr) trSeen(1); return false;
+  S.over='win'; S.fever=0; S.flv=0; if(S.tr) trSeen(1);
+  if(MODE==='story'&&!S.bk) storyAt(Math.max(storyAt(),S.stage+1));   // ストーリー：クリアしたら次のステージから続けられる
+  return false;
 }
 function advance(){ if(!waveNext()) return; var p=S.bossIn; S.bossIn=null; return p||wait(500); }
 // 登場演出のあと：セリフ・ハート・技の順番の案内
@@ -3138,6 +3171,24 @@ $('leadGo').addEventListener('click',function(){
 $('leadX').addEventListener('click',function(){ audio(); leadShow(false); hud(); refresh(); });
 $('ldrB').addEventListener('click',function(){ audio(); if(busy||dragging||choosing||S.tr) return; skill=null; pick=null; grp=null; leadShow(true); refresh(); });
 var lastStage=1;   // the normal stage to go back to when leaving boss mode
+/* タイトル画面とモード。story … ステージを順に進める（ステージ・ボス選択はポーズに出さない、進みは localStorage に残る）／
+   debug … いままでどおり、ポーズのパネルで好きなステージ・ボスに飛べる */
+var MODE='';
+function setMode(m){ MODE=m; document.body.classList.toggle('story',m==='story'); document.body.classList.toggle('debug',m==='debug'); }
+function storyAt(v){ try{ if(v!=null) localStorage.setItem('chain18-story',''+v); var n=+localStorage.getItem('chain18-story'); return n>0?n:0; }catch(e){ return v||0; } }
+function storyNext(){ var n=storyAt(); return n>0?n:trSeen()?1:0; }   // 0 = 修行
+function titleShow(){
+  trStop(); clearTimeout(trIdle); leadShow(false); closeMenu();
+  var n=storyNext();
+  $('tStoryS').textContent=n?'つづきから　ステージ'+n:'修行から はじめる';
+  $('tNew').classList.toggle('show',n>1);
+  $('title').classList.add('show');
+}
+function titleGo(m,n){ audio(); tone(6); setTimeout(function(){tone(10)},70); $('title').classList.remove('show'); setMode(m); startStage(n); }
+$('tStory').addEventListener('click',function(){ titleGo('story',storyNext()); });
+$('tNew').addEventListener('click',function(){ if(!confirm('はじめから（修行から）あそびますか？\nつづきの きろくは そのままです')) return; titleGo('story',0); });
+$('tDebug').addEventListener('click',function(){ titleGo('debug',lastStage); });
+$('toTitle').addEventListener('click',function(){ titleShow(); });
 function goStage(d){
   if(S.bk){ var k=S.bk+d; if(k>=1&&k<=BOSS_ORDER.length) startStage(0,k); }
   else if(S.stage+d>=0) startStage(S.stage+d);
@@ -3175,15 +3226,16 @@ function start(d){
     (d.bombs||[]).forEach(function(b){ var g=grid[b[0]]&&grid[b[0]][b[1]]; if(g&&g.color!==RAINBOW){ g.bomb=b[2]; g.bcol=b[3]; g.nod=!!b[4]; drawBomb(g); } });
     (d.frz||[]).forEach(function(f){ var g=grid[f[0]]&&grid[f[0]][f[1]]; if(g){ g.frz=f[2]; drawFrz(g); } });
     newQueue(d.queue); buildEnemies(); hud(); refresh(); if(S.tr){ trSay(); trArm(1200); }
+    setMode(d.mode==='story'?'story':'debug');
   }else{
-    startStage(d&&d.S&&d.S.stage>0?d.S.stage:trSeen()?1:0);   // first visit: the training comes first
+    lastStage=storyNext()||1; titleShow();   // まずタイトル画面（ストーリー／デバッグを えらぶ）
   }
   requestAnimationFrame(layout);
 }
 try{
   var hot=window.claude&&window.claude.hot;
   if(hot&&hot.snapshot) hot.snapshot(function(){
-    return {S:S,queue:queue,bombs:bombGems().map(function(g){return [g.r,g.c,g.bomb,g.bcol,g.nod?1:0]}),frz:frzGems().map(function(g){return [g.r,g.c,g.frz]}),cells:grid.map(function(row){return row.map(function(g){return g?(g.color===RAINBOW?RAINBOW-1+g.lv:g.color):rnd()})})};
+    return {S:S,mode:MODE,queue:queue,bombs:bombGems().map(function(g){return [g.r,g.c,g.bomb,g.bcol,g.nod?1:0]}),frz:frzGems().map(function(g){return [g.r,g.c,g.frz]}),cells:grid.map(function(row){return row.map(function(g){return g?(g.color===RAINBOW?RAINBOW-1+g.lv:g.color):rnd()})})};
   });
   if(hot&&hot.ready) hot.ready(start); else start((hot&&hot.data)||{});
 }catch(e){ start({}); }
