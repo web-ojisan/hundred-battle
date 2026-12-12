@@ -326,6 +326,12 @@ const CHARAS = {
 // 呼び名の録音は自分のもの（img/yurei-names/boy2/）。いまは タップで くすっと笑って名前を呼ぶ 1本だけ
 // びっくりの絵はまだ無い（急に暗くなっても顔は変わらない）
 CHARAS.boy2 = Object.assign({}, CHARAS.boy, {
+  // 読み上げの声：ひとりめより少し高くして、ふたりの会話で聞き分けられるように
+  voice: {
+    normal:  { rate: 1.05, pitch: 1.0,  volume: 1 },
+    blush:   { rate: 0.97, pitch: 0.95, volume: 0.8 },
+    whisper: { rate: 0.85, pitch: 0.9,  volume: 0.45 },
+  },
   images: {
     normal:  { open: 'img/yurei-boy2/normal.webp', blink: '' },  // 通常：笑顔
     blush:   { open: 'img/yurei-boy2/shy.webp',    blink: '' },  // 照れ：首に手をやって目をそらす
@@ -640,6 +646,84 @@ function say(P, kind, scene) {
   else speakTTS(P, text);
 }
 
+/* ================= パーティー：ふたりの会話（やきもち・雑談） ================= */
+// a＝いま画面に見えている方、b＝見えていない方。録音が無い行は読み上げ（file を書けば録音を流す）
+const DIALOGS = {
+  // 片方ばかり見ていると、見てもらえない方（b）がやきもちを焼く
+  jealous: [
+    [['b', 'おい、そっちばっか見てんなよ'], ['a', 'いいだろ、今は俺の番']],
+    [['b', '…なあ、こっちにもいるんだけど'], ['a', '聞こえないなー'], ['b', '聞こえてんだろ']],
+    [['b', 'ずるくないか？ずっとそいつばっか'], ['a', '人気の差ってやつだな']],
+  ],
+  // スマホをしばらく動かさないと、ふたりで雑談
+  chat: [
+    [['a', '…なあ、こいつ寝てる？'], ['b', '起きてるだろ。ほら、目あいてる'], ['a', '…じっと見てるだけか']],
+    [['b', 'なあ、腹へらない？'], ['a', 'ゆうれいだぞ、俺たち'], ['b', '…そうだった']],
+    [['a', 'この部屋、静かでいいよな'], ['b', 'お前がいなきゃ、もっと静かだけどな'], ['a', 'は？']],
+  ],
+};
+const DIALOG_CFG = {
+  jealousChance: 0.5,  // 見てもらえない時間が続いたとき、呼ぶ代わりにやきもちの会話にする確率
+  jealousGapMs: 20000, // やきもちの会話どうしの最低間隔
+  idleMs: 12000,       // スマホをこの時間ほぼ動かさないと雑談
+  idleDeg: 8,          // 「ほぼ動かさない」の幅（度）
+  chatGapMs: 30000,    // 雑談どうしの最低間隔
+};
+let dialog = null, lastJealous = -1e9, lastChat = -1e9, lastDialogEnd = 0, stillYaw = 0, stillSince = 0;
+const dialogOK = () => party && started && !lying && !peeking;
+// 決まったセリフを話す（say と同じ見せ方。画面の外にいるときは端の吹き出しに出す）
+function speakLine(P, text, file) {
+  P.lastSaid = text;
+  P.bubble.classList.remove('show'); P.peekBubble.classList.remove('show');
+  P.bubble.textContent = text; P.bubble.classList.add('show');
+  const dur = 2600 + text.length * 90;
+  clearTimeout(P.talkTimer);
+  P.talkTimer = setTimeout(() => P.bubble.classList.remove('show'), dur);
+  P.talkOff = performance.now() + dur;             // 画面の外なら、この時間まで端の吹き出しで見せる
+  P.lastTalk = performance.now();
+  stopVoice(P);
+  if (!voiceOn) return;
+  if (file) playFile(P, file, P.C.voice[state].volume); else speakTTS(P, text);
+}
+// 1行ずつ、前の行の声が終わってから次を話す
+function runDialog(kind, a, b) {
+  if (dialog || !a || !b) return;
+  const list = DIALOGS[kind], lines = list[Math.random() * list.length | 0];
+  const tok = dialog = { kind };
+  for (const P of chars) { P.introTimers.forEach(clearTimeout); P.introTimers = []; if (P.intro === 'called') endIntro(P); }
+  stopAll();
+  const finish = () => {
+    if (dialog !== tok) return;
+    dialog = null; lastDialogEnd = performance.now();
+    for (const P of chars) P.seenAt = lastDialogEnd;   // 会話のあとは、しばらく呼ばない
+  };
+  const step = i => {
+    if (dialog !== tok) return;
+    if (i >= lines.length || !dialogOK()) return finish();
+    const [who, text, file] = lines[i], P = who === 'a' ? a : b;
+    speakLine(P, text, file);
+    const t0 = performance.now(), minMs = 900 + text.length * 130;
+    const wait = () => {
+      if (dialog !== tok) return;
+      const busy = P.src || P.audio || ('speechSynthesis' in window && speechSynthesis.speaking);
+      if (performance.now() - t0 < minMs || (busy && performance.now() - t0 < 12000)) return setTimeout(wait, 150);
+      setTimeout(() => step(i + 1), 350);
+    };
+    setTimeout(wait, 300);
+  };
+  step(0);
+}
+// 雑談：スマホをしばらく動かしていないとき（見えている方が a）
+setInterval(() => {
+  if (!dialogOK() || dialog) { stillSince = performance.now(); stillYaw = sYaw; return; }
+  const now = performance.now();
+  if (Math.abs(wrap(sYaw - stillYaw)) > DIALOG_CFG.idleDeg) { stillYaw = sYaw; stillSince = now; return; }
+  if (now - stillSince < DIALOG_CFG.idleMs || now - lastChat < DIALOG_CFG.chatGapMs || chars.some(P => P.intro === 'hidden')) return;
+  const a = chars.find(P => P.onScreen) || chars[0], b = chars.find(P => P !== a);
+  lastChat = now; stillSince = now;
+  runDialog('chat', a, b);
+}, 500);
+
 /* ================= 横向き：消えて → 上から寝そべりで降りてくる ================= */
 let lying = false, lieTimers = [], orientSince = 0;
 const landMQ = matchMedia('(orientation: landscape)');
@@ -759,6 +843,7 @@ function setPeek(on) {
 setInterval(() => {
   if (!started || peeking) return;
   const now = performance.now();
+  if (dialog) return;
   for (const P of chars) if (!P.intro && (!party || P.onScreen) && now - P.lastTalk > 28000) { say(P, state); break; }
 }, 4000);
 
@@ -852,15 +937,22 @@ function frame() {
       setTimeout(() => say(P, wasCalled ? 'found' : 'hello', 'found'), 500);
     }
     // パーティー：しばらく見てもらえないと呼ぶ（寝そべり中は呼ばない）
-    if (party && started && !lying && !peeking) {
-      if (!P.intro) { if (P.onScreen) P.seenAt = now; else if (now - P.seenAt > CONFIG.attnMs) callOut(P); }
+    if (party && started && !lying && !peeking && !dialog) {
+      if (!P.intro) {
+        if (P.onScreen) P.seenAt = now;
+        else if (now - P.seenAt > CONFIG.attnMs) {
+          const other = chars.find(o => o !== P && o.onScreen && !o.intro);   // 相手ばかり見られている → やきもち
+          if (other && now - lastJealous > DIALOG_CFG.jealousGapMs && Math.random() < DIALOG_CFG.jealousChance) { lastJealous = now; runDialog('jealous', other, P); }
+          else callOut(P);
+        }
+      }
       else if (P.intro === 'called' && now - P.lastCall > CONFIG.reattnMs) callOut(P);
     }
     // 画面の外に出たら、いる方向を案内
     const h = P.hint, showHint = off && P.intro !== 'hidden';   // 呼ぶまでは矢印も出さない
     h.style.display = showHint ? 'block' : 'none';
     if (showHint) {
-      const call = P.intro === 'called';
+      const call = P.intro === 'called' || (P.talkOff || 0) > now;   // 呼んでいる・会話で話している間は、セリフを端に出す
       const hx = Math.max(70, Math.min(innerWidth - 70, cx)), hy = Math.max(60, Math.min(innerHeight - 120, cy)) + P.idx * 56;
       h.textContent = call ? (x < 0 ? '← ' + P.lastSaid : P.lastSaid + ' →')
         : Math.abs(x) > Math.abs(y) ? (x < 0 ? '← こっちにいるよ' : 'こっちにいるよ →') : (y < 0 ? '↑ 上にいるよ' : '↓ 下にいるよ');
