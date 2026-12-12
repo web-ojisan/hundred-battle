@@ -138,6 +138,7 @@ h2{font-size:19px;margin:0 0 8px;font-weight:800}
 </style>
 <div id="app"></div>
 
+<script src="bgm/chain18-house.js"></script>
 <script>
 {
 const W=600, LIMIT=60*60;
@@ -261,7 +262,8 @@ function home(){
   <div class="card"><h2>あそびかた</h2>
   <div class="hint">① からだ と ぶき を えらぶ<br>② 「もし ○○ なら △△ する」の カードを ならべる<br>③ たたかいが はじまったら、ロボが じぶんで うごくよ。みているだけ！</div>
   <div class="hint">カードは <b>うえから じゅんばん</b>に しらべて、さいしょに あてはまった ものを するよ。ならべかたが だいじ！</div></div>
-  <a class="back" href="../index.html" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">← ゲームせんたくにもどる</a>`;
+  <div class="row" style="align-items:center"><a class="back" href="../index.html" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">← ゲームせんたくにもどる</a><button class="back" id="snd">${SOUND_LABEL[SOUND]}</button></div>`;
+  $('#snd').onclick=e=>{cycleSound();e.currentTarget.textContent=SOUND_LABEL[SOUND];if(SOUND!==2)sfx('fight');};
   app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{S.hard=b.dataset.m==='1';save();home();});
   $('#b1').onclick=()=>{S.mode='cpu';solo();};
   $('#b2').onclick=()=>{S.mode='duo';duo();};
@@ -374,10 +376,96 @@ function select(){
   app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.cpu=+b.dataset.f;startBattle(S.robots[0],cpuDef(S.cpu),['あなた','あいて']);});
 }
 
+/* ---------- sound ----------
+   BGM ：18パズルのボス曲（games/bgm/chain18-house.js の魔女曲）。たたかいの あいだだけ ながす。
+   効果音：既存の mp3（games/img/*.mp3）を 切り出して、WebAudio の 低音や ピコ音を かさねる（見切りタップ拳と おなじ やりかた）。
+   おと：0=ぜんぶ / 1=BGMなし / 2=なし（localStorage 'robo_sound'） */
+let ac=null,sfxBus=null,bgmBus=null,music=null;
+let SOUND=(()=>{try{return +(localStorage.getItem('robo_sound')||0)%3;}catch(e){return 0;}})();
+const SOUND_LABEL=['🔊 おと ON','🎵 BGM OFF','🔇 おと OFF'];
+const SFX_FILES={sword:'img/swordattak.mp3',magic:'img/magckatack.mp3',fire:'img/fireatack.mp3'};
+const SFX_RAW={},SFX_BUF={};
+// 切り出す位置：[音源, 開始(秒), 長さ(秒)]
+const CUT={slash:['sword',0.17,0.38],   // 刀の振り抜き → パンチの芯・ピシュン
+           thud :['magic',0.02,0.40],   // 低くこもった音 → 爆発の芯
+           blast:['fire' ,0.72,0.60]};  // ゴォッという噴射 → ミサイル発射
+for(const k in SFX_FILES)fetch(SFX_FILES[k]).then(r=>r.arrayBuffer()).then(b=>{SFX_RAW[k]=b;decodeSfx();}).catch(()=>{});
+function decodeSfx(){if(!ac)return;for(const k in SFX_RAW){const raw=SFX_RAW[k];delete SFX_RAW[k];try{ac.decodeAudioData(raw,b=>{SFX_BUF[k]=b;},()=>{});}catch(e){}}}
+function setGains(){if(!ac)return;sfxBus.gain.value=SOUND===2?0:.62;bgmBus.gain.value=SOUND===0?.5:0;}
+function audio(){
+  if(SOUND===2)return null;
+  try{
+    if(!ac){
+      const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+      try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}   // iOS のマナーモードでも鳴らす
+      ac=new AC();
+      // 出口のソフトリミッター（0.7 まで素通し）
+      const lim=ac.createWaveShaper(),NC=1024,cv=new Float32Array(NC);
+      for(let i=0;i<NC;i++){const x=i/(NC-1)*2-1,a=Math.abs(x);cv[i]=Math.sign(x)*(a<=.7?a:.7+.3*Math.tanh((a-.7)/.3));}
+      lim.curve=cv;lim.connect(ac.destination);
+      sfxBus=ac.createGain();sfxBus.connect(lim);bgmBus=ac.createGain();bgmBus.connect(lim);setGains();
+      decodeSfx();
+      if(window.Chain18House)music=Chain18House.create(ac,bgmBus,{want:()=>({p:3,boss:true}),level:()=>0,enabled:()=>SOUND===0});
+      if(G&&!G.over&&music)music.start();
+    }
+    if(ac.state!=='running'){try{ac.resume();}catch(e){}}
+    return ac;
+  }catch(e){return null;}
+}
+function unlockAudio(){
+  if(SOUND===2||(ac&&ac.state==='running'))return;
+  const a=audio();if(!a)return;
+  try{const s=a.createBufferSource();s.buffer=a.createBuffer(1,1,a.sampleRate);s.connect(a.destination);s.start(0);}catch(e){}
+}
+['touchend','pointerup','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,true));
+window.addEventListener('pagehide',()=>{if(!ac)return;if(music)music.stop();music=null;try{ac.close();}catch(e){}ac=null;});
+function bgm(on){if(!music){if(on)audio();if(!music)return;}if(on){music.stop();music.start();}else music.stop();}
+function cycleSound(){SOUND=(SOUND+1)%3;try{localStorage.setItem('robo_sound',SOUND);}catch(e){}audio();setGains();}
+function live(){return ac&&ac.state==='running'&&SOUND!==2?ac:null;}
+function cut(name,vol,rate,lp,delay){
+  const ctx=live();if(!ctx)return;
+  const c=CUT[name],buf=SFX_BUF[c[0]];if(!buf)return;
+  const r=rate||1,t=ctx.currentTime+(delay||0),d=c[2]/r;
+  const s=ctx.createBufferSource();s.buffer=buf;s.playbackRate.value=r;
+  const gn=ctx.createGain();
+  gn.gain.setValueAtTime(.0001,t);gn.gain.linearRampToValueAtTime(vol,t+.005);gn.gain.setValueAtTime(vol,t+d*.45);gn.gain.exponentialRampToValueAtTime(.0001,t+d);
+  let head=s;if(lp){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;s.connect(f);head=f;}
+  head.connect(gn);gn.connect(sfxBus);
+  try{s.start(t,c[1],c[2]);}catch(e){return;}
+  s.stop(t+d+.03);
+}
+// 周波数が f0→f1 に すべる音（低い sine で ドンッ、square で ピュン）
+function sweep(type,f0,f1,vol,dur,delay){
+  const ctx=live();if(!ctx)return;
+  const t=ctx.currentTime+(delay||0),o=ctx.createOscillator(),gn=ctx.createGain();
+  o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  gn.gain.setValueAtTime(vol,t);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(gn);gn.connect(sfxBus);o.start(t);o.stop(t+dur+.02);
+}
+const beep=(f,len,type,vol,delay)=>sweep(type||'square',f,f,vol,len,delay);
+// おなじ音は 60ms に1回まで（はやおくりで 鳴りすぎないように）
+const sfxAt={};
+function sfx(k,...a){if(!live())return;const w=performance.now();if(w-(sfxAt[k]||0)<60)return;sfxAt[k]=w;SFX[k](...a);}
+const SFX={
+  punch :()=>{cut('slash',.45,1.2,9000);sweep('sine',190,65,.32,.13);},
+  beam  :()=>{cut('slash',.16,2.2,12000);sweep('square',1800,420,.07,.14);},
+  spread:()=>{for(let k=0;k<3;k++){cut('slash',.12,1.9+k*.25,10000,k*.035);sweep('triangle',1100+k*220,500,.07,.09,k*.035);}},
+  launch:()=>{cut('blast',.42,1.35,5000);sweep('sine',140,60,.18,.18);},
+  boom  :big=>{cut('thud',big?.62:.5,big?.7:.85,big?900:1300);sweep('sine',170,32,big?.55:.42,big?.5:.35);if(big)cut('blast',.3,.8,2500,.05);},
+  zap   :()=>{cut('slash',.2,1.6,4000);sweep('sine',260,90,.16,.08);},       // ビーム・ばらまきが あたった
+  guard :()=>{cut('slash',.3,1.5,2200);beep(1320,.06,'square',.06);},
+  tick  :()=>{cut('slash',.12,1.8,1500);},                                   // たまが ブロックに あたった
+  count :()=>{beep(660,.12,'square',.14);},
+  fight :()=>{beep(988,.1,'square',.16);beep(1319,.3,'square',.16,.09);},
+  time  :()=>{beep(880,.15,'square',.16);beep(660,.15,'square',.16,.16);beep(440,.4,'square',.16,.32);},
+  win   :()=>{[[784,0,.12],[988,.11,.12],[1175,.22,.12],[1568,.34,.5]].forEach(a=>{beep(a[0],a[2],'square',.2,a[1]);beep(a[0]/2,a[2],'triangle',.15,a[1]);});},
+  lose  :()=>{[[392,0,.18],[349,.16,.18],[294,.32,.18],[220,.5,.7]].forEach(a=>beep(a[0],a[2],'triangle',.24,a[1]));}
+};
+
 /* ---------- battle ---------- */
 let G=null,raf=0;
 function fit(){const aw=$('#aw'),ar=$('#ar');if(!aw||!ar)return;const s=Math.max(200,Math.min(aw.clientWidth-16,aw.clientHeight-16));ar.style.width=ar.style.height=s+'px';}
-function stopGame(){cancelAnimationFrame(raf);G=null;window.removeEventListener('resize',fit);}
+function stopGame(){cancelAnimationFrame(raf);G=null;window.removeEventListener('resize',fit);bgm(false);}
 function mkBot(def,side){const b=BODIES[def.body];return {def,x:300,y:side?120:480,ang:side?Math.PI/2*-1:Math.PI/2*-1+0,hp:b.hp,max:b.hp,spd:b.spd,r:b.r,color:def.color,weapon:def.weapon,body:def.body,cd:40,wa:Math.random()*6.3,wt:0,dir:side?-1:1,guard:false,flash:0,punchT:0,active:-1,act:null,side,bump:0,bhit:0,sees:true,memo:{x:300,y:side?480:120}};}
 function panel(d,i,label,ctl){
   return `<div class="hpr"><span class="n" style="color:${d.color}">${esc(label)}：${esc(d.name)}</span><div class="bar"><i id="h${i}" style="width:100%;background:${d.color}"></i></div><span class="timer" data-tm>60</span></div>
@@ -396,6 +484,7 @@ function startBattle(a,b,labels){
   const ctx=cv.getContext('2d');ctx.scale(dpr,dpr);
   const A=mkBot(a,0),B=mkBot(b,1);B.ang=Math.PI/2;
   G={ctx,t:-150,bots:[A,B],bullets:[],parts:[],texts:[],over:0,labels,defs:[a,b]};
+  bgm(true);
   app.querySelectorAll('[data-sp]').forEach(x=>x.onclick=()=>{S.fast=!S.fast;app.querySelectorAll('[data-sp]').forEach(y=>y.textContent=S.fast?'ふつうの はやさ':'はやおくり ⏩');});
   app.querySelectorAll('[data-qt]').forEach(x=>x.onclick=()=>duoM?duo():select());
   loop();
@@ -473,10 +562,10 @@ function shoot(me,a,sp,dmg,life,r,kind){G.bullets.push({x:me.x+Math.cos(a)*(me.r
 function fire(me,foe,d,to){
   if(me.cd>0)return;
   const j=(Math.random()-.5)*.1;
-  if(me.weapon==='beam'){shoot(me,to+j,8,7,90,5,'beam');me.cd=28;}
-  else if(me.weapon==='missile'){shoot(me,to,3.8,14,200,7,'missile');me.cd=62;}
-  else if(me.weapon==='spread'){for(const o of[-.28,0,.28])shoot(me,to+o+j,6,6,34,5,'spread');me.cd=45;}
-  else if(me.weapon==='punch'&&d<=me.r+foe.r+16&&me.sees&&!segHit(me.x,me.y,foe.x,foe.y)){hit(foe,S.hard?10:15);me.punchT=10;me.cd=S.hard?40:35;foe.x+=Math.cos(to)*14;foe.y+=Math.sin(to)*14;}
+  if(me.weapon==='beam'){shoot(me,to+j,8,7,90,5,'beam');me.cd=28;sfx('beam');}
+  else if(me.weapon==='missile'){shoot(me,to,3.8,14,200,7,'missile');me.cd=62;sfx('launch');}
+  else if(me.weapon==='spread'){for(const o of[-.28,0,.28])shoot(me,to+o+j,6,6,34,5,'spread');me.cd=45;sfx('spread');}
+  else if(me.weapon==='punch'&&d<=me.r+foe.r+16&&me.sees&&!segHit(me.x,me.y,foe.x,foe.y)){hit(foe,S.hard?10:15);sfx(foe.guard?'guard':'punch');me.punchT=10;me.cd=S.hard?40:35;foe.x+=Math.cos(to)*14;foe.y+=Math.sin(to)*14;}
 }
 function hit(b,dmg){
   if(b.guard)dmg=Math.round(dmg*.3);
@@ -488,6 +577,8 @@ function step(){
   G.t++;
   const [A,B]=G.bots;
   if(G.over){if(++G.over===90)result();moveFx();return;}
+  if(G.t===-149||G.t===-100||G.t===-50)sfx('count');
+  if(G.t===0)sfx('fight');
   if(G.t<0)return;
   for(const b of G.bots){if(b.cd>0)b.cd--;if(b.flash>0)b.flash--;if(b.punchT>0)b.punchT--;}
   think(A,B);think(B,A);
@@ -497,8 +588,8 @@ function step(){
     const tg=q.owner===A?B:A;
     if(q.kind==='missile'){const want=Math.atan2(tg.y-q.y,tg.x-q.x);let cur=Math.atan2(q.vy,q.vx);const da=Math.atan2(Math.sin(want-cur),Math.cos(want-cur));cur+=Math.max(-.045,Math.min(.045,da));q.vx=Math.cos(cur)*q.sp;q.vy=Math.sin(cur)*q.sp;if(G.t%3===0)G.parts.push({x:q.x,y:q.y,vx:0,vy:0,l:18,c:'#adb5bd'});}
     q.x+=q.vx;q.y+=q.vy;q.life--;
-    if(Math.hypot(tg.x-q.x,tg.y-q.y)<tg.r+q.r){hit(tg,q.dmg);q.life=0;}
-    if(q.life>0&&inBlock(q.x,q.y,0)){q.life=0;q.owner.bhit=60;for(let k=0;k<5;k++){const a=Math.random()*6.3;G.parts.push({x:q.x,y:q.y,vx:Math.cos(a)*2,vy:Math.sin(a)*2,l:18,c:'#bcaaa4'});}}
+    if(Math.hypot(tg.x-q.x,tg.y-q.y)<tg.r+q.r){hit(tg,q.dmg);q.life=0;sfx(q.kind==='missile'?'boom':tg.guard?'guard':'zap');}
+    if(q.life>0&&inBlock(q.x,q.y,0)){q.life=0;sfx(q.kind==='missile'?'boom':'tick');q.owner.bhit=60;for(let k=0;k<5;k++){const a=Math.random()*6.3;G.parts.push({x:q.x,y:q.y,vx:Math.cos(a)*2,vy:Math.sin(a)*2,l:18,c:'#bcaaa4'});}}
     if(q.x<0||q.y<0||q.x>W||q.y>W)q.life=0;
   }
   G.bullets=G.bullets.filter(q=>q.life>0);
@@ -509,6 +600,8 @@ function step(){
     G.win=A.hp<=0&&B.hp<=0?-1:A.hp<=0?1:B.hp<=0?0:Math.abs(ra-rb)<.01?-1:ra>rb?0:1;
     if(G.win>=0){const L=G.bots[1-G.win];for(let k=0;k<40;k++){const a=Math.random()*6.3,s=1+Math.random()*5;G.parts.push({x:L.x,y:L.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:50,c:k%2?'#ff4d5e':'#ffbe0b'});}}
     A.guard=B.guard=false;
+    bgm(false);
+    if(G.win>=0)SFX.boom(true);else if(G.t>=LIMIT)sfx('time');
   }
 }
 function moveFx(){
@@ -560,6 +653,7 @@ function ui(){
 function result(){
   const w=G.win,duoM=S.mode==='duo',ov=$('#ov');if(!ov)return;
   const d=G.defs,l=G.labels;
+  if(w<0||!duoM&&w===1)sfx('lose');else sfx('win');
   if(duoM){
     const msg=i=>w<0?['🤝 ひきわけ','いい しょうぶ！']:w===i?['🏆 かち！',esc(d[i].name)+' の プログラムが かった！']:['😢 まけ…','カードを かえて リベンジ！'];
     const half=(i,flip)=>{const[m,s]=msg(i);return `<div class="rh ${flip?'flip':''}"><div class="t">${m}</div><p>${s}</p><div class="rbtn"><button class="big" data-again>もういちど</button><button class="big b" data-fix>ロボを なおす</button></div></div>`;};
