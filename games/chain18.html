@@ -688,10 +688,14 @@ body.f3 #fx::before{box-shadow:inset 0 0 120px 30px rgba(255,226,122,.7);animati
   .en.mob .ct{bottom:22px;left:0;min-width:24px;height:30px;padding:0 3px}
   .en.mob .ct b{font-size:19px;margin-top:3px}
   .gauge .top{align-items:center;gap:8px}
-  .gauge .side{flex:1 1 0}
-  #dmg{white-space:normal;text-align:right;line-height:1.15}
-  #dmg .ch{display:block;margin-left:0;font-size:10px}
-  #hint{font-size:12px;line-height:1.3}
+  /* 右側の文字（ダメージ・チャージ・ヒント）は行の高さに数えない：桁がふえても折り返しても盤面が下がらない（はみ出しは上へ） */
+  .gauge .side{flex:1 1 0;align-self:stretch;contain:size;container-type:size;justify-content:flex-end;overflow:visible}
+  #dmg{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;text-align:right;line-height:1.15}
+  #dmg b{font-size:min(22px,15cqw)}
+  #dmg::after{content:'';order:2;flex-basis:100%}
+  #dmg .all{order:3;font-size:10px}
+  #dmg .ch{order:4;margin-left:6px;font-size:10px}
+  #hint{font-size:12px;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:0}
   .gauge #aff{flex:none;align-self:center;height:66px;padding:5px 6px;box-sizing:content-box;zoom:.78;border-radius:10px;
     background:rgba(13,27,38,.6);box-shadow:0 0 0 1px var(--line)}
 }
@@ -922,7 +926,7 @@ body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin 
   <section class="gauge">
     <div class="top">
       <div class="count"><b id="n">0</b><span>/18</span></div>
-      <div class="side"><div id="dmg" aria-live="off">ダメージ<b id="dmgN">0</b><span class="all" id="dmgAll"></span><span class="ch" id="dmgCh"></span></div><div id="hint"></div></div>
+      <div class="side"><div id="dmg" aria-live="off"><span class="dl">ダメージ</span><b id="dmgN">0</b><span class="all" id="dmgAll"></span><span class="ch" id="dmgCh"></span></div><div id="hint"></div></div>
       <span class="hits" id="hitsbox">HP<b id="hits">8</b></span>
     </div>
     <div class="segs" id="segs"></div>
