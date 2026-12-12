@@ -107,11 +107,23 @@ h2{font-size:19px;margin:0 0 8px;font-weight:800}
 .ready{margin-left:auto;min-height:54px;padding:0 22px;border-radius:16px;border:3px solid var(--frame);box-shadow:0 4px 0 var(--frame);background:#2ec4b6;color:#fff;font-size:20px;font-weight:800}
 .wait{position:absolute;inset:0;background:rgba(29,35,69,.78);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;z-index:5;text-align:center;font-size:clamp(24px,4vw,36px);font-weight:800}
 .wait button{min-height:50px;padding:0 24px;border-radius:14px;background:#fff;color:#1d2345;font-size:18px;font-weight:800}
-/* select */
-.foes{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
-.foe{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:3px solid var(--frame);border-radius:16px;background:var(--soft);padding:10px;min-height:80px}
-.foe canvas{width:60px;height:60px;flex:none}
-.foe b{font-size:18px}.stars{color:#f4a300;letter-spacing:1px}
+/* solo: あいて・マップ（ロボと おなじ 画面） */
+.foes4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.foe2{position:relative;border:3px solid var(--frame);border-radius:14px;background:var(--soft);padding:6px 3px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;line-height:1.2;text-align:center}
+.foe2 canvas{width:52px;height:52px}.foe2 .stars{font-size:12px;letter-spacing:0}
+.foe2.sel{background:var(--acc);color:#fff;box-shadow:inset 0 0 0 3px #fff}.foe2.sel .stars{color:#ffe066}
+.foe2 .win{position:absolute;top:2px;right:4px;font-size:16px}
+.sel1 .maps{margin:0}.sel1 .mapb canvas{width:44px;height:44px}
+.gobar{position:sticky;bottom:0;z-index:4;padding:10px 0 calc(8px + env(safe-area-inset-bottom)) 44px;background:linear-gradient(transparent,var(--bg) 35%)}
+.gobar .big{margin:0;line-height:1.2}.gobar .big small{display:block;font-size:14px;font-weight:500}
+/* よこむき：タブレットを たてに してもらう（マウスの パソコンでは 出さない） */
+#turn{display:none}
+@media (orientation:landscape) and (pointer:coarse){
+  #turn{display:flex;position:fixed;inset:0;z-index:100;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--bg);color:var(--ink);text-align:center;font-weight:800;font-size:clamp(22px,4vw,34px);padding:20px}
+  #turn .ph{font-size:72px;animation:turnme 2s ease-in-out infinite}
+}
+@keyframes turnme{0%,30%{transform:rotate(-90deg)}60%,100%{transform:rotate(0)}}
+.stars{color:#f4a300;letter-spacing:1px}
 /* battle */
 .bp{flex:none;padding:8px 12px;background:var(--panel);border-block:3px solid var(--frame)}
 .hpr{display:flex;align-items:center;gap:10px}
@@ -137,6 +149,7 @@ h2{font-size:19px;margin:0 0 8px;font-weight:800}
 .rbtn .big{flex:1 1 140px;min-height:50px;font-size:17px;margin:6px 0}
 </style>
 <div id="app"></div>
+<div id="turn" aria-live="polite"><div class="ph">📱</div><div>タブレットを たてに してね</div><a href="../index.html" style="font-size:16px;color:inherit">← ゲームせんたくにもどる</a></div>
 
 <script src="bgm/chain18-house.js"></script>
 <script>
@@ -206,9 +219,9 @@ const app=$('#app');
 
 function defRobot(i){return {name:i?'ブルーロボ':'レッドロボ',body:'normal',weapon:'beam',color:COLORS[i?1:0],rules:[['far','go'],['always','attack'],['none','wander'],['none','wander']]};}
 function load(i){try{const r=JSON.parse(localStorage.getItem('robo_p'+i));if(r&&r.rules&&BODIES[r.body]&&WEAPONS[r.weapon])return r;}catch(e){}return defRobot(i);}
-function save(){try{localStorage.setItem('robo_p0',JSON.stringify(S.robots[0]));localStorage.setItem('robo_p1',JSON.stringify(S.robots[1]));localStorage.setItem('robo_win',JSON.stringify(S.beaten));localStorage.setItem('robo_hard',S.hard?'1':'0');localStorage.setItem('robo_map',S.map);}catch(e){}}
+function save(){try{localStorage.setItem('robo_p0',JSON.stringify(S.robots[0]));localStorage.setItem('robo_p1',JSON.stringify(S.robots[1]));localStorage.setItem('robo_win',JSON.stringify(S.beaten));localStorage.setItem('robo_hard',S.hard?'1':'0');localStorage.setItem('robo_map',S.map);localStorage.setItem('robo_cpu',S.cpu||0);}catch(e){}}
 function loadBeaten(){try{return JSON.parse(localStorage.getItem('robo_win'))||[];}catch(e){return [];}}
-const S={mode:'cpu',robots:[load(0),load(1)],beaten:loadBeaten(),fast:false,ready:[false,false],map:(()=>{try{return localStorage.getItem('robo_map')||'open';}catch(e){return 'open';}})(),pop:[false,false],hard:(()=>{try{return localStorage.getItem('robo_hard')==='1';}catch(e){return false;}})()};
+const S={mode:'cpu',cpu:(()=>{try{return +localStorage.getItem('robo_cpu')||0;}catch(e){return 0;}})(),robots:[load(0),load(1)],beaten:loadBeaten(),fast:false,ready:[false,false],map:(()=>{try{return localStorage.getItem('robo_map')||'open';}catch(e){return 'open';}})(),pop:[false,false],hard:(()=>{try{return localStorage.getItem('robo_hard')==='1';}catch(e){return false;}})()};
 
 /* ---------- drawing ---------- */
 function shade(hex,a){const n=parseInt(hex.slice(1),16);const f=v=>Math.max(0,Math.min(255,v+a));return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`;}
@@ -345,12 +358,24 @@ function picker(host,title,dict,cur,cb){
   host.appendChild(m);
   m.onclick=e=>{const t=e.target.closest('[data-k],[data-x]');if(e.target===m||t&&t.hasAttribute('data-x')){m.remove();return;}if(t){cb(t.dataset.k);m.remove();}};
 }
+/* ひとりで：ロボ・あいて・マップを 1画面で えらび、下の「たたかう！」で スタート */
 function solo(){
   stopGame();setFull(false);
-  app.innerHTML=`<div class="top"><button class="back" id="bk">← もどる</button><b>ロボを つくろう ${S.hard?'<span class="mtag">👁️ むずかしい</span>':''}</b></div><div id="edh"></div><button class="big" id="go">たたかう！</button>`;
+  if(!CPUS[S.cpu])S.cpu=0;
+  app.innerHTML=`<div class="top"><button class="back" id="bk">← もどる</button><b>ロボを つくろう ${S.hard?'<span class="mtag">👁️ むずかしい</span>':''}</b></div><div id="edh"></div>
+  <div class="card sel1"><h2>あいて</h2>
+    <div class="foes4">${CPUS.map((f,k)=>`<button class="foe2 ${S.cpu===k?'sel':''}" data-f="${k}"><canvas></canvas><b>${f.name}</b><span class="stars">${'★'.repeat(f.stars)}${'☆'.repeat(4-f.stars)}</span>${S.beaten.includes((S.hard?'h':'')+k)?'<span class="win">🏆</span>':''}</button>`).join('')}</div>
+    <h2 style="margin-top:10px">マップ</h2><div class="maps">${mapBtns()}</div>
+    <div class="hint" style="margin:8px 0 0">まけたら、プログラムの じゅんばんを かえて みよう！</div></div>
+  <div class="gobar"><button class="big" id="go"></button></div>`;
   editor($('#edh'),0,false);
+  app.querySelectorAll('.foe2 canvas').forEach((cv,k)=>preview(cv,cpuDef(k)));
+  const goTxt=()=>{$('#go').innerHTML=`たたかう！<small>VS ${esc(CPUS[S.cpu].name)}・${MAPS[S.map].name}</small>`;};
+  goTxt();
+  bindMaps(goTxt);
+  app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.cpu=+b.dataset.f;save();app.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('sel',x===b));goTxt();});
   $('#bk').onclick=home;
-  $('#go').onclick=()=>{save();select();};
+  $('#go').onclick=()=>{save();startBattle(S.robots[0],cpuDef(S.cpu),['あなた','あいて']);};
   window.scrollTo(0,0);
 }
 function duo(){
@@ -362,19 +387,8 @@ function duo(){
   $('#mp').onclick=e=>{const ks=Object.keys(MAPS);S.map=ks[(ks.indexOf(S.map)+1)%ks.length];save();e.target.textContent=MAPS[S.map].e+' '+MAPS[S.map].name;};
 }
 function mapBtns(){return Object.entries(MAPS).map(([k,m])=>`<button class="mapb ${S.map===k?'sel':''}" data-map="${k}"><canvas></canvas><span>${m.name}</span></button>`).join('');}
-function bindMaps(re){app.querySelectorAll('[data-map]').forEach(b=>{const cv=b.querySelector('canvas'),dpr=window.devicePixelRatio||1,s=cv.clientWidth||64;cv.width=cv.height=s*dpr;const c=cv.getContext('2d');c.scale(s*dpr/600,s*dpr/600);const keep=S.map;S.map=b.dataset.map;drawFloor(c,600,600);drawBlocks(c);S.map=keep;b.onclick=()=>{S.map=b.dataset.map;save();re();};});}
+function bindMaps(re){app.querySelectorAll('[data-map]').forEach(b=>{const cv=b.querySelector('canvas'),dpr=window.devicePixelRatio||1,s=cv.clientWidth||64;cv.width=cv.height=s*dpr;const c=cv.getContext('2d');c.scale(s*dpr/600,s*dpr/600);const keep=S.map;S.map=b.dataset.map;drawFloor(c,600,600);drawBlocks(c);S.map=keep;b.onclick=()=>{S.map=b.dataset.map;save();app.querySelectorAll('[data-map]').forEach(x=>x.classList.toggle('sel',x===b));re();};});}
 function checkReady(){if(S.ready[0]&&S.ready[1])setTimeout(()=>{if(S.ready[0]&&S.ready[1])startBattle(S.robots[0],S.robots[1],['1P','2P']);},700);}
-function select(){
-  setFull(false);
-  app.innerHTML=`<div class="top"><button class="back" id="bk">← ロボを なおす</button><b>あいてを えらぼう ${S.hard?'<span class="mtag">👁️ むずかしい</span>':''}</b></div>
-  <div class="maps">${mapBtns()}</div>
-  <div class="foes">${CPUS.map((f,k)=>`<button class="foe" data-f="${k}"><canvas></canvas><span style="flex:1"><b>${f.name}</b> ${S.beaten.includes((S.hard?'h':'')+k)?'🏆':''}<br><span class="stars">${'★'.repeat(f.stars)}${'☆'.repeat(4-f.stars)}</span> <small>${BODIES[cpuDef(k).body].name}・${WEAPONS[f.weapon].name}</small></span></button>`).join('')}</div>
-  <div class="hint" style="margin-top:12px">まけたら、プログラムの じゅんばんを かえて みよう！</div>`;
-  app.querySelectorAll('.foe canvas').forEach((cv,k)=>preview(cv,cpuDef(k)));
-  $('#bk').onclick=solo;
-  bindMaps(select);
-  app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.cpu=+b.dataset.f;startBattle(S.robots[0],cpuDef(S.cpu),['あなた','あいて']);});
-}
 
 /* ---------- sound ----------
    BGM ：18パズルのボス曲（games/bgm/chain18-house.js の魔女曲）。たたかいの あいだだけ ながす。
@@ -486,7 +500,7 @@ function startBattle(a,b,labels){
   G={ctx,t:-150,bots:[A,B],bullets:[],parts:[],texts:[],over:0,labels,defs:[a,b]};
   bgm(true);
   app.querySelectorAll('[data-sp]').forEach(x=>x.onclick=()=>{S.fast=!S.fast;app.querySelectorAll('[data-sp]').forEach(y=>y.textContent=S.fast?'ふつうの はやさ':'はやおくり ⏩');});
-  app.querySelectorAll('[data-qt]').forEach(x=>x.onclick=()=>duoM?duo():select());
+  app.querySelectorAll('[data-qt]').forEach(x=>x.onclick=()=>duoM?duo():solo());
   loop();
 }
 function loop(){
@@ -683,11 +697,10 @@ function result(){
     if(w<0){m='🤝 ひきわけ';s='いい しょうぶ だった！';}
     else if(w===0){m='🏆 かち！';s='きみの プログラム、すごい！';const bk=(S.hard?'h':'')+S.cpu;if(!S.beaten.includes(bk)){S.beaten.push(bk);save();}}
     else{m='😢 まけ…';s='カードの じゅんばんを かえて みよう';}
-    ov.innerHTML=`<div class="res"><div class="rh"><div class="t">${m}</div><p>${s}</p><div class="rbtn"><button class="big" data-again>もういちど</button><button class="big b" data-fix>ロボを なおす</button><button class="big w" data-other>ほかの あいて</button></div></div></div>`;
+    ov.innerHTML=`<div class="res"><div class="rh"><div class="t">${m}</div><p>${s}</p><div class="rbtn"><button class="big" data-again>もういちど</button><button class="big b" data-fix>もどる</button></div></div></div>`;
   }
   ov.querySelectorAll('[data-again]').forEach(b=>b.onclick=()=>startBattle(d[0],d[1],l));
   ov.querySelectorAll('[data-fix]').forEach(b=>b.onclick=()=>duoM?duo():solo());
-  ov.querySelectorAll('[data-other]').forEach(b=>b.onclick=select);
 }
 home();
 }
