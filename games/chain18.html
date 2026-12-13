@@ -911,6 +911,8 @@ body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin 
 #title #tStory small{display:block;font-size:.6em;font-weight:700}
 #title #tNew{font-size:13px;padding:8px;border-radius:12px;background:none;color:var(--muted);border-color:var(--line)}
 #title #tNew:not(.show){display:none}
+#title #tTrain{font-size:clamp(16px,2.8vmin,22px);padding:12px;background:var(--panel);color:var(--ink);border:1.5px solid var(--g2)}
+#title #tTrain small{display:block;font-size:.62em;font-weight:700;color:var(--muted)}
 #title #tDebug{font-size:clamp(14px,2.4vmin,18px);padding:10px;background:#2b3252;color:#EDF1FF;border:1.5px dashed #4a5480}
 #title .back{font-size:13px;color:var(--muted);text-decoration:underline;padding:4px}
 body.story #pmenu .dbg{display:none}
@@ -989,6 +991,7 @@ body.story #pmenu .dbg{display:none}
   <div class="tbtn">
     <button id="tStory" type="button">📖 ストーリーモード<small id="tStoryS"></small></button>
     <button id="tNew" type="button">はじめから（修行から）</button>
+    <button id="tTrain" type="button">🥋 修行モード<small>なぞりかた・スキルを れんしゅう</small></button>
     <button id="tDebug" type="button">🛠 デバッグモード<small style="display:block;font-size:.7em;font-weight:700;color:#aab3d6">ステージ・ボスを えらんで あそぶ</small></button>
   </div>
   <a class="back" href="../index.html">← ゲームせんたくにもどる</a>
@@ -2312,6 +2315,7 @@ function hud(){
     $('overT').textContent=lose?'GAME OVER':stars();
     $('overP').textContent=lose?'HPが0になった…　'+stName():stName()+' クリア';
     $('overB').style.display=lose?'none':'';
+    if(MODE==='train') $('overB').textContent='タイトルへ';
     $('overD').innerHTML='<dt>のこりHP</dt><dd>'+Math.max(0,MAXHITS-S.hits)+' / '+MAXHITS+'</dd>'
       +'<dt>ウェーブ別に へったHP</dt><dd>'+S.whits.join(' · ')+'</dd>'
       +'<dt>手数</dt><dd>'+S.used+' 手</dd>'
@@ -3174,7 +3178,7 @@ var lastStage=1;   // the normal stage to go back to when leaving boss mode
 /* タイトル画面とモード。story … ステージを順に進める（ステージ・ボス選択はポーズに出さない、進みは localStorage に残る）／
    debug … いままでどおり、ポーズのパネルで好きなステージ・ボスに飛べる */
 var MODE='';
-function setMode(m){ MODE=m; document.body.classList.toggle('story',m==='story'); document.body.classList.toggle('debug',m==='debug'); }
+function setMode(m){ MODE=m; document.body.classList.toggle('story',m==='story'||m==='train'); document.body.classList.toggle('debug',m==='debug'); }
 function storyAt(v){ try{ if(v!=null) localStorage.setItem('chain18-story',''+v); var n=+localStorage.getItem('chain18-story'); return n>0?n:0; }catch(e){ return v||0; } }
 function storyNext(){ var n=storyAt(); return n>0?n:trSeen()?1:0; }   // 0 = 修行
 function titleShow(){
@@ -3187,13 +3191,14 @@ function titleShow(){
 function titleGo(m,n){ audio(); tone(6); setTimeout(function(){tone(10)},70); $('title').classList.remove('show'); setMode(m); startStage(n); }
 $('tStory').addEventListener('click',function(){ titleGo('story',storyNext()); });
 $('tNew').addEventListener('click',function(){ if(!confirm('はじめから（修行から）あそびますか？\nつづきの きろくは そのままです')) return; titleGo('story',0); });
+$('tTrain').addEventListener('click',function(){ titleGo('train',0); });   // 修行だけ（終わったらタイトルへ）
 $('tDebug').addEventListener('click',function(){ titleGo('debug',lastStage); });
 $('toTitle').addEventListener('click',function(){ titleShow(); });
 function goStage(d){
   if(S.bk){ var k=S.bk+d; if(k>=1&&k<=BOSS_ORDER.length) startStage(0,k); }
   else if(S.stage+d>=0) startStage(S.stage+d);
 }
-$('overB').addEventListener('click',function(){ audio(); goStage(1); });
+$('overB').addEventListener('click',function(){ audio(); if(MODE==='train') titleShow(); else goStage(1); });
 $('overR').addEventListener('click',function(){ audio(); goStage(0); });
 $('bossSel').innerHTML='<option value="0">ふつう</option>'+BOSS_ORDER.map(function(k,i){ return '<option value="'+(i+1)+'">BOSS'+(i+1)+' '+BOSSES[k].name+'</option>'; }).join('');
 $('bossSel').addEventListener('change',function(){
@@ -3226,7 +3231,7 @@ function start(d){
     (d.bombs||[]).forEach(function(b){ var g=grid[b[0]]&&grid[b[0]][b[1]]; if(g&&g.color!==RAINBOW){ g.bomb=b[2]; g.bcol=b[3]; g.nod=!!b[4]; drawBomb(g); } });
     (d.frz||[]).forEach(function(f){ var g=grid[f[0]]&&grid[f[0]][f[1]]; if(g){ g.frz=f[2]; drawFrz(g); } });
     newQueue(d.queue); buildEnemies(); hud(); refresh(); if(S.tr){ trSay(); trArm(1200); }
-    setMode(d.mode==='story'?'story':'debug');
+    setMode(d.mode==='story'||d.mode==='train'?d.mode:'debug');
   }else{
     lastStage=storyNext()||1; titleShow();   // まずタイトル画面（ストーリー／デバッグを えらぶ）
   }
