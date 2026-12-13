@@ -102,10 +102,49 @@
   .legend .lDuo{background:#3FD98B;color:#052a18;}
   .legend .lMulti{background:var(--gold);color:#000;}
 
+  /* QRコード（ほかの端末で同じページを開く用） */
+  .qrBtn{
+    position:fixed;top:12px;right:12px;z-index:10;
+    font-family:"DotGothic16";font-size:14px;color:#000;background:var(--gold);
+    border:2px solid #000;box-shadow:2px 2px 0 #000;border-radius:99px;
+    padding:6px 14px;cursor:pointer;
+  }
+  .qrBtn:active{transform:translateY(2px);box-shadow:0 0 0 #000;}
+  .qrModal{
+    position:fixed;inset:0;z-index:20;display:none;
+    align-items:center;justify-content:center;background:rgba(0,0,0,.7);padding:16px;
+  }
+  .qrModal.open{display:flex;}
+  .qrBox{
+    background:var(--panel);border:3px solid var(--gold);border-radius:18px;
+    padding:20px;display:flex;flex-direction:column;align-items:center;gap:12px;
+    max-width:100%;text-align:center;
+  }
+  .qrBox h2{font-family:"DotGothic16";font-size:20px;color:var(--gold);}
+  .qrBox p{font-size:13px;opacity:.8;}
+  .qrImg{background:#fff;padding:12px;border-radius:12px;line-height:0;}
+  .qrImg svg{width:min(280px,70vw);height:auto;display:block;}
+  .qrUrl{font-size:12px;opacity:.7;word-break:break-all;max-width:320px;}
+  .qrClose{
+    font-family:"DotGothic16";font-size:16px;color:#000;background:var(--gold);
+    border:2px solid #000;box-shadow:2px 2px 0 #000;border-radius:12px;padding:8px 28px;cursor:pointer;
+  }
+
   footer{font-size:11px;opacity:.5;text-align:center;line-height:1.8;}
 </style>
 </head>
 <body>
+
+<button class="qrBtn" id="qrBtn" type="button">📱 QRコード</button>
+<div class="qrModal" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
+  <div class="qrBox">
+    <h2 id="qrTitle">📱 スマホで ひらく</h2>
+    <p>カメラで よみとると このページが ひらくよ</p>
+    <div class="qrImg" id="qrImg"></div>
+    <div class="qrUrl" id="qrUrl"></div>
+    <button class="qrClose" id="qrClose" type="button">とじる</button>
+  </div>
+</div>
 
 <header>
   <div class="marquee">★ INSERT COIN FREE ★</div>
@@ -391,7 +430,31 @@
 
 <footer><a href="jukebox.html" title="ジュークボックス（デバッグ）" style="color:inherit;text-decoration:none">🎵</a></footer>
 
+<script src="qrcode.js"></script>
 <script>
+// QRコード … 今ひらいているトップページのURL（index.html やクエリは落とす）を表示する
+(() => {
+  const modal = document.getElementById('qrModal');
+  const url = location.origin + location.pathname.replace(/index\.html$/, '');
+  let made = false;
+  const open = () => {
+    if (!made) {
+      const qr = qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      document.getElementById('qrImg').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+      document.getElementById('qrUrl').textContent = url;
+      made = true;
+    }
+    modal.classList.add('open');
+  };
+  const close = () => modal.classList.remove('open');
+  document.getElementById('qrBtn').addEventListener('click', open);
+  document.getElementById('qrClose').addEventListener('click', close);
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+})();
+
 // オフラインで遊べるようにキャッシュを準備するService Workerを登録
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
