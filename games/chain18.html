@@ -481,6 +481,8 @@ body.f3 #lid::before{animation-duration:1.1s}
 #lead .go.next{background:var(--panel);color:var(--ink)}
 #lead .back{font-size:clamp(12px,1.9vmin,15px);color:var(--muted);text-decoration:underline;padding:2px;text-align:center}
 #lead.view .back{display:none}
+/* ストーリーモードの開始：タイトルの上でキャラをえらぶ（✕でタイトルにもどる） */
+body.tpick #lead{z-index:46;background:rgba(5,12,18,.9)}
 #ldrB{font-size:15px;padding:0;display:none;overflow:hidden}
 #ldrB .fcim{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
 #cutin.ld.long .txt b{font-size:clamp(16px,3.6vw,30px);white-space:nowrap}
@@ -3116,12 +3118,12 @@ function startStage(n,bk){
 }
 /* leader screen. Opened at a stage's start the first time (no leader yet), or from the face button.
    From the face button a change counts at once only before the stage's first move; later it is kept for the next stage */
-var choosing=false, leadThen=null, leadTab='';
-function leadFree(){ return !S.leader||(S.wave===0&&S.used===0&&!S.over); }
+var choosing=false, leadThen=null, leadTab='', leadTitle=false;
+function leadFree(){ return leadTitle||!S.leader||(S.wave===0&&S.used===0&&!S.over); }
 function leadShow(on,then){
   choosing=on; leadThen=on?then||null:null; $('lead').classList.toggle('show',on);
   if(!on) return;
-  $('lead').classList.toggle('view',!!S.leader);
+  $('lead').classList.toggle('view',!!S.leader||leadTitle);
   leadTab=leadPref()||S.leader||LEADERS[0].k;
   leadDraw();
 }
@@ -3168,11 +3170,11 @@ $('leadR').addEventListener('click',function(){ leadStep(1); });
 $('leadGo').addEventListener('click',function(){
   if(!choosing) return; audio();
   leadPref(leadTab);
-  if(leadFree()) S.leader=leadTab;
-  var then=leadThen; leadShow(false); tone(6); setTimeout(function(){tone(10)},70);
-  hud(); refresh(); if(then) then();
+  if(leadFree()&&!leadTitle) S.leader=leadTab;
+  var then=leadThen, fromTitle=leadTitle; leadTitleEnd(); leadShow(false); tone(6); setTimeout(function(){tone(10)},70);
+  if(!fromTitle){ hud(); refresh(); } if(then) then();   // タイトルから：まだ盤面が無いので、そのままステージを始める
 });
-$('leadX').addEventListener('click',function(){ audio(); leadShow(false); hud(); refresh(); });
+$('leadX').addEventListener('click',function(){ audio(); if(leadTitle){ leadTitleEnd(); leadShow(false); return; } leadShow(false); hud(); refresh(); });
 $('ldrB').addEventListener('click',function(){ audio(); if(busy||dragging||choosing||S.tr) return; skill=null; pick=null; grp=null; leadShow(true); refresh(); });
 var lastStage=1;   // the normal stage to go back to when leaving boss mode
 /* タイトル画面とモード。story … ステージを順に進める（ステージ・ボス選択はポーズに出さない、進みは localStorage に残る）／
@@ -3189,8 +3191,15 @@ function titleShow(){
   $('title').classList.add('show');
 }
 function titleGo(m,n){ audio(); tone(6); setTimeout(function(){tone(10)},70); $('title').classList.remove('show'); setMode(m); startStage(n); }
-$('tStory').addEventListener('click',function(){ titleGo('story',storyNext()); });
-$('tNew').addEventListener('click',function(){ if(!confirm('はじめから（修行から）あそびますか？\nつづきの きろくは そのままです')) return; titleGo('story',0); });
+// ストーリーモードは キャラ（リーダー）を えらんでから スタート
+function storyPick(n){
+  audio(); tone(4,true);
+  leadTitle=true; document.body.classList.add('tpick');
+  leadShow(true,function(){ titleGo('story',n); });
+}
+function leadTitleEnd(){ leadTitle=false; document.body.classList.remove('tpick'); }
+$('tStory').addEventListener('click',function(){ storyPick(storyNext()); });
+$('tNew').addEventListener('click',function(){ if(!confirm('はじめから（修行から）あそびますか？\nつづきの きろくは そのままです')) return; storyPick(0); });
 $('tTrain').addEventListener('click',function(){ titleGo('train',0); });   // 修行だけ（終わったらタイトルへ）
 $('tDebug').addEventListener('click',function(){ titleGo('debug',lastStage); });
 $('toTitle').addEventListener('click',function(){ titleShow(); });
