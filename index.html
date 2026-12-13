@@ -82,6 +82,7 @@
 
   .card.locked{opacity:.55;filter:saturate(.4);}
   .card.locked h2{color:#8fa0d8;}
+  .card.locked .players{display:none;} /* 斜めリボンと重なるので隠す */
   .soon{
     position:absolute;top:14px;right:-38px;transform:rotate(35deg);
     background:var(--pink);color:#fff;font-family:"DotGothic16";font-size:11px;
@@ -327,28 +328,6 @@
       <span class="tag">🔍 推理アドベンチャー</span><span class="tag">⏱ 5〜10分</span>
     </div>
   </a>
-  <!-- ⑯ しかくいせかいの大ぼうけん（プレイ可能） -->
-  <a class="card play solo" href="games/shikakui-daibouken.html">
-    <div class="cardTop">
-      <div class="icon">🗺️</div>
-      <div class="players">👤 ひとり</div>
-    </div>
-    <h2>しかくいせかいの大ぼうけん</h2>
-    <div class="tags">
-      <span class="tag">📖 かん字</span><span class="tag">⚔️ ぼうけん</span>
-    </div>
-  </a>
-  <!-- ⑰ あみだ魔法陣（プレイ可能） -->
-  <a class="card play duo" href="games/amida-mahoujin.html">
-    <div class="cardTop">
-      <div class="icon">🔮</div>
-      <div class="players">👥 1〜2人</div>
-    </div>
-    <h2>あみだ魔法陣</h2>
-    <div class="tags">
-      <span class="tag">✏️ おえかき</span><span class="tag">⏱ 3分〜</span>
-    </div>
-  </a>
   <!-- ⑱ 見切りタップ拳（プレイ可能） -->
   <a class="card play solo" href="games/mikiri-tap-ken.html">
     <div class="cardTop">
@@ -371,17 +350,6 @@
       <span class="tag">💣 アクション</span><span class="tag">⏱ 3分〜</span>
     </div>
   </a>
-  <!-- ⑳ あさの こない むら（プレイ可能） -->
-  <a class="card play solo" href="games/asa-no-konai-mura.html">
-    <div class="cardTop">
-      <div class="icon">🌙</div>
-      <div class="players">👤 ひとり</div>
-    </div>
-    <h2>あさの こない むら</h2>
-    <div class="tags">
-      <span class="tag">🔍 推理アドベンチャー</span><span class="tag">⏱ 10分〜</span>
-    </div>
-  </a>
   <!-- ㉑ 18チェイン（プレイ可能） -->
   <a class="card play solo" href="games/chain18.html">
     <div class="cardTop">
@@ -391,28 +359,6 @@
     <h2>18チェイン</h2>
     <div class="tags">
       <span class="tag">🧩 なぞりパズル</span><span class="tag">⏱ 5分〜</span>
-    </div>
-  </a>
-  <!-- ㉒ おばけカメラ（あめの よるの がっこうたんけん・しさくばん） -->
-  <a class="card play solo" href="games/obake-camera.html">
-    <div class="cardTop">
-      <div class="icon">📷</div>
-      <div class="players">👤 ひとり</div>
-    </div>
-    <h2>おばけカメラ</h2>
-    <div class="tags">
-      <span class="tag">👻 ぼうけん</span><span class="tag">📸 さつえい</span><span class="tag">⏱ 10分〜</span>
-    </div>
-  </a>
-  <!-- ㉓ へやの ゆうれい（スマホ向けAR・PoC） -->
-  <a class="card play solo" href="games/yurei-poc.html">
-    <div class="cardTop">
-      <div class="icon">👻</div>
-      <div class="players">👤 ひとり</div>
-    </div>
-    <h2>へやの ゆうれい</h2>
-    <div class="tags">
-      <span class="tag">📱 スマホ・カメラ</span><span class="tag">🧪 しさくばん</span><span class="tag">⏱ 3分〜</span>
     </div>
   </a>
   <!-- ㉔ もしもロボ・バトル（プレイ可能） -->
@@ -426,6 +372,62 @@
       <span class="tag">⚔️ 対戦</span><span class="tag">🧩 プログラミング</span><span class="tag">⏱ 3〜10分</span>
     </div>
   </a>
+  <!-- ===== じゅんびちゅう（テスト版品質のため一覧の下にまとめて非表示扱い）。戻すときは <a class="card play …" href="games/…"> に書き戻す ===== -->
+  <!-- ⑯ しかくいせかいの大ぼうけん（じゅんびちゅう・タップ不可。ページ自体はURL直打ちで開ける） -->
+  <div class="card locked" aria-disabled="true"><div class="soon">じゅんびちゅう</div>
+    <div class="cardTop">
+      <div class="icon">🗺️</div>
+      <div class="players">👤 ひとり</div>
+    </div>
+    <h2>しかくいせかいの大ぼうけん</h2>
+    <div class="tags">
+      <span class="tag">📖 かん字</span><span class="tag">⚔️ ぼうけん</span>
+    </div>
+  </div>
+  <!-- ⑰ あみだ魔法陣（じゅんびちゅう・タップ不可。ページ自体はURL直打ちで開ける） -->
+  <div class="card locked" aria-disabled="true"><div class="soon">じゅんびちゅう</div>
+    <div class="cardTop">
+      <div class="icon">🔮</div>
+      <div class="players">👥 1〜2人</div>
+    </div>
+    <h2>あみだ魔法陣</h2>
+    <div class="tags">
+      <span class="tag">✏️ おえかき</span><span class="tag">⏱ 3分〜</span>
+    </div>
+  </div>
+  <!-- ⑳ あさの こない むら（じゅんびちゅう・タップ不可。ページ自体はURL直打ちで開ける） -->
+  <div class="card locked" aria-disabled="true"><div class="soon">じゅんびちゅう</div>
+    <div class="cardTop">
+      <div class="icon">🌙</div>
+      <div class="players">👤 ひとり</div>
+    </div>
+    <h2>あさの こない むら</h2>
+    <div class="tags">
+      <span class="tag">🔍 推理アドベンチャー</span><span class="tag">⏱ 10分〜</span>
+    </div>
+  </div>
+  <!-- ㉒ おばけカメラ（じゅんびちゅう・タップ不可。ページ自体はURL直打ちで開ける） -->
+  <div class="card locked" aria-disabled="true"><div class="soon">じゅんびちゅう</div>
+    <div class="cardTop">
+      <div class="icon">📷</div>
+      <div class="players">👤 ひとり</div>
+    </div>
+    <h2>おばけカメラ</h2>
+    <div class="tags">
+      <span class="tag">👻 ぼうけん</span><span class="tag">📸 さつえい</span><span class="tag">⏱ 10分〜</span>
+    </div>
+  </div>
+  <!-- ㉓ へやの ゆうれい（じゅんびちゅう・タップ不可。ページ自体はURL直打ちで開ける） -->
+  <div class="card locked" aria-disabled="true"><div class="soon">じゅんびちゅう</div>
+    <div class="cardTop">
+      <div class="icon">👻</div>
+      <div class="players">👤 ひとり</div>
+    </div>
+    <h2>へやの ゆうれい</h2>
+    <div class="tags">
+      <span class="tag">📱 スマホ・カメラ</span><span class="tag">🧪 しさくばん</span><span class="tag">⏱ 3分〜</span>
+    </div>
+  </div>
 </main>
 
 <footer><a href="jukebox.html" title="ジュークボックス（デバッグ）" style="color:inherit;text-decoration:none">🎵</a></footer>
