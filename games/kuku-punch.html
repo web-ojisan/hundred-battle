@@ -268,6 +268,10 @@ button, summary { font-family: var(--font-body); }
 .burn { position: absolute; inset: 0 0 -15% 0; opacity: 0; background:
   radial-gradient(ellipse 70% 55% at 50% 105%, rgba(255,246,170,.95), rgba(255,214,10,.85) 35%, rgba(255,120,0,.8) 60%, rgba(255,59,48,.55) 80%, transparent 100%),
   linear-gradient(to top, rgba(255,120,0,.75), rgba(255,59,48,.35) 60%, transparent); }
+.burn.dark { background:
+  radial-gradient(ellipse 70% 55% at 50% 105%, rgba(70,60,90,.95), rgba(30,24,40,.9) 40%, rgba(15,12,22,.8) 65%, rgba(60,40,90,.45) 85%, transparent 100%),
+  linear-gradient(to top, rgba(10,8,16,.85), rgba(40,30,60,.4) 60%, transparent); }
+.ember.dark { background: #2a2433; border-color: #b9b4c8; }
 .ember { position: absolute; bottom: -10px; width: 12px; height: 16px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #ffd60a; border: 2px solid #ff3b30; }
 .enemy.punching .guard-r { visibility: hidden; }
 .twinkle { position: absolute; width: 130px; height: 130px; translate: -50% -50%; }
@@ -916,7 +920,8 @@ button, summary { font-family: var(--font-body); }
     { name: 'ヒグマ', img: 'brown-bear', atkWords: ['ザシュッ', 'ガリッ', 'バリッ'],   shirt: '#1fb37a', hair: '#14110f', skin: '#f2d3b3' },
     { name: 'しょうねん剣士', img: 'swordsman', size: 1.34, drop: 0.3,   // 全身の絵なので、大きくして、ひざから下を画面の下に切る
       atkWords: ['ズバッ', 'ザンッ', 'シャキン'], shirt: '#ff8a3d', hair: '#2b2140', skin: '#f6c9a0' },
-    { name: 'ドラゴン', img: 'dragon', size: 1.4, atk: 'fire', atkWords: ['ボォォ', 'ゴォォ', 'メラッ'], shirt: '#ff8a3d', hair: '#2b2140', skin: '#f6c9a0' },   // size：絵を大きく見せる倍率／drop：絵を下にずらして足もとを切る量（絵の高さに対する割合）
+    { name: 'ドラゴン', img: 'dragon', size: 1.4, atk: 'fire', atkWords: ['ボォォ', 'ゴォォ', 'メラッ'], shirt: '#ff8a3d', hair: '#2b2140', skin: '#f6c9a0' },
+    { name: 'やみの魔王', img: 'dark-mage', atk: 'dark', atkWords: ['ゴゴゴ', 'ズオォ', 'ダーク！'], shirt: '#3a3a48', hair: '#14110f', skin: '#f6dcc4' },   // size：絵を大きく見せる倍率／drop：絵を下にずらして足もとを切る量（絵の高さに対する割合）
   ];
   const R = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
   // モードごとに出てくる数（段にも、かける数にも使う）。10は出さない
@@ -935,7 +940,7 @@ button, summary { font-family: var(--font-body); }
     ['hole', '穴あき', '3 × □ = 12 の形で出します。わり算の考え方の練習になります。記録は別の表に残ります。'],
     ['mix',  'まぜる', 'ふつうと穴あきを、まぜて出します。'],
   ];
-  // 敵の一覧に書ける攻撃の指定：atkWords＝当たった時の文字（書かなければパンチの文字）、atk: 'fire'＝炎の音と、炎が画面をおおう演出
+  // 敵の一覧に書ける攻撃の指定：atkWords＝当たった時の文字（書かなければパンチの文字）、atk: 'fire'＝炎の音と、炎が画面をおおう演出／atk: 'dark'＝魔法の音と、黒い炎が画面をおおう演出
   // 九九のとなえ方（[式の読み, 答えの読み]）。おんどく（暗唱テスト）で使う
   const YOMI = {
     1: [['いんいちが', 'いち'], ['いんにが', 'に'], ['いんさんが', 'さん'], ['いんしが', 'し'], ['いんごが', 'ご'], ['いんろくが', 'ろく'], ['いんしちが', 'しち'], ['いんはちが', 'はち'], ['いんくが', 'く']],
@@ -1123,6 +1128,22 @@ button, summary { font-family: var(--font-body); }
       const hf = a.createBiquadFilter(), hg = a.createGain();
       hf.type = 'highpass'; hf.frequency.value = 3200; hg.gain.value = 0.7;
       crackle.connect(hf).connect(hg).connect(dest); crackle.start(t + 0.05);
+    } catch (e) {}
+  }
+  // 魔法：きらめく和音が駆け上がり、低いうなりがかぶさる（約0.9秒）
+  function sndMagic() {
+    const a = ac(); if (!a) return;
+    try {
+      const t = a.currentTime, dest = out(a);
+      [523, 659, 784, 1047, 1319].forEach((hz, i) => sweep(a, 'triangle', hz, hz * 1.01, t + i * 0.05, 0.45, 0.22, dest));   // きらめき
+      sweep(a, 'sawtooth', 90, 55, t + 0.08, 0.8, 0.3, dest);                    // 低いうなり
+      sweep(a, 'sine', 300, 1200, t, 0.25, 0.25, dest);                          // 「シュイン」
+      const swoosh = noise(a, 0.8, x => Math.sin(Math.PI * x) * (1 - x * 0.4));
+      const f = a.createBiquadFilter(), g = a.createGain();
+      f.type = 'bandpass'; f.Q.value = 1.2;
+      f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(2400, t + 0.35); f.frequency.exponentialRampToValueAtTime(500, t + 0.8);
+      g.gain.value = 0.9;
+      swoosh.connect(f).connect(g).connect(dest); swoosh.start(t);
     } catch (e) {}
   }
   // おとなのハンデがへった時の不気味な音（約3.3秒）：うなる低音、心臓の鼓動、不協和音、雷
@@ -1522,18 +1543,19 @@ button, summary { font-family: var(--font-body); }
     setTimeout(() => {                               // 当たった瞬間
       const r = stage.getBoundingClientRect();
       if (counter) floatText(r.width / 2, r.height * 0.24, 'カウンター！', true);
-      if (e.atk === 'fire') {                        // 炎：打撃音のかわりに炎の音、赤い光のかわりに下から炎
-        sndFire(); shake(counter ? 1.1 : 0.7);
+      if (e.atk === 'fire' || e.atk === 'dark') {    // 炎：打撃音のかわりに炎の音、赤い光のかわりに下から炎（dark は魔法の音と黒い炎）
+        const dark = e.atk === 'dark';
+        (dark ? sndMagic : sndFire)(); shake(counter ? 1.1 : 0.7);
         spark({ x: r.width * rand(0.3, 0.7), y: r.height * rand(0.3, 0.55) }, true, word);
         const b = document.createElement('div');
-        b.className = 'burn'; fx.insertBefore(b, fx.firstChild);
+        b.className = dark ? 'burn dark' : 'burn'; fx.insertBefore(b, fx.firstChild);
         b.animate(REDUCED ? [{ opacity: 0.5 }, { opacity: 0 }] : [
           { opacity: 0, transform: 'translateY(45%)' }, { opacity: 1, transform: 'translateY(0)', offset: 0.25 },
           { opacity: 0.9, transform: 'translateY(-4%)', offset: 0.6 }, { opacity: 0, transform: 'translateY(-10%)' },
         ], { duration: 620, easing: 'ease-out' }).onfinish = () => b.remove();
         if (!REDUCED) for (let i = 0; i < 16; i++) {  // 舞い上がる火の粉
           const m = document.createElement('div');
-          m.className = 'ember'; m.style.left = rand(4, 96) + '%';
+          m.className = dark ? 'ember dark' : 'ember'; m.style.left = rand(4, 96) + '%';
           fx.appendChild(m);
           m.animate([
             { transform: 'translate(0,0) scale(1)', opacity: 1 },

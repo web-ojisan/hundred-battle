@@ -3,7 +3,7 @@
 //
 // キャッシュの中身を変えたとき（画像やゲームの追加/更新）は、
 // CACHE_VERSION の値を書き換えてデプロイすること（古いキャッシュを破棄して新しいものに切り替わる）。
-const CACHE_VERSION = 'v243';
+const CACHE_VERSION = 'v244';
 const CACHE_NAME = `oyako-arcade-${CACHE_VERSION}`;
 const FONT_CACHE_NAME = 'oyako-arcade-fonts';
 
@@ -45,6 +45,10 @@ const PRECACHE_URLS = [
   './games/img/kuku-punch/enemies/brown-bear/hit.webp',
   './games/img/kuku-punch/enemies/brown-bear/idle.webp',
   './games/img/kuku-punch/enemies/brown-bear/ko.webp',
+  './games/img/kuku-punch/enemies/dark-mage/attack.webp',
+  './games/img/kuku-punch/enemies/dark-mage/hit.webp',
+  './games/img/kuku-punch/enemies/dark-mage/idle.webp',
+  './games/img/kuku-punch/enemies/dark-mage/ko.webp',
   './games/img/kuku-punch/enemies/dragon/attack.webp',
   './games/img/kuku-punch/enemies/dragon/hit.webp',
   './games/img/kuku-punch/enemies/dragon/idle.webp',
