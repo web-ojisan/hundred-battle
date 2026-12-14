@@ -758,6 +758,12 @@ function draw(){
     c.globalAlpha=b.sees?.24:.11;c.drawImage(o,0,0,W,W);c.globalAlpha=1;
     if(!b.sees&&G.t>0){c.setLineDash([6,6]);c.strokeStyle=b.color;c.lineWidth=3;c.beginPath();c.arc(b.memo.x,b.memo.y,16,0,7);c.stroke();c.setLineDash([]);c.fillStyle=b.color;c.font='800 20px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('?',b.memo.x,b.memo.y);c.textBaseline='alphabetic';}
   }
+  if(!G.over)for(const b of G.bots){
+    if(!rulesOf(b.def).some(([k])=>k==='near'||k==='far'))continue;
+    const f=G.bots[1-b.side],R=170*SC,inR=Math.hypot(f.x-b.x,f.y-b.y)<R;
+    c.globalAlpha=inR?.14:.06;c.fillStyle=b.color;c.beginPath();c.arc(b.x,b.y,R,0,7);c.fill();
+    c.globalAlpha=inR?.9:.55;c.setLineDash([10,8]);c.strokeStyle=b.color;c.lineWidth=3;c.stroke();c.setLineDash([]);c.globalAlpha=1;
+  }
   drawBlocks(c);
   for(const b of G.bots){if(!(G.over&&G.win===1-b.side))drawBot(c,b);}
   c.textAlign='center';c.textBaseline='alphabetic';
