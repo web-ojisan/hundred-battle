@@ -3,7 +3,7 @@
 //
 // キャッシュの中身を変えたとき（画像やゲームの追加/更新）は、
 // CACHE_VERSION の値を書き換えてデプロイすること（古いキャッシュを破棄して新しいものに切り替わる）。
-const CACHE_VERSION = 'v242';
+const CACHE_VERSION = 'v243';
 const CACHE_NAME = `oyako-arcade-${CACHE_VERSION}`;
 const FONT_CACHE_NAME = 'oyako-arcade-fonts';
 
@@ -40,6 +40,35 @@ const PRECACHE_URLS = [
   './games/asa-no-konai-mura.html',
   './games/chain18.html',
   './games/moshimo-robo.html',
+  './games/kuku-punch.html',
+  './games/img/kuku-punch/enemies/brown-bear/attack.webp',
+  './games/img/kuku-punch/enemies/brown-bear/hit.webp',
+  './games/img/kuku-punch/enemies/brown-bear/idle.webp',
+  './games/img/kuku-punch/enemies/brown-bear/ko.webp',
+  './games/img/kuku-punch/enemies/dragon/attack.webp',
+  './games/img/kuku-punch/enemies/dragon/hit.webp',
+  './games/img/kuku-punch/enemies/dragon/idle.webp',
+  './games/img/kuku-punch/enemies/dragon/ko.webp',
+  './games/img/kuku-punch/enemies/swordsman/attack.webp',
+  './games/img/kuku-punch/enemies/swordsman/hit.webp',
+  './games/img/kuku-punch/enemies/swordsman/idle.webp',
+  './games/img/kuku-punch/enemies/swordsman/ko.webp',
+  './games/img/kuku-punch/enemies/weak-boxer/attack.webp',
+  './games/img/kuku-punch/enemies/weak-boxer/hit.webp',
+  './games/img/kuku-punch/enemies/weak-boxer/idle.webp',
+  './games/img/kuku-punch/enemies/weak-boxer/ko.webp',
+  './games/img/kuku-punch/enemies/zombie-f/attack.webp',
+  './games/img/kuku-punch/enemies/zombie-f/hit.webp',
+  './games/img/kuku-punch/enemies/zombie-f/idle.webp',
+  './games/img/kuku-punch/enemies/zombie-f/ko.webp',
+  './games/img/kuku-punch/enemies/zombie-fat/attack.webp',
+  './games/img/kuku-punch/enemies/zombie-fat/hit.webp',
+  './games/img/kuku-punch/enemies/zombie-fat/idle.webp',
+  './games/img/kuku-punch/enemies/zombie-fat/ko.webp',
+  './games/img/kuku-punch/enemies/zombie/attack.webp',
+  './games/img/kuku-punch/enemies/zombie/hit.webp',
+  './games/img/kuku-punch/enemies/zombie/idle.webp',
+  './games/img/kuku-punch/enemies/zombie/ko.webp',
   './games/bgm/chip-fminor.js',
   './games/bgm/chain18-house.js',
   './games/bgm/chiptune-pack.js',

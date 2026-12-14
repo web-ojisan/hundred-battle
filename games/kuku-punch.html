@@ -1,0 +1,2796 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>九九パンチ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=JetBrains+Mono:wght@700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* layout: 漫画のコマ。上に敵のステージ、下に打つ言葉のパネル。太い墨線と硬い影で統一 */
+  --cobalt: #2447d6;
+  --cobalt-deep: #172f9a;
+  --ink: #14110f;
+  --paper: #fffdf5;
+  --pop: #ffd60a;
+  --hit: #ff3b30;
+  --muted: #5d6079;
+  --memo: #35c98d;
+  --memo-text: #0d7a52;
+  --think: #ffb020;
+  --think-text: #a05a00;
+  --none: #eceadf;
+  --font-display: "Dela Gothic One", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+/* タブレットで子供が連打しても画面が拡大しないようにする。
+   ページ全体：ダブルタップ拡大を止める（2本指での拡大は残す）
+   ゲーム画面とダイアログ：2本指での拡大も止める（両手で同時に押すと拡大あつかいになるため）。たてのスクロールは残す */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.game, .who { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.who input { -webkit-user-select: text; user-select: text; }
+body {
+  background: var(--cobalt-deep);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-weight: 500;
+}
+.game {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 12px 16px 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.play { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+/* HUD */
+.hud {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  color: var(--paper);
+}
+.hud h1 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
+  margin: 0;
+  margin-right: auto;
+  letter-spacing: .02em;
+}
+.stat {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  letter-spacing: .08em;
+}
+.stat b {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 24px;
+  color: var(--pop);
+  font-variant-numeric: tabular-nums;
+  display: inline-block;
+  min-width: 1.4em;
+  text-align: right;
+}
+button, summary { font-family: var(--font-body); }
+.btn {
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.btn[aria-pressed="false"] { background: #c9cbe0; }
+:focus-visible { outline: 3px solid var(--pop); outline-offset: 2px; }
+
+/* ステージ */
+.stage {
+  position: relative;
+  height: clamp(230px, 40vh, 360px);
+  overflow: hidden;
+  border: 4px solid var(--ink);
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at center, rgba(255,255,255,.16) 2px, transparent 2.5px) 0 0 / 14px 14px,
+    var(--cobalt);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+.burst {
+  position: absolute;
+  inset: -60%;
+  background: repeating-conic-gradient(from 0deg, transparent 0 5deg, rgba(255,255,255,.9) 5deg 7deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 22%, #000 60%);
+          mask-image: radial-gradient(circle, transparent 22%, #000 60%);
+  opacity: .1;
+  pointer-events: none;
+}
+.enemy-info {
+  position: absolute;
+  top: 12px; left: 14px; right: 14px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.enemy-name {
+  font-family: var(--font-display);
+  color: var(--paper);
+  font-size: 18px;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+/* おんどく（暗唱テスト）：数字ボタンのかわりに「言えた！」「まちがえた」 */
+.readbar { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: 8px; }
+.readbar[hidden] { display: none; }
+.readbar .btn { font-family: var(--font-display); font-weight: 400; touch-action: none; -webkit-user-select: none; user-select: none; }
+#readOk { font-size: clamp(22px, 7vh, 34px); padding: 10px 0; background: var(--pop); }
+#readNg { font-size: 13px; font-family: var(--font-body); font-weight: 700; }
+.readbar .btn.down { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.question .again { display: block; font-family: var(--font-body); font-weight: 700; font-size: 13px; line-height: 1.2; color: var(--hit); letter-spacing: .08em; }
+.question .yomi { display: block; font-family: var(--font-body); font-weight: 700; font-size: .38em; line-height: 1.3; color: var(--muted); letter-spacing: .06em; }
+.question .dots { letter-spacing: .12em; color: #b9bbcc; }
+.question .dots b { color: var(--ink); font-weight: 400; }
+.read-table { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 4px 6px; align-items: center; font-size: 13px; }
+.read-table .vh { font-weight: 700; text-align: center; }
+.read-table .vl { font-family: var(--font-display); color: var(--muted); }
+.read-table .vc { text-align: center; padding: 6px 2px; border: 2px solid #d9d6c8; border-radius: 6px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); background: #fff; }
+.read-table .vc.pass { border-color: var(--ink); background: var(--pop); color: var(--ink); }
+.rival-info { font-size: 13px; font-weight: 700; color: var(--pop); text-shadow: 1.5px 1.5px 0 var(--ink); }
+.rival-info:empty { display: none; }
+.inbox-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.inbox-list li { border: 3px solid var(--ink); border-radius: 10px; padding: 8px 12px; font-weight: 700; line-height: 1.5; background: #fff; }
+.inbox-list li.win { background: var(--pop); }
+.inbox-list li.lose { background: #ffd9d6; }
+
+.enemy-wrap {
+  position: absolute;
+  left: 0; right: 0; bottom: -4px;
+  height: min(86%, 430px);
+  display: flex;
+  justify-content: center;
+  transform-origin: 50% 100%;
+  z-index: 1;
+}
+.enemy {
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  flex: none;
+  animation: breathe 2.4s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+.enemy[data-state="hit"], .enemy[data-state="ko"], .enemy[data-state="attack"] { animation: none; }
+@keyframes breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.012, 1.025); }
+}
+.enemy svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.enemy img {
+  display: none;
+  width: 100%; height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+.enemy.has-img svg { display: none; }
+.enemy img { transform: translateY(calc(var(--drop, 0) * 100%)) scale(var(--size, 1)); transform-origin: 50% 100%; }
+.enemy.has-img img { display: block; }
+.enemy.has-img.fallback-hit img { filter: brightness(1.25) saturate(1.3); }
+
+.ink { stroke: var(--ink); stroke-width: 6; stroke-linejoin: round; stroke-linecap: round; }
+.thin { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.head { transform-box: fill-box; transform-origin: 50% 95%; transition: transform .05s; }
+.enemy[data-state="hit"] .head { transform: rotate(var(--tilt, 9deg)) translateY(3px); }
+.enemy[data-state="ko"] .head { transform: rotate(16deg) translateY(6px); }
+/* 構えた拳: ふだんは小さく揺らし、殴られるとガードが開き、KOで下がる */
+.guard { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .07s; }
+.guard-l { animation: guardL 1.2s ease-in-out infinite; }
+.guard-r { animation: guardR 1.2s ease-in-out infinite; }
+@keyframes guardL { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes guardR { 0%, 100% { transform: translateY(-4px); } 50% { transform: translateY(1px); } }
+.enemy[data-state="hit"] .guard, .enemy[data-state="ko"] .guard { animation: none; }
+.enemy[data-state="hit"] .guard-l { transform: translate(-14px, 12px) rotate(-12deg); }
+.enemy[data-state="hit"] .guard-r { transform: translate(14px, 12px) rotate(12deg); }
+.enemy[data-state="ko"] .guard-l { transform: translate(-20px, 46px) rotate(-22deg); }
+.enemy[data-state="ko"] .guard-r { transform: translate(20px, 46px) rotate(22deg); }
+@media (prefers-reduced-motion: reduce) { .guard-l, .guard-r { animation: none; } }
+.face-hit, .face-ko { display: none; }
+.enemy[data-state="hit"] .face-idle, .enemy[data-state="ko"] .face-idle { display: none; }
+.enemy[data-state="hit"] .face-hit { display: inline; }
+.enemy[data-state="ko"] .face-ko { display: inline; }
+
+/* 集団の敵（1問で1体たおす）。ステージの大きさに合わせて、前後の列に並べる */
+.stage { container-type: size; }
+.stage.horde-mode .enemy-wrap { display: none; }
+.horde { position: absolute; inset: 0; z-index: 1; }
+.horde[hidden] { display: none; }
+.mob {
+  position: absolute;                       /* 位置と大きさは layoutHorde が決める */
+  aspect-ratio: 1 / 1;
+  translate: -50% 0;
+  transform-origin: 50% 100%;
+  transition: left .32s ease-out, bottom .32s ease-out, width .32s ease-out, filter .32s;
+}
+.mob img {
+  width: 100%; height: 100%; display: block;
+  object-fit: contain; object-position: center bottom;
+  transform-origin: 50% 100%;
+  transform: scaleX(var(--flip));
+  animation: mobBob 1.7s ease-in-out infinite; animation-delay: var(--delay);
+  pointer-events: none;
+}
+@keyframes mobBob { 0%, 100% { transform: scaleX(var(--flip)) translateY(0); } 50% { transform: scaleX(var(--flip)) translateY(-3%); } }
+@media (prefers-reduced-motion: reduce) { .mob img { animation: none; } }
+
+/* エフェクト層 */
+.fx { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.spark { position: absolute; translate: -50% -50%; }
+.spark svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.spark text { font-family: var(--font-display); fill: var(--ink); }
+.dmg {
+  position: absolute;
+  translate: -50% -50%;
+  font-family: var(--font-display);
+  color: var(--paper);
+  -webkit-text-stroke: 5px var(--ink);
+  paint-order: stroke fill;
+  font-size: 30px;
+  white-space: nowrap;
+}
+.dmg.big { font-size: 52px; color: var(--pop); }
+.bit {
+  position: absolute;
+  width: 12px; height: 12px;
+  background: var(--pop);
+  border: 2.5px solid var(--ink);
+  translate: -50% -50%;
+}
+/* まちがえた時に敵が殴ってくる演出 */
+.punch { position: absolute; left: 50%; top: 56%; width: 150px; height: 150px; translate: -50% -50%; }
+.punch svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.punch .ink { stroke-width: 3.2; }
+.ouch { position: absolute; inset: 0; background: var(--hit); opacity: 0; }
+/* 火を吐く敵の攻撃：下から炎が画面をおおう */
+.burn { position: absolute; inset: 0 0 -15% 0; opacity: 0; background:
+  radial-gradient(ellipse 70% 55% at 50% 105%, rgba(255,246,170,.95), rgba(255,214,10,.85) 35%, rgba(255,120,0,.8) 60%, rgba(255,59,48,.55) 80%, transparent 100%),
+  linear-gradient(to top, rgba(255,120,0,.75), rgba(255,59,48,.35) 60%, transparent); }
+.ember { position: absolute; bottom: -10px; width: 12px; height: 16px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #ffd60a; border: 2px solid #ff3b30; }
+.enemy.punching .guard-r { visibility: hidden; }
+.twinkle { position: absolute; width: 130px; height: 130px; translate: -50% -50%; }
+.twinkle svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.flash {
+  position: absolute; inset: 0; z-index: 5;
+  background: #fff; opacity: 0; pointer-events: none;
+}
+.count {
+  position: absolute; left: 50%; top: 46%; translate: -50% -50%;
+  font-family: var(--font-mono); font-weight: 700;   /* 太い見出し用の書体だと数字がつぶれて読みにくい */
+  font-size: clamp(100px, 30vh, 210px); line-height: 1;
+  color: var(--pop);
+  -webkit-text-stroke: 14px var(--ink);
+  paint-order: stroke fill;
+}
+.question .wait { color: #b9bbcc; }
+.runres {
+  position: absolute; left: 50%; top: 46%; translate: -50% -50%;
+  width: 92%; text-align: center;
+  font-family: var(--font-display); color: var(--paper);
+  -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill;
+  font-size: clamp(20px, 6.5vh, 38px); line-height: 1.4;
+}
+.hc-scene { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; cursor: pointer;
+  background: radial-gradient(ellipse at center, rgba(90,0,10,.55), rgba(8,0,2,.92) 70%), rgba(8,0,2,.92); background-color: rgba(8,0,2,.92); }
+.hc-scene.gold { background: radial-gradient(ellipse at center, rgba(255,246,170,.95), rgba(255,214,10,.9) 55%, rgba(255,138,61,.9)); }
+.hc-box { text-align: center; padding: 0 4%; font-family: var(--font-display); }
+.hc-box b { display: block; font-weight: 400; font-size: clamp(20px, min(6vw, 13vh), 54px); line-height: 1.3; color: #ff3b30; text-shadow: 0 0 .5em #ff3b30, 0 0 1.2em #7a0010; }
+.hc-box span { display: block; margin-top: .5em; font-size: clamp(13px, min(3.2vw, 7vh), 26px); color: #f3e9e9; }
+.hc-scene.gold .hc-box b { color: var(--ink); text-shadow: 0 0 .4em #fff; }
+.hc-scene.gold .hc-box span { color: var(--ink); }
+.hc-box i { display: block; font-style: normal; font-size: clamp(24px, 10vh, 80px); line-height: 1.1; }
+.hc-scene.gold .hc-box b { font-size: clamp(18px, min(5vw, 10vh), 50px); }
+.hc-scene.gold .hc-box span { margin-top: .2em; }
+.vs .vc small { display: block; font-size: 9.5px; font-weight: 700; line-height: 1.25; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs .vc.top small { color: var(--ink); }
+.runres small { display: block; font-size: .62em; color: var(--paper); -webkit-text-stroke-width: 5px; white-space: nowrap; }
+.runres small.win { color: #7dffb5; }
+.runres b { display: block; font-weight: 400; color: var(--pop); white-space: nowrap; }
+/* 九九の表：行の左端は段のメダル、右端はじゅんばんのベストタイム */
+.kuku .rh {
+  aspect-ratio: 1 / 1; padding: 0; cursor: pointer;
+  display: grid; place-items: center; position: relative;
+  background: none; border: 2.5px solid transparent; border-radius: 50%;
+  font-family: var(--font-display); font-size: 13px; color: var(--muted);
+}
+.kuku .rh.seq { border-color: #8a93a8; background: #e3e7f1; color: var(--ink); }     /* じゅんばん合格：銀の輪 */
+.kuku .rh.gold { border-color: var(--ink); background: var(--pop); color: var(--ink); }  /* 段をぜんぶ暗記：金メダル */
+.kuku .rh.gold.seq::after { content: "★"; position: absolute; top: -7px; right: -6px; font-size: 12px; line-height: 1; color: var(--hit); -webkit-text-stroke: 1.5px var(--ink); paint-order: stroke fill; }
+.kuku .rh[aria-pressed="true"] { outline: 3px solid var(--cobalt); outline-offset: 1px; }
+.kuku .bt { display: grid; place-items: center; font-size: 10.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kuku.wide .rh { font-size: 10px; border-width: 2px; }
+.kuku.wide .bt { font-size: 8.5px; }
+.md { width: 15px; height: 15px; border-radius: 50%; border: 2.5px solid #8a93a8; background: #e3e7f1; display: inline-block; }
+.md.gold { border-color: var(--ink); background: var(--pop); }
+.ko-banner {
+  position: absolute; inset: 0; z-index: 6;
+  display: grid; place-items: center;
+  font-family: var(--font-display);
+  font-size: clamp(64px, 20vw, 150px);
+  color: var(--pop);
+  -webkit-text-stroke: 12px var(--ink);
+  paint-order: stroke fill;
+  opacity: 0;
+  pointer-events: none;
+}
+.ko-banner.perfect { font-size: clamp(36px, min(10vw, 22vh), 104px); -webkit-text-stroke-width: 9px; color: #fff; text-shadow: 0 0 .35em var(--pop), 0 0 .7em #ff8a3d; }
+.conf { position: absolute; top: -14px; width: 11px; height: 15px; border: 2px solid var(--ink); }
+
+/* 問題パネル */
+.panel, .records {
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+.panel {
+  padding: 12px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.question {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 10vw, 64px);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.question .typed { color: var(--hit); }
+.question .caret { color: #b9bbcc; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.judge { min-height: 1.7em; font-size: 15px; font-weight: 700; color: var(--muted); }
+.judge b { font-family: var(--font-display); font-weight: 400; font-size: 18px; margin-right: 6px; }
+.judge.memo b { color: var(--memo-text); }
+.judge.think b { color: var(--think-text); }
+.judge.miss b { color: var(--hit); }
+
+.keypad[hidden] { display: none; }
+.keypad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; touch-action: none; }   /* 指が少しすべっても、スクロールや拡大に取られないように */
+.keypad .btn {
+  font-family: var(--font-display); font-weight: 400; font-size: 22px; padding: 8px 0;
+  touch-action: none;
+  -webkit-user-select: none; user-select: none;
+}
+.keypad .btn.down, .pin-pad .btn.down { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); background: var(--pop); }
+
+/* 記録 */
+.records { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+.records h2 { font-family: var(--font-display); font-weight: 400; font-size: 18px; margin: 0; }
+.records h3 { font-size: 13px; margin: 0 0 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; font-weight: 700; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.sw { width: 14px; height: 14px; border: 2px solid var(--ink); border-radius: 3px; display: inline-block; }
+.s-memo { background: var(--memo); }
+.s-think { background: var(--think); }
+.s-miss { background: var(--hit); color: #fff; }
+.s-none { background: var(--none); }
+.kuku { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; }
+#kuku { max-width: 600px; margin: 0 auto; width: 100%; }   /* 広い画面で表が大きくなりすぎないように */
+.kuku.wide { gap: 2px; }
+.kuku.wide .h { font-size: 10px; }
+.kuku.wide button { border-width: 1.5px; border-radius: 3px; font-size: 0; }
+.kuku .gap { visibility: hidden; }
+.kuku .h {
+  display: grid; place-items: center;
+  font-family: var(--font-display); font-size: 13px; color: var(--muted);
+}
+.kuku button {
+  aspect-ratio: 1 / 1;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  padding: 0;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  cursor: pointer;
+}
+.kuku button.s-miss { color: #fff; }
+.kuku button.s-none { border-color: #c9c6b8; }
+.kuku button[aria-pressed="true"] { outline: 3px solid var(--cobalt); outline-offset: 1px; }
+.detail { font-size: 13px; line-height: 1.6; min-height: 3.2em; margin: 0; color: var(--muted); }
+.detail b { color: var(--ink); }
+.weak { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.weak li { border: 2px solid var(--ink); border-radius: 999px; padding: 2px 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.weak li.empty { border: 0; padding: 0; font-weight: 500; color: var(--muted); }
+.setting label { font-size: 13px; font-weight: 700; display: block; margin-bottom: 4px; }
+.setting input[type="range"] { width: 100%; accent-color: var(--cobalt); }
+.dans { display: flex; flex-wrap: wrap; gap: 6px; }
+.dans .btn { padding: 4px 0; width: 36px; box-shadow: 2px 2px 0 var(--ink); }
+.dans .btn[aria-pressed="true"] { background: var(--pop); }
+.foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.foot p { margin: 0; font-size: 12px; color: var(--muted); flex: 1 1 180px; line-height: 1.5; }
+
+/* 画像差し替え */
+.swap { font-size: 13px; }
+.swap summary { font-weight: 700; cursor: pointer; }
+.swap-body { display: flex; flex-wrap: wrap; gap: 10px 20px; padding: 10px 0 4px; }
+.swap label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
+.swap input[type="file"] { font-family: var(--font-body); font-size: 12px; max-width: 220px; }
+.swap p { margin: 0; flex-basis: 100%; color: var(--muted); line-height: 1.6; }
+
+@media (max-width: 480px) {
+  /* 1行目に題名と音ボタン、2行目に名前・設定・成績。3行にならないようにする */
+  .hud { gap: 8px 12px; }
+  .hud h1 { font-size: 18px; order: -2; }
+  #soundBtn { order: -1; }
+  #whoBtn { max-width: 52vw; }
+}
+/* たて持ち（スマホ・タブレット）：スクロールなしで数字ボタンまで見えるよう、敵のステージの高さを画面に合わせる */
+@media (orientation: portrait) and (pointer: coarse) {
+  .game { min-height: 100vh; min-height: 100dvh; grid-template-rows: auto minmax(0, 1fr); padding-bottom: 14px; }
+  .play { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(140px, 1fr) auto auto; padding-bottom: 6px; }
+  .stage { height: auto; min-height: 0; }
+  .enemy-wrap { height: min(86%, 560px); }
+}
+
+/* 横持ち（スマホ・タブレット）：1画面に収め、上から 敵 → 式 → 数字1列。左手が1〜5、右手が6〜0 */
+@media (orientation: landscape) and (pointer: coarse), (orientation: landscape) and (max-height: 520px) {
+  .game { max-width: 1120px; grid-template-columns: minmax(0, 1fr); padding: 8px 12px 16px; gap: 8px; }
+  .hud { flex-wrap: nowrap; gap: 8px 12px; height: 36px; }
+  .hud h1 { font-size: 18px; flex-basis: auto; white-space: nowrap; }
+  .hud .btn { padding: 4px 10px; white-space: nowrap; }
+  .play {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    gap: 10px;
+    height: calc(100vh - 62px);
+    height: calc(100dvh - 62px);
+    min-height: 250px;
+    padding: 0 6px 6px 0;                /* 硬い影のぶん */
+  }
+  .stage { height: auto; min-height: 0; }
+  .enemy-wrap { height: min(82%, 560px); }
+  .panel { padding: 6px 12px; }
+  .question { font-size: clamp(34px, 11vh, 72px); white-space: nowrap; }
+  .keypad {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) clamp(10px, 3vw, 36px) repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .keypad .btn { font-size: clamp(22px, 7vh, 34px); padding: 0; height: clamp(52px, 13vh, 92px); }
+  .keypad .btn:nth-child(6) { grid-column: 7; }   /* 5と6の間を空けて左右の手を分ける */
+  #readOk { padding: 0; height: clamp(52px, 13vh, 92px); }
+}
+/* 高さが足りない横持ちスマホ：式を中央、判定はその右に置いて1行ぶんに収める */
+@media (orientation: landscape) and (max-height: 520px) {
+  .panel { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 2px 12px; }
+  .question { grid-column: 2; font-size: clamp(30px, 12vh, 48px); }
+  .judge { grid-column: 3; text-align: left; font-size: 12px; line-height: 1.35; min-height: 0; }
+  .judge b { font-size: 15px; display: block; margin: 0; }
+}
+
+/* 設定と記録（ゲームとは別の画面） */
+.settings { position: fixed; inset: 0; z-index: 15; background: var(--cobalt-deep); overflow: auto; }
+.settings[hidden] { display: none; }
+.settings-inner { max-width: 760px; margin: 0 auto; padding: 12px 16px 28px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.settings-head { display: flex; align-items: center; gap: 12px; color: var(--paper); }
+.settings-head h2 { font-family: var(--font-display); font-weight: 400; font-size: 22px; margin: 0 auto 0 0; }
+.settings-head .btn { font-size: 15px; padding: 8px 14px; }
+.set-tabs { display: flex; gap: 8px; }
+.set-tabs .btn { flex: 1; font-size: 15px; padding: 9px 4px; }
+.set-tabs .btn[aria-pressed="true"] { background: var(--pop); }
+.set-tabs .btn[aria-pressed="false"] { background: var(--paper); }
+.settings section[hidden] { display: none; }
+.play-sum { margin: 0; padding: 8px 12px; border: 3px solid var(--ink); border-radius: 10px; background: #fff; font-size: 14px; font-weight: 700; line-height: 1.5; }
+.play-sum b { font-family: var(--font-display); font-weight: 400; }
+.step { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: 14px; }
+.step i { font-style: normal; font-family: var(--font-display); background: var(--ink); color: var(--paper); border-radius: 50%; width: 1.5em; height: 1.5em; display: inline-grid; place-items: center; font-size: 12px; flex: none; }
+.mini { display: flex; gap: 6px; margin-top: 8px; }
+.mini .btn { font-size: 12px; padding: 3px 10px; box-shadow: 2px 2px 0 var(--ink); }
+.choice { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice .btn { flex: 1 1 110px; padding: 8px 6px; font-size: 14px; box-shadow: 2px 2px 0 var(--ink); }
+.choice .btn[aria-pressed="true"] { background: var(--pop); }
+.choice .btn:disabled { opacity: .55; cursor: not-allowed; }
+.hint { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.icon-btn { display: inline-grid; place-items: center; padding: 5px 8px; }
+.icon-btn svg { width: 20px; height: 20px; display: block; }
+.question.reveal .typed { color: var(--hit); }
+.question .box { display: inline-block; min-width: 1.15em; padding: 0 .12em; border: .07em solid var(--ink); border-radius: .14em; line-height: 1.05; }
+.rec-tabs { display: flex; gap: 8px; }
+.rec-tabs .btn { flex: 1; padding: 6px; box-shadow: 2px 2px 0 var(--ink); }
+.rec-tabs .btn[aria-pressed="true"] { background: var(--pop); }
+
+/* だれが遊ぶ？ */
+.who {
+  position: fixed; inset: 0; z-index: 20;
+  background: rgba(23, 47, 154, .94);
+  display: grid; place-items: center;
+  padding: 16px;
+  overflow: auto;
+}
+.who[hidden] { display: none; }
+#unlock, #inbox { z-index: 25; }
+#pin, #lockWarn { z-index: 30; }
+.pin-dots { display: flex; justify-content: center; gap: 10px; }
+.pin-dots i { width: 22px; height: 22px; border: 3px solid var(--ink); border-radius: 50%; background: #fff; }
+.pin-dots i.on { background: var(--ink); }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pin-pad .btn { font-family: var(--font-display); font-weight: 400; font-size: 22px; padding: 8px 0; touch-action: manipulation; }
+.pin-pad .btn.sub { font-family: var(--font-body); font-weight: 700; font-size: 14px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row2 .btn { font-size: 16px; padding: 10px; }
+.warn-text { margin: 0; font-size: 14px; line-height: 1.7; font-weight: 700; }
+.who-card {
+  width: min(100%, 420px);
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 8px 8px 0 var(--ink);
+  padding: 20px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.who-card h2 { font-family: var(--font-display); font-weight: 400; font-size: 26px; margin: 0; text-align: center; }
+.who-list { display: flex; flex-direction: column; gap: 10px; }
+.who-row { display: flex; gap: 8px; align-items: stretch; }
+.who-row .pick {
+  flex: 1; min-width: 0;
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  padding: 12px 14px; font-size: 20px; text-align: left;
+}
+.who-row .pick.last { background: var(--pop); }
+.who-row .pick span { overflow-wrap: anywhere; }
+.who-row .pick .nm { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.who-row .pick .sum { font-family: var(--font-body); font-size: 11px; font-weight: 700; color: var(--muted); line-height: 1.35; }
+.who-row .gear { box-shadow: 2px 2px 0 var(--ink); padding: 4px 9px; }
+#rotate { z-index: 40; }
+.rotate-pic { width: 120px; height: 120px; margin: 0 auto; display: block; }
+.rotate-pic .ph { transform-origin: 60px 60px; animation: tilt 2.2s ease-in-out infinite; }
+@keyframes tilt { 0%, 25% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { .rotate-pic .ph { animation: none; transform: rotate(-90deg); } }
+.who-row .pick small { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.who-row .del { font-size: 12px; padding: 4px 10px; box-shadow: 2px 2px 0 var(--ink); }
+.who-form label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+.who-form .adult { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 14px; }
+.who-form .adult input { flex: none; width: 22px; height: 22px; padding: 0; accent-color: var(--cobalt); }
+.tag { display: inline-block; font-family: var(--font-body); font-size: 10px; font-weight: 700; line-height: 1; padding: 3px 5px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; vertical-align: middle; white-space: nowrap; }
+/* くらべる：みんなの成績を横に並べる */
+.vs { display: grid; gap: 4px 6px; align-items: center; font-size: 13px; }
+.vs .vh { font-weight: 700; text-align: center; overflow-wrap: anywhere; line-height: 1.3; padding-bottom: 2px; }
+.vs .vh.me { color: var(--cobalt); }
+.vs .vl { font-family: var(--font-display); color: var(--muted); white-space: nowrap; }
+.vs .vl.sub { font-family: var(--font-body); font-weight: 700; font-size: 12px; }
+.vs .vc { text-align: center; padding: 5px 2px; border: 2px solid #d9d6c8; border-radius: 6px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); background: #fff; }
+.vs .vc.top { border-color: var(--ink); background: var(--pop); color: var(--ink); }
+.vs .sep { grid-column: 1 / -1; height: 6px; }
+.vs-head { margin: 0; padding: 8px 12px; border: 3px solid var(--ink); border-radius: 10px; background: #fff; font-weight: 700; line-height: 1.5; }
+.vs-head b { font-family: var(--font-display); font-weight: 400; font-size: 1.15em; }
+@media (max-width: 480px) { .set-tabs .btn { font-size: 13px; padding: 9px 2px; } }
+.who-form .row { display: flex; gap: 8px; }
+.who-form input {
+  flex: 1; min-width: 0;
+  font-family: var(--font-body); font-size: 18px; font-weight: 700;
+  padding: 8px 10px; border: 3px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink);
+}
+.who-note { margin: 0; font-size: 13px; color: var(--hit); font-weight: 700; min-height: 1.4em; }
+.cycle-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cycle-nums div { border: 3px solid var(--ink); border-radius: 10px; padding: 10px 6px; text-align: center; font-size: 13px; font-weight: 700; }
+.cycle-nums b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 40px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.cycle-msg { margin: 0; text-align: center; font-weight: 700; }
+#cycleNext { font-size: 18px; padding: 12px; }
+.worst-line { font-size: 13px; margin: 0; }
+/* Party Kids: ゲームせんたくへの導線 */
+.back-link { display: block; text-align: center; font-size: 14px; font-weight: 700; color: var(--muted); margin-top: 4px; }
+/* 右上の⏸ボタンとHUDの「音」ボタンが重ならないように */
+.hud { padding-right: 40px; }
+#whoBtn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main class="game">
+  <header class="hud">
+    <h1>九九パンチ</h1>
+    <button class="btn" id="whoBtn" type="button">名前をえらぶ</button>
+    <button class="btn icon-btn" id="setBtn" type="button" aria-label="設定と記録" title="設定と記録">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="4.4" stroke-dasharray="3.6 2.84"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+    </button>
+    <div class="stat">れんぞく <b id="combo">0</b></div>
+    <div class="stat">KO <b id="koCount">0</b></div>
+    <button class="btn" id="soundBtn" type="button" aria-pressed="true">音 ON</button>
+  </header>
+
+  <div class="play">
+  <section class="stage" id="stage" aria-label="敵">
+    <div class="burst" id="burst"></div>
+    <div class="enemy-info">
+      <div class="enemy-name" id="enemyName"></div>
+      <div class="rival-info" id="rivalInfo"></div>
+    </div>
+
+    <div class="enemy-wrap" id="enemyWrap">
+      <div class="enemy" id="enemy" data-state="idle">
+        <svg viewBox="0 0 300 300" aria-hidden="true">
+          <!-- 胴体 -->
+          <path class="ink" id="shirt" fill="#ff8a3d" d="M34 306 C34 232 88 206 150 206 C212 206 266 232 266 306 Z"/>
+          <path class="thin" d="M118 210 L150 246 L182 210"/>
+          <!-- 首 -->
+          <path class="ink skin" fill="#f6c9a0" d="M128 168 L128 214 Q150 232 172 214 L172 168 Z"/>
+          <!-- 頭 -->
+          <g class="head">
+            <ellipse class="ink skin" fill="#f6c9a0" cx="86" cy="122" rx="12" ry="17"/>
+            <ellipse class="ink skin" fill="#f6c9a0" cx="214" cy="122" rx="12" ry="17"/>
+            <ellipse class="ink skin" fill="#f6c9a0" cx="150" cy="116" rx="64" ry="72"/>
+            <path class="ink" id="hair" fill="#2b2140" d="M86 104 C80 52 116 30 152 32 C196 34 222 60 214 106 C200 84 180 70 150 72 C120 70 100 84 86 104 Z"/>
+
+            <g class="face-idle">
+              <path class="thin" d="M108 98 L138 108"/>
+              <path class="thin" d="M192 98 L162 108"/>
+              <circle cx="125" cy="122" r="8" fill="#14110f"/>
+              <circle cx="175" cy="122" r="8" fill="#14110f"/>
+              <path class="thin" d="M126 160 Q150 172 178 154"/>
+            </g>
+
+            <g class="face-hit">
+              <path class="thin" d="M112 112 L134 123 L112 134"/>
+              <path class="thin" d="M188 112 L166 123 L188 134"/>
+              <ellipse class="ink" fill="#7a1220" cx="152" cy="164" rx="17" ry="13"/>
+              <circle cx="192" cy="150" r="16" fill="#ff3b30" opacity=".55"/>
+              <path d="M222 70 q10 16 0 22 q-10 -6 0 -22Z" fill="#9fd8ff" class="ink" style="stroke-width:4"/>
+              <path d="M74 60 q8 13 0 18 q-8 -5 0 -18Z" fill="#9fd8ff" class="ink" style="stroke-width:4"/>
+            </g>
+
+            <g class="face-ko">
+              <path class="thin" d="M112 110 L138 134 M138 110 L112 134"/>
+              <path class="thin" d="M162 110 L188 134 M188 110 L162 134"/>
+              <path class="thin" d="M122 164 q8 -9 14 0 q8 9 14 0 q8 -9 14 0 q8 9 14 0"/>
+              <circle cx="192" cy="150" r="18" fill="#ff3b30" opacity=".6"/>
+            </g>
+          </g>
+          <!-- 構えた拳(ファイティングポーズ)。頭より手前に描く -->
+          <g class="guard guard-l">
+            <path class="ink skin" fill="#f6c9a0" d="M30 306 L58 238 L108 246 L98 306 Z"/>
+            <rect class="ink skin" fill="#f6c9a0" x="46" y="188" width="70" height="62" rx="22"/>
+            <path class="thin" d="M64 190 v15 M81 188 v15 M98 190 v15"/>
+            <path class="thin" d="M54 230 Q82 216 110 232"/>
+          </g>
+          <g class="guard guard-r">
+            <path class="ink skin" fill="#f6c9a0" d="M270 306 L242 228 L192 236 L202 306 Z"/>
+            <rect class="ink skin" fill="#f6c9a0" x="184" y="178" width="70" height="62" rx="22"/>
+            <path class="thin" d="M202 180 v15 M219 178 v15 M236 180 v15"/>
+            <path class="thin" d="M190 222 Q218 206 246 220"/>
+          </g>
+        </svg>
+        <img id="enemyImg" alt="">
+      </div>
+    </div>
+
+    <div class="horde" id="horde" hidden></div>
+    <div class="fx" id="fx"></div>
+    <div class="flash" id="flash"></div>
+    <div class="ko-banner" id="koBanner">K.O.!</div>
+  </section>
+
+  <section class="panel">
+    <div class="question" id="question" aria-live="polite"></div>
+    <div class="judge" id="judge">数字キーか下のボタンで答えよう。速く答えるほど強いパンチ！</div>
+  </section>
+  <div class="keypad" id="keypad" aria-label="数字ボタン"></div>
+  <div class="readbar" id="readBar" hidden>
+    <button class="btn" id="readOk" type="button">言えた！</button>
+    <button class="btn" id="readNg" type="button">まちがえた</button>
+  </div>
+  </div>
+
+</main>
+
+<div class="settings" id="settings" role="dialog" aria-modal="true" aria-labelledby="setTitle" hidden>
+  <div class="settings-inner">
+    <header class="settings-head">
+      <h2 id="setTitle">設定と記録</h2>
+      <button class="btn" id="setClose" type="button">ゲームにもどる</button>
+    </header>
+    <nav class="set-tabs" id="setTabs" aria-label="設定の種類"></nav>
+
+    <!-- あそびかた：よく変える設定を、考える順に -->
+    <section class="records" id="tabPlay">
+      <p class="play-sum" id="playSum"></p>
+      <div class="setting">
+        <h3>あそびかた</h3>
+        <div class="choice" id="plays"></div>
+        <p class="hint" id="playHint"></p>
+      </div>
+      <div class="setting">
+        <h3 class="step"><i>1</i>どの段を</h3>
+        <div class="dans" id="dans"></div>
+        <div class="mini">
+          <button class="btn" id="dansAll" type="button">ぜんぶえらぶ</button>
+          <button class="btn" id="dansNone" type="button">ぜんぶはずす</button>
+        </div>
+      </div>
+      <div class="setting">
+        <h3>1サイクルの長さ</h3>
+        <div class="choice" id="lens"></div>
+        <p class="hint" id="lenHint"></p>
+      </div>
+      <div id="tapSettings">
+      <div class="setting">
+        <h3 class="step"><i>2</i>どの順で</h3>
+        <div class="choice" id="types"></div>
+        <p class="hint" id="typeHint"></p>
+      </div>
+      <div class="setting">
+        <h3 class="step"><i>3</i>どんな形で</h3>
+        <div class="choice" id="forms"></div>
+        <p class="hint" id="formHint"></p>
+      </div>
+      <div class="setting">
+        <h3 class="step"><i>4</i>むずかしさ</h3>
+        <div class="choice" id="levels"></div>
+        <p class="hint" id="levelHint"></p>
+      </div>
+      </div>
+      <div id="readSettings" hidden>
+        <div class="setting">
+          <h3 class="step"><i>2</i>となえる順</h3>
+          <div class="choice" id="readOrders"></div>
+          <p class="hint" id="readOrderHint"></p>
+        </div>
+        <div class="setting">
+          <h3 class="step"><i>3</i>画面に出すもの</h3>
+          <div class="choice" id="readHints"></div>
+          <p class="hint" id="readHintHint"></p>
+        </div>
+        <div class="setting">
+          <label class="step" for="readSec"><i>4</i>合格タイム：1つの段を <span id="readSecVal"></span>秒 以内</label>
+          <input id="readSec" type="range" min="8" max="40" step="1">
+          <p class="hint">まちがえずに、この秒数より速くとなえ終わると「合格」になります。学校のテストの目標に合わせてください。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- きろく：見るだけ。ロック中でも見られる -->
+    <section class="records" id="tabRec" hidden>
+      <div class="rec-tabs" id="recTabs"></div>
+      <div class="legend" id="legend"></div>
+      <div class="kuku" id="kuku" aria-label="九九の表。たてが段、よこがかける数"></div>
+      <p class="detail" id="detail"></p>
+      <div>
+        <h3>にがてな九九</h3>
+        <ul class="weak" id="weak"></ul>
+      </div>
+      <p class="worst-line" id="worstLine"></p>
+      <p class="hint" id="recHint"></p>
+    </section>
+
+    <!-- くらべる：みんなの成績。ロック中でも見られる -->
+    <section class="records" id="tabVs" hidden>
+      <p class="vs-head" id="vsHead"></p>
+      <div class="vs" id="vs"></div>
+      <p class="hint" id="vsHint"></p>
+    </section>
+
+    <!-- おうちの人：たまにしか触らない設定 -->
+    <section class="records" id="tabParent" hidden>
+      <div class="setting">
+        <label for="th">暗記とみなす速さ：<span id="thVal"></span>秒より速い</label>
+        <input id="th" type="range" min="1" max="5" step="0.5">
+        <p class="hint">この秒数より速く正解すると「暗記」になります。強いパンチになるのも、この速さです。</p>
+      </div>
+      <div class="setting">
+        <h3>この人は</h3>
+        <div class="choice" id="adultPick"></div>
+        <p class="hint">「おとな」にすると、名前の横に印が付きます。こどもとくらべる時は、ハンデとして1問につき2秒がおとなのタイムに足されます。</p>
+      </div>
+      <div class="setting">
+        <h3>設定のロック</h3>
+        <div class="choice"><button class="btn" id="lockBtn" type="button" aria-pressed="false">ロック：OFF</button></div>
+        <p class="hint">ONにすると、「あそびかた」と「おうちの人」を開くときに6桁のパスワードが必要になります。「きろく」はロック中でも見られます。</p>
+      </div>
+      <div class="setting">
+        <h3>記録を消す</h3>
+        <div class="foot">
+          <button class="btn" id="resetBtn" type="button">記録を消す</button>
+          <p>いま遊んでいる人の記録だけ消します（なぐられた回数のワーストも消えます。解放したモードは残ります）。記録はこのブラウザの中だけに保存されます。</p>
+        </div>
+      </div>
+      <details class="swap">
+        <summary>敵の画像を自分の絵に差し替える</summary>
+        <div class="swap-body">
+          <label for="imgIdle">通常<input id="imgIdle" type="file" accept="image/*"></label>
+          <label for="imgHit">殴られ顔<input id="imgHit" type="file" accept="image/*"></label>
+          <label for="imgKo">KO<input id="imgKo" type="file" accept="image/*"></label>
+          <button class="btn" id="imgReset" type="button">仮の絵に戻す</button>
+          <p>背景が透明な正方形のPNGがきれいに収まります。通常の1枚だけでも動きます。</p>
+        </div>
+      </details>
+    </section>
+  </div>
+</div>
+
+<div class="who" id="inbox" role="dialog" aria-modal="true" aria-labelledby="inboxTitle" hidden>
+  <div class="who-card">
+    <h2 id="inboxTitle">おしらせ</h2>
+    <ul class="inbox-list" id="inboxList"></ul>
+    <button class="btn" id="inboxOk" type="button" style="font-size:18px;padding:12px;background:var(--pop)">OK</button>
+  </div>
+</div>
+
+<div class="who" id="unlock" role="dialog" aria-modal="true" aria-labelledby="unlockTitle" hidden>
+  <div class="who-card">
+    <h2 id="unlockTitle"></h2>
+    <p class="cycle-msg" id="unlockMsg"></p>
+    <button class="btn" id="unlockOk" type="button" style="font-size:18px;padding:12px">OK</button>
+  </div>
+</div>
+
+<div class="who" id="rotate" role="alertdialog" aria-modal="true" aria-labelledby="rotateTitle" hidden>
+  <div class="who-card">
+    <h2 id="rotateTitle">よこむきにしてね</h2>
+    <svg class="rotate-pic" viewBox="0 0 120 120" aria-hidden="true">
+      <g class="ph"><rect x="38" y="16" width="44" height="88" rx="8" fill="#fffdf5" stroke="#14110f" stroke-width="5"/><circle cx="60" cy="94" r="3.5" fill="#14110f"/></g>
+    </svg>
+    <p class="cycle-msg">このゲームは、よこむきで遊ぶのがおすすめです。<br>よこにすると、この画面は消えます。</p>
+    <button class="btn" id="rotateSkip" type="button" style="font-size:14px;padding:8px">たてのまま遊ぶ</button>
+  </div>
+</div>
+
+<div class="who" id="lockWarn" role="alertdialog" aria-modal="true" aria-labelledby="lockWarnTitle" hidden>
+  <div class="who-card">
+    <h2 id="lockWarnTitle">ロックする前に</h2>
+    <p class="warn-text">パスワードを忘れると、もとにもどせません。<br>その場合は、名前えらびの画面の「消す」で、名前・記録・設定をまとめて消すしかありません。</p>
+    <div class="row2">
+      <button class="btn" id="lockWarnCancel" type="button">やめる</button>
+      <button class="btn" id="lockWarnOk" type="button" style="background:var(--pop)">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="who" id="pin" role="dialog" aria-modal="true" aria-labelledby="pinTitle" hidden>
+  <div class="who-card">
+    <h2 id="pinTitle"></h2>
+    <p class="cycle-msg" id="pinMsg"></p>
+    <div class="pin-dots" id="pinDots"></div>
+    <div class="pin-pad" id="pinPad"></div>
+    <p class="who-note" id="pinNote" aria-live="polite"></p>
+  </div>
+</div>
+
+<div class="who" id="who" role="dialog" aria-modal="true" aria-labelledby="whoTitle">
+  <div class="who-card">
+    <h2 id="whoTitle">だれが遊ぶ？</h2>
+    <div class="who-list" id="whoList"></div>
+    <form class="who-form" id="whoForm">
+      <label for="whoName">名前を追加（5人まで）</label>
+      <div class="row">
+        <input id="whoName" type="text" maxlength="8" autocomplete="off" placeholder="なまえ">
+        <button class="btn" type="submit">追加して開始</button>
+      </div>
+      <label class="adult"><input id="whoAdult" type="checkbox">おとな（パパ・ママなど）</label>
+    </form>
+    <p class="who-note" id="whoNote" aria-live="polite"></p>
+    <a class="back-link" href="../index.html">← ゲームせんたくにもどる</a>
+  </div>
+</div>
+
+<div class="who" id="cycle" role="dialog" aria-modal="true" aria-labelledby="cycleTitle" hidden>
+  <div class="who-card">
+    <h2 id="cycleTitle">1サイクル クリア！</h2>
+    <div class="cycle-nums">
+      <div>なぐられた回数<b id="cycleHits">0</b></div>
+      <div>これまでのワースト<b id="cycleWorst">0</b></div>
+    </div>
+    <p class="cycle-msg" id="cycleMsg"></p>
+    <p class="cycle-msg" id="cyclePerfect"></p>
+    <button class="btn" id="cycleNext" type="button" style="background:var(--pop)">つぎのサイクルへ</button>
+    <button class="btn" id="cycleTop" type="button" style="font-size:14px;padding:8px">名前えらびにもどる（設定を変える）</button>
+    <a class="back-link" href="../index.html">← ゲームせんたくにもどる</a>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), enemyWrap = $('enemyWrap'), enemy = $('enemy'), fx = $('fx');
+  const flash = $('flash'), burst = $('burst'), koBanner = $('koBanner');
+  const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const M = REDUCED ? 0.25 : 1;           // 演出の強さ。ここを変えると全体の派手さが変わる
+
+  const ENEMIES = [
+    { name: 'しんじんボクサー', img: 'weak-boxer',     shirt: '#ff8a3d', hair: '#2b2140', skin: '#f6c9a0' },
+    { name: 'ゾンビ軍団', img: ['zombie', 'zombie-f', 'zombie-fat'], group: true, atkWords: ['ガブッ', 'グワッ', 'ガシッ'], shirt: '#8e5bff', hair: '#7a1220', skin: '#e9b48a' },
+    { name: 'ヒグマ', img: 'brown-bear', atkWords: ['ザシュッ', 'ガリッ', 'バリッ'],   shirt: '#1fb37a', hair: '#14110f', skin: '#f2d3b3' },
+    { name: 'しょうねん剣士', img: 'swordsman', size: 1.34, drop: 0.3,   // 全身の絵なので、大きくして、ひざから下を画面の下に切る
+      atkWords: ['ズバッ', 'ザンッ', 'シャキン'], shirt: '#ff8a3d', hair: '#2b2140', skin: '#f6c9a0' },
+    { name: 'ドラゴン', img: 'dragon', size: 1.4, atk: 'fire', atkWords: ['ボォォ', 'ゴォォ', 'メラッ'], shirt: '#ff8a3d', hair: '#2b2140', skin: '#f6c9a0' },   // size：絵を大きく見せる倍率／drop：絵を下にずらして足もとを切る量（絵の高さに対する割合）
+  ];
+  const R = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  // モードごとに出てくる数（段にも、かける数にも使う）。10は出さない
+  const LEVELS = [
+    { name: 'ふつう',  nums: R(1, 9) },
+    { name: '上級者',  nums: R(1, 9).concat(R(11, 15)) },
+    { name: '地獄',    nums: R(1, 9).concat(R(11, 19)) },
+  ];
+  const TYPES = [
+    ['seq',  'じゅんばん', '小さい段から順番に出します。敵ひとりが1つの段。「じゅんばん合格」とベストタイムが残ります（「暗記」にはなりません）。'],
+    ['rand', 'ランダム',   'ばらばらの順番で、全部の問題を1回ずつ出します。速く正解すると「暗記」になります。'],
+    ['weak', '弱点',       'にがてな九九ほど多く出します。速く正解すると「暗記」になります。'],
+  ];
+  const FORMS = [
+    ['norm', 'ふつう', '3 × 4 = □ の形で出します。'],
+    ['hole', '穴あき', '3 × □ = 12 の形で出します。わり算の考え方の練習になります。記録は別の表に残ります。'],
+    ['mix',  'まぜる', 'ふつうと穴あきを、まぜて出します。'],
+  ];
+  // 敵の一覧に書ける攻撃の指定：atkWords＝当たった時の文字（書かなければパンチの文字）、atk: 'fire'＝炎の音と、炎が画面をおおう演出
+  // 九九のとなえ方（[式の読み, 答えの読み]）。おんどく（暗唱テスト）で使う
+  const YOMI = {
+    1: [['いんいちが', 'いち'], ['いんにが', 'に'], ['いんさんが', 'さん'], ['いんしが', 'し'], ['いんごが', 'ご'], ['いんろくが', 'ろく'], ['いんしちが', 'しち'], ['いんはちが', 'はち'], ['いんくが', 'く']],
+    2: [['にいちが', 'に'], ['ににんが', 'し'], ['にさんが', 'ろく'], ['にしが', 'はち'], ['にご', 'じゅう'], ['にろく', 'じゅうに'], ['にしち', 'じゅうし'], ['にはち', 'じゅうろく'], ['にく', 'じゅうはち']],
+    3: [['さんいちが', 'さん'], ['さんにが', 'ろく'], ['さざんが', 'く'], ['さんし', 'じゅうに'], ['さんご', 'じゅうご'], ['さぶろく', 'じゅうはち'], ['さんしち', 'にじゅういち'], ['さんぱ', 'にじゅうし'], ['さんく', 'にじゅうしち']],
+    4: [['しいちが', 'し'], ['しにが', 'はち'], ['しさん', 'じゅうに'], ['しし', 'じゅうろく'], ['しご', 'にじゅう'], ['しろく', 'にじゅうし'], ['ししち', 'にじゅうはち'], ['しは', 'さんじゅうに'], ['しく', 'さんじゅうろく']],
+    5: [['ごいちが', 'ご'], ['ごに', 'じゅう'], ['ごさん', 'じゅうご'], ['ごし', 'にじゅう'], ['ごご', 'にじゅうご'], ['ごろく', 'さんじゅう'], ['ごしち', 'さんじゅうご'], ['ごは', 'しじゅう'], ['ごっく', 'しじゅうご']],
+    6: [['ろくいちが', 'ろく'], ['ろくに', 'じゅうに'], ['ろくさん', 'じゅうはち'], ['ろくし', 'にじゅうし'], ['ろくご', 'さんじゅう'], ['ろくろく', 'さんじゅうろく'], ['ろくしち', 'しじゅうに'], ['ろくは', 'しじゅうはち'], ['ろっく', 'ごじゅうし']],
+    7: [['しちいちが', 'しち'], ['しちに', 'じゅうし'], ['しちさん', 'にじゅういち'], ['しちし', 'にじゅうはち'], ['しちご', 'さんじゅうご'], ['しちろく', 'しじゅうに'], ['しちしち', 'しじゅうく'], ['しちは', 'ごじゅうろく'], ['しちく', 'ろくじゅうさん']],
+    8: [['はちいちが', 'はち'], ['はちに', 'じゅうろく'], ['はちさん', 'にじゅうし'], ['はちし', 'さんじゅうに'], ['はちご', 'しじゅう'], ['はちろく', 'しじゅうはち'], ['はちしち', 'ごじゅうろく'], ['はっぱ', 'ろくじゅうし'], ['はっく', 'しちじゅうに']],
+    9: [['くいちが', 'く'], ['くに', 'じゅうはち'], ['くさん', 'にじゅうしち'], ['くし', 'さんじゅうろく'], ['くご', 'しじゅうご'], ['くろく', 'ごじゅうし'], ['くしち', 'ろくじゅうさん'], ['くは', 'しちじゅうに'], ['くく', 'はちじゅういち']],
+  };
+  const yomi = (a, b) => YOMI[a][b - 1].join(' ');
+  const PLAYS = [
+    ['tap',  'こたえを打つ', '数字のボタンで答えを打って、敵をたおします。'],
+    ['read', 'おんどく',     '声に出して九九をとなえる、暗唱テストの練習です。1つ言うたびに「言えた！」を押します。押すと正しい読み方が出るので、合っていたか自分やおうちの人がたしかめます。'],
+  ];
+  // 1サイクルの長さ：えらんだ段の数に対して、何人の敵と戦うか
+  const LENS = [
+    ['full',  'ぜんぶ',   'えらんだ段をぜんぶ回ります。なぐられた回数のワーストは、この長さの時だけ記録します。'],
+    ['half',  'はんぶん', 'えらんだ段の半分の数だけ戦います。つづきは次のサイクルで出ます。'],
+    ['short', 'みじかめ', '敵3人だけ戦います。つづきは次のサイクルで出ます。'],
+  ];
+  const READ_ORDERS = [
+    ['up',   '上がり',   '×1 から ×9 へ、順番にとなえます。'],
+    ['down', '下がり',   '×9 から ×1 へ、逆からとなえます。'],
+    ['mix',  'ばらばら', 'ばらばらの順番でとなえます。'],
+  ];
+  const READ_HINTS = [
+    ['full', '式とよみがな', '「3 × 4」と「さんし…」を出します。読み方をおぼえる時に。'],
+    ['expr', '式だけ',       '「3 × 4」だけを出します。'],
+    ['none', 'なにも出さない', '何番目かだけを出します。上がり・下がりのテスト本番の練習に。'],
+  ];
+  const SFX_JAB = ['ペシ', 'パシ', 'ポコ', 'ビシ'];
+  const SFX_HEAVY = ['ドカッ', 'バキッ', 'ボコッ', 'ズドン'];
+
+  let enemyIdx = 0;
+  let combo = 0, kos = 0, locked = false, dir = 1;
+  let stateTimer = 0;
+  let weakPlan = [];                   // 弱点タイプで、このサイクルに出す問題の山
+  let queue = [], qi = 0, bag = [];   // いまの敵が出す問題と、その何問目か
+  let readRun = null;                  // おんどくで1つの段をとなえている間の成績
+  let run = null, runResult = null;   // じゅんばんで1つの段を通している間の成績と、その結果
+  let punched = 0;      // このサイクルでなぐられた回数（＝まちがえた回数）
+  let flawless = true;  // いまの敵に、ここまで全問「速く正解」しているか
+  let perfects = 0;     // このサイクルでパーフェクトにたおした敵の数
+  const images = { idle: null, hit: null, ko: null };   // 設定画面から手で差し替えた絵（全部の敵に使う）
+  // 敵ごとの絵。ENEMIES に img: 'フォルダ名' と書くと img/enemies/フォルダ名/ の idle・hit・ko・attack.webp を使う。
+  // 書いていない敵は、コードで描いた仮の絵で動く
+  const IMG_DIR = 'img/kuku-punch/enemies/', POSES = ['idle', 'hit', 'ko', 'attack'];
+  // img を ['a', 'b'] のように複数書くと、集団の敵はそれらを混ぜて並べる（単体の敵は1つ目を使う）
+  let art = null, arts = [];
+  const artsOf = e => [].concat(e.img || []).map(dir => Object.fromEntries((e.poses || POSES).map(k => [k, IMG_DIR + dir + '/' + k + '.webp'])));
+
+  /* ---------- 音（Web Audioで合成） ---------- */
+  let audio = null, soundOn = true;
+  function ac() {
+    if (!soundOn) return null;
+    try {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      return audio;
+    } catch (e) { return null; }
+  }
+  function thump(power) {
+    const a = ac(); if (!a) return;
+    try {
+      const t = a.currentTime, len = 0.1 + 0.12 * power;
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(190 - 50 * power, t);
+      o.frequency.exponentialRampToValueAtTime(42, t + len);
+      g.gain.setValueAtTime(0.5 + 0.4 * power, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + len);
+      o.connect(g).connect(a.destination); o.start(t); o.stop(t + len);
+      // 打撃の「パン」という成分（ノイズ）
+      const n = Math.floor(a.sampleRate * 0.07);
+      const buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const src = a.createBufferSource(), f = a.createBiquadFilter(), ng = a.createGain();
+      src.buffer = buf; f.type = 'lowpass'; f.frequency.value = 900 + 1800 * power;
+      ng.gain.value = 0.25 + 0.35 * power;
+      src.connect(f).connect(ng).connect(a.destination); src.start(t);
+    } catch (e) {}
+  }
+  // 音を重ねても割れないよう、打撃の音はまとめて圧縮してから出す
+  let master = null;
+  function out(a) {
+    if (!master || master.context !== a) {
+      master = a.createDynamicsCompressor();
+      master.threshold.value = -10; master.knee.value = 8; master.ratio.value = 6;
+      master.attack.value = 0.002; master.release.value = 0.2;
+      const lim = a.createGain(); lim.gain.value = 0.85;   // 圧縮が効き始める一瞬の出すぎを抑える
+      master.connect(lim).connect(a.destination);
+    }
+    return master;
+  }
+  function noise(a, len, shape) {         // ノイズ。shape(0〜1) で音量の形を決める
+    const n = Math.floor(a.sampleRate * len);
+    const buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * shape(i / n);
+    const src = a.createBufferSource(); src.buffer = buf;
+    return src;
+  }
+  function sweep(a, type, f0, f1, t, len, vol, dest) {   // 高さが f0→f1 に動く音
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + len);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + len + 0.02);
+  }
+  // ジャブ：速くて切れのある「バシッ」。短いが、当たった手ごたえ（中低音）も入れる
+  function sndJab() {
+    const a = ac(); if (!a) return;
+    try {
+      const t = a.currentTime, dest = out(a);
+      const slap = noise(a, 0.075, x => (1 - x) * (1 - x));    // 皮を打つ「バシッ」
+      const f = a.createBiquadFilter(), g = a.createGain();
+      f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.6;
+      g.gain.value = 1.45;
+      slap.connect(f).connect(g).connect(dest); slap.start(t);
+      const crack = noise(a, 0.018, x => 1 - x);               // 当たった瞬間の鋭さ
+      const hf = a.createBiquadFilter(), hg = a.createGain();
+      hf.type = 'highpass'; hf.frequency.value = 3500; hg.gain.value = 0.7;
+      crack.connect(hf).connect(hg).connect(dest); crack.start(t);
+      sweep(a, 'sine', 280, 105, t, 0.075, 0.65, dest);        // 手ごたえ
+      sweep(a, 'triangle', 950, 320, t, 0.03, 0.35, dest);     // 速さ
+    } catch (e) {}
+  }
+  // ストレート：重くてゴツい「ドゴッ」
+  function sndStraight() {
+    const a = ac(); if (!a) return;
+    try {
+      const t = a.currentTime, dest = out(a);
+      sweep(a, 'sine', 150, 36, t, 0.32, 1.0, dest);          // 腹にひびく低音
+      sweep(a, 'square', 95, 40, t, 0.12, 0.28, dest);        // ゴツさ
+      const src = noise(a, 0.14, x => 1 - x);
+      const f = a.createBiquadFilter(), g = a.createGain();
+      f.type = 'lowpass'; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(300, t + 0.14);
+      g.gain.value = 0.75;
+      src.connect(f).connect(g).connect(dest); src.start(t);
+    } catch (e) {}
+  }
+  // KO：必殺技。ため → 大爆発 → 長いひびき（約1.6秒）
+  function sndKO() {
+    const a = ac(); if (!a) return;
+    try {
+      const t = a.currentTime, dest = out(a);
+      // ひびき（やまびこ）を付ける
+      const delay = a.createDelay(0.5), fb = a.createGain(), wet = a.createGain(), bus = a.createGain();
+      delay.delayTime.value = 0.16; fb.gain.value = 0.45; wet.gain.value = 0.5;
+      bus.connect(dest); bus.connect(delay); delay.connect(fb).connect(delay); delay.connect(wet).connect(dest);
+      // ため：一瞬で駆け上がる「シュイン」
+      sweep(a, 'sawtooth', 180, 1600, t, 0.11, 0.22, bus);
+      const T = t + 0.1;                                       // 着弾
+      sweep(a, 'sine', 170, 26, T, 1.2, 1.0, bus);            // 大きく長い低音
+      sweep(a, 'square', 110, 30, T, 0.35, 0.35, bus);
+      sweep(a, 'sawtooth', 1400, 60, T, 0.55, 0.2, bus);      // 光線のように落ちていく音
+      const boom = noise(a, 1.3, x => Math.pow(1 - x, 1.6));
+      const f = a.createBiquadFilter(), g = a.createGain();
+      f.type = 'lowpass'; f.frequency.setValueAtTime(5000, T); f.frequency.exponentialRampToValueAtTime(160, T + 1.2);
+      g.gain.value = 0.9;
+      boom.connect(f).connect(g).connect(bus); boom.start(T);
+      const crack = noise(a, 0.06, x => 1 - x);               // 着弾の瞬間の「バキッ」
+      const hf = a.createBiquadFilter(), hg = a.createGain();
+      hf.type = 'highpass'; hf.frequency.value = 1500; hg.gain.value = 0.7;
+      crack.connect(hf).connect(hg).connect(bus); crack.start(T);
+    } catch (e) {}
+  }
+  // 炎：ごうっと広がる音（約0.7秒）。低いうなりと、ぱちぱちはぜる高い音
+  function sndFire() {
+    const a = ac(); if (!a) return;
+    try {
+      const t = a.currentTime, dest = out(a);
+      const roar = noise(a, 0.75, x => Math.sin(Math.PI * Math.min(1, x * 1.15)) * (1 - x * 0.5));
+      const f = a.createBiquadFilter(), g = a.createGain();
+      f.type = 'bandpass'; f.Q.value = 0.7;
+      f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(1500, t + 0.22); f.frequency.exponentialRampToValueAtTime(420, t + 0.75);
+      g.gain.value = 1.5;
+      roar.connect(f).connect(g).connect(dest); roar.start(t);
+      sweep(a, 'sawtooth', 70, 46, t, 0.6, 0.3, dest);                   // 低いうなり
+      const crackle = noise(a, 0.6, x => (Math.random() < 0.06 ? 1 : 0.05) * (1 - x));
+      const hf = a.createBiquadFilter(), hg = a.createGain();
+      hf.type = 'highpass'; hf.frequency.value = 3200; hg.gain.value = 0.7;
+      crackle.connect(hf).connect(hg).connect(dest); crackle.start(t + 0.05);
+    } catch (e) {}
+  }
+  // おとなのハンデがへった時の不気味な音（約3.3秒）：うなる低音、心臓の鼓動、不協和音、雷
+  function sndOminous() {
+    const a = ac(); if (!a) return;
+    try {
+      const t = a.currentTime, dest = out(a);
+      const lp = a.createBiquadFilter(), dg = a.createGain();
+      lp.type = 'lowpass'; lp.frequency.setValueAtTime(140, t); lp.frequency.linearRampToValueAtTime(520, t + 2.4); lp.frequency.linearRampToValueAtTime(120, t + 3.3);
+      dg.gain.setValueAtTime(0.0001, t); dg.gain.linearRampToValueAtTime(0.55, t + 0.9); dg.gain.setValueAtTime(0.55, t + 2.5); dg.gain.exponentialRampToValueAtTime(0.001, t + 3.3);
+      [55, 58.3, 77.8, 110.4].forEach(f => {            // 少しずれた低い音を重ねて、うなりを作る（55と77.8は不安な響き）
+        const o = a.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+        o.connect(lp); o.start(t); o.stop(t + 3.35);
+      });
+      lp.connect(dg).connect(dest);
+      [0.35, 0.62, 1.35, 1.62, 2.35, 2.62].forEach((at, i) => sweep(a, 'sine', 70, 38, t + at, 0.16, i % 2 ? 0.55 : 0.85, dest));   // 鼓動
+      [[1.05, 1.1, 0.9], [2.25, 1.0, 1.0]].forEach(([at, len, vol]) => {     // 雷
+        const th = noise(a, len, x => Math.pow(1 - x, 1.8) * (0.6 + 0.4 * Math.random()));
+        const f = a.createBiquadFilter(), g = a.createGain();
+        f.type = 'lowpass'; f.frequency.setValueAtTime(2200, t + at); f.frequency.exponentialRampToValueAtTime(120, t + at + len);
+        g.gain.value = vol;
+        th.connect(f).connect(g).connect(dest); th.start(t + at);
+      });
+      sweep(a, 'sawtooth', 220, 207, t + 1.05, 1.2, 0.12, dest);   // 高いところで きしむ音
+      sweep(a, 'sawtooth', 311, 293, t + 1.05, 1.2, 0.1, dest);
+    } catch (e) {}
+  }
+  // パーフェクトのファンファーレ：駆け上がる4音と、最後の和音
+  function sndFanfare() {
+    const a = ac(); if (!a) return;
+    try {
+      const t = a.currentTime, dest = out(a);
+      const note = (f, at, len, vol) => ['square', 'triangle'].forEach((type, i) => {
+        const o = a.createOscillator(), g = a.createGain();
+        o.type = type; o.frequency.value = f * (i ? 2 : 1);
+        g.gain.setValueAtTime(0.0001, t + at);
+        g.gain.linearRampToValueAtTime(vol * (i ? 0.7 : 0.45), t + at + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, t + at + len);
+        o.connect(g).connect(dest); o.start(t + at); o.stop(t + at + len + 0.02);
+      });
+      [523.25, 659.25, 783.99].forEach((f, i) => note(f, i * 0.09, 0.14, 0.3));
+      [1046.5, 783.99, 659.25].forEach(f => note(f, 0.27, 0.95, 0.22));
+    } catch (e) {}
+  }
+  function tone(freq, len) {              // カウントダウンの「ピッ」
+    const a = ac(); if (!a) return;
+    try {
+      const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+      o.type = 'triangle'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+      o.connect(g).connect(a.destination); o.start(t); o.stop(t + len);
+    } catch (e) {}
+  }
+  function blip() {
+    const a = ac(); if (!a) return;
+    try {
+      const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+      o.type = 'square'; o.frequency.value = 130;
+      g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.08);
+    } catch (e) {}
+  }
+
+  function ping() {                       // 星になる「キラーン」
+    const a = ac(); if (!a) return;
+    try {
+      const t = a.currentTime;
+      [1760, 2640].forEach((f, i) => {
+        const o = a.createOscillator(), g = a.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(f, t + i * 0.06);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.setValueAtTime(0.16, t + i * 0.06);
+        g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.06 + 0.5);
+        o.connect(g).connect(a.destination); o.start(t + i * 0.06); o.stop(t + i * 0.06 + 0.5);
+      });
+    } catch (e) {}
+  }
+
+  /* ---------- 表示 ---------- */
+  function setState(s) {
+    enemy.dataset.state = s;
+    if (groupMode) return;                 // 集団の時は、1体ずつ別に絵を切り替える
+    const set = images.idle ? images : art;
+    if (set) {
+      $('enemyImg').src = set[s] || set.idle;
+      enemy.classList.toggle('fallback-hit', (s === 'hit' || s === 'ko') && !set[s]);
+    }
+  }
+  $('enemyImg').addEventListener('error', () => {      // 絵のファイルが無い・読めない時は仮の絵にもどす
+    if (images.idle || !art) return;
+    art = null; enemy.classList.remove('has-img', 'fallback-hit');
+  });
+  function renderStats(bump) {
+    const c = $('combo'); c.textContent = combo; $('koCount').textContent = kos;
+    if (bump && combo > 1) c.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 140 });
+  }
+  function loadEnemy() {
+    const e = ENEMIES[enemyNo() % ENEMIES.length];
+    queue = buildQueue(); qi = 0;
+    // じゅんばん（ふつうの形）は答えが予想できるので、九九の表には記録せず、段ごとの成績として数える
+    run = data.play !== 'read' && data.type === 'seq' && data.form === 'norm' ? { a: queue[0].a, total: 0, miss: 0, fast: true, valid: true } : null;
+    readRun = data.play === 'read' ? { a: queue[0].a, total: 0, miss: 0, valid: true } : null;   // おんどくの成績
+    runResult = null; flawless = true;
+    $('enemyName').textContent = e.name + (data.play === 'read' || data.type === 'seq' ? '（' + queue[0].a + 'の段）' : '');
+    $('keypad').hidden = data.play === 'read'; $('readBar').hidden = data.play !== 'read';
+    loadRival();                                      // じゅんばんの時は、ぬかすべき相手のタイムを見せる
+    $('shirt').setAttribute('fill', e.shirt);
+    $('hair').setAttribute('fill', e.hair);
+    document.querySelectorAll('.skin').forEach(n => n.setAttribute('fill', e.skin));
+    arts = artsOf(e); art = arts[0] || null;
+    enemy.style.setProperty('--size', e.size || 1);
+    enemy.style.setProperty('--drop', e.drop || 0);
+    arts.forEach(a => Object.values(a).forEach(u => { new Image().src = u; }));   // 先に読んでおく
+    enemy.classList.toggle('has-img', !!(images.idle || art));
+    groupMode = !!(e.group && art);        // 集団：問題の数だけ並べて、1問で1体たおす
+    stage.classList.toggle('horde-mode', groupMode);
+    if (groupMode) buildHorde(queue.length); else { horde.hidden = true; horde.textContent = ''; mobs = []; }
+    setState('idle');
+  }
+
+  /* ---------- 殴られ演出の部品 ---------- */
+  const rand = (a, b) => a + Math.random() * (b - a);
+  /* ---------- 集団の敵 ---------- */
+  const horde = $('horde');
+  const GROUP_PER = 3;                    // 1問につき何体か（9問なら27体。正解1回で3体たおす）
+  let groupMode = false, mobs = [], frontCount = 0;   // mobs：まだ立っている敵（手前の列から順）
+  function buildHorde(questions) {
+    horde.textContent = ''; mobs = [];
+    for (let i = 0; i < questions * GROUP_PER; i++) {
+      const el = document.createElement('div'); el.className = 'mob';
+      const mine = arts[i % arts.length];                          // 絵が何種類かあれば、順番に割りふる（並びは下でまぜる）
+      const img = document.createElement('img'); img.alt = ''; img.src = mine.idle;
+      el.style.setProperty('--flip', Math.random() < 0.5 ? -1 : 1);   // 同じ絵でも、向き・動き・位置・大きさをずらして別の敵に見せる
+      el.style.setProperty('--delay', (-rand(0, 1.7)).toFixed(2) + 's');
+      el.appendChild(img); horde.appendChild(el);
+      mobs.push({ el, img, art: mine, jx: rand(-1, 1), jy: rand(-1, 1), js: rand(0.94, 1.06) });
+    }
+    for (let i = mobs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [mobs[i], mobs[j]] = [mobs[j], mobs[i]]; }
+    horde.hidden = false;
+    layoutHorde();
+  }
+  // 立っている敵を、手前の列からつめて並べ直す（たおすと、後ろの敵が前に出て大きくなる＝迫ってくる）。
+  // 手前の列はいちばん大きく、腰から下は画面の下に切れる。奥の列ほど小さく、高く、暗い
+  const ROW_SC = [1.3, 0.98, 0.76, 0.6, 0.49, 0.41, 0.35];      // 列ごとの大きさ
+  const ROW_UP = [-0.5, 0.0, 0.34, 0.6, 0.79, 0.93, 1.03];      // 列ごとの足もとの高さ（基準の大きさに対する割合）
+  const ROW_BR = [1, 0.9, 0.78, 0.68, 0.6, 0.54, 0.5];          // 列ごとの明るさ
+  function layoutHorde() {
+    const W = stage.clientWidth, H = stage.clientHeight;
+    if (!W || !H) return;
+    const base = Math.min(H * 0.62, W * 0.3);
+    let k = 0, row = 0;
+    while (k < mobs.length) {
+      const r = Math.min(row, ROW_SC.length - 1);
+      const w = base * ROW_SC[r], step = w * 0.56;
+      const cap = Math.max(3, Math.floor((W * 1.02 - w) / step) + 1);   // その列に並べられる数（画面の幅いっぱい）
+      const n = Math.min(cap, mobs.length - k);
+      if (row === 0) frontCount = n;
+      for (let c = 0; c < n; c++, k++) {
+        const m = mobs[k], st = m.el.style;
+        st.width = (w * m.js).toFixed(1) + 'px';
+        st.left = (W / 2 + (c - (n - 1) / 2 + (row % 2 ? 0.3 : 0)) * step + m.jx * step * 0.22).toFixed(1) + 'px';
+        st.bottom = (base * (ROW_UP[r] + (row - r) * 0.08) + m.jy * base * 0.035).toFixed(1) + 'px';
+        st.filter = `brightness(${ROW_BR[r]})`;
+        st.zIndex = 200 - row * 10 + (c % 3);
+      }
+      row++;
+    }
+  }
+  if (window.ResizeObserver) new ResizeObserver(() => { if (groupMode) layoutHorde(); }).observe(stage);
+  // いまねらっている敵：手前の列のまんなかから n 体
+  function targetMobs(n) {
+    const c = Math.floor((frontCount - 1) / 2), out = [];
+    for (let d = 0; out.length < n && d < mobs.length; d++) {
+      for (const i of d ? [c + d, c - d] : [c]) if (i >= 0 && i < mobs.length && out.length < n) out.push(mobs[i]);
+    }
+    return out;
+  }
+  const targetMob = () => targetMobs(1)[0];
+  const mobPose = (m, pose) => { m.img.src = m.art[pose] || m.art.idle; };
+  // 1体をたおす。toStar=true は奥へ飛んで星に、false は横へ転がって消える
+  function killMob(m, toStar, noLayout) {
+    const i = mobs.indexOf(m); if (i < 0) return;
+    mobs.splice(i, 1);
+    mobPose(m, 'ko');
+    m.el.style.zIndex = 20; m.el.style.transition = 'none';
+    const d = dir, sr = stage.getBoundingClientRect(), r = m.el.getBoundingClientRect();
+    let frames, ms;
+    if (toStar) {
+      const star = { x: sr.width * (0.5 + d * rand(0.1, 0.3)), y: sr.height * rand(0.22, 0.4) };
+      const tx = sr.left + star.x - (r.left + r.width / 2), ty = sr.top + star.y - r.bottom, spin = REDUCED ? 0 : d * 720;
+      frames = [
+        { transform: 'translate(0px,0px) rotate(0deg) scale(1)', opacity: 1 },
+        { transform: `translate(${d * 14}px,-20px) rotate(${d * 24}deg) scale(1.12)`, opacity: 1, offset: 0.12 },
+        { transform: `translate(${tx}px,${ty}px) rotate(${spin}deg) scale(.03)`, opacity: 1, offset: 0.95 },
+        { transform: `translate(${tx}px,${ty}px) rotate(${spin}deg) scale(.01)`, opacity: 0 },
+      ];
+      ms = 620;
+      const g = gen;
+      setTimeout(() => { if (g === gen) twinkle(star, true); }, ms - 40);
+    } else {
+      frames = [
+        { transform: 'translate(0,0) rotate(0deg)', opacity: 1 },
+        { transform: `translate(${d * r.width * 0.9}px,${-r.height * 0.5}px) rotate(${d * 160}deg)`, opacity: 1, offset: 0.6 },
+        { transform: `translate(${d * r.width * 1.5}px,${r.height * 0.2}px) rotate(${d * 300}deg) scale(.7)`, opacity: 0 },
+      ];
+      ms = 480;
+    }
+    m.el.animate(frames, { duration: ms, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' }).onfinish = () => m.el.remove();
+    if (!noLayout) layoutHorde();
+  }
+  // まとめてたおす。左右に散るように、向きを交互にする
+  function killMobs(list, toStar) {
+    const d = dir;
+    list.forEach((m, i) => { dir = i % 2 ? -d : d; killMob(m, toStar, true); });
+    dir = d;
+    layoutHorde();
+  }
+  // 集団への打撃。正解のたびに GROUP_PER 体たおす。最後の問題では、残っている全員をまとめて吹っ飛ばす
+  function hitHorde(heavy, ko, perfect, g) {
+    const group = targetMobs(GROUP_PER), m = group[0];
+    const at = () => {
+      const s = stage.getBoundingClientRect(), r = (m && m.el.isConnected ? m.el : horde).getBoundingClientRect();
+      return { x: r.left - s.left + r.width * rand(0.35, 0.65), y: r.top - s.top + r.height * rand(0.25, 0.5) };
+    };
+    const jab = () => {
+      const pt = at();
+      group.forEach(x => { mobPose(x, 'hit'); x.el.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${dir * 10}px,-4px) rotate(${dir * 6}deg)` }, { transform: 'translate(0,0)' }], { duration: 120 }); });
+      spark(pt, false); sndJab(); shake(0.35); bits(pt, 2);
+    };
+    const big = () => {
+      if (g !== gen) return;
+      const pt = at();
+      spark(pt, true);
+      if (!ko) { sndStraight(); flashScreen(0.5); bits(pt, 12); shake(0.8); killMobs(group, true); return; }
+      sndKO(); flashScreen(1); bits(pt, perfect ? 34 : 16);
+      if (perfect) {
+        setTimeout(() => { if (g === gen) { spark(at(), true); flashScreen(1); } }, 110);
+        setTimeout(() => { if (g === gen) spark(at(), true); }, 210);
+      }
+      setTimeout(() => { if (g !== gen) return; shake(perfect ? 1.9 : 1.4); knockout(perfect); }, perfect ? 330 : 150);
+    };
+    if (heavy) { jab(); setTimeout(() => { dir = -dir; big(); }, ONE_TWO); }
+    else if (ko) big();
+    else { jab(); setTimeout(() => { if (g === gen) killMobs(group, false); }, 90); }
+    return ko;
+  }
+
+  function hitPoint() {
+    const s = stage.getBoundingClientRect(), e = (groupMode && mobs.length ? targetMob().el : enemy).getBoundingClientRect();
+    return {
+      x: e.left - s.left + e.width * (0.5 - dir * 0.1 + rand(-0.1, 0.1)),
+      y: e.top - s.top + e.height * rand(0.28, 0.5),
+    };
+  }
+  function recoil(p) {
+    const d = dir, k = p * M;
+    enemyWrap.animate([
+      { transform: 'translate(0,0) rotate(0deg) scale(1,1)' },
+      { transform: `translate(${d * 34 * k}px,${-8 * k}px) rotate(${d * 11 * k}deg) scale(${1 - 0.09 * k},${1 + 0.07 * k})`, offset: 0.18 },
+      { transform: `translate(${-d * 9 * k}px,0) rotate(${-d * 3 * k}deg) scale(${1 + 0.04 * k},${1 - 0.04 * k})`, offset: 0.55 },
+      { transform: 'translate(0,0) rotate(0deg) scale(1,1)' },
+    ], { duration: 240 + 160 * p, easing: 'cubic-bezier(.2,.9,.3,1)' });
+  }
+  function shake(p) {
+    const k = 10 * p * M, f = [];
+    for (let i = 0; i < 6; i++) f.push({ transform: `translate(${rand(-k, k)}px,${rand(-k, k)}px)` });
+    f.push({ transform: 'translate(0,0)' });
+    stage.animate(f, { duration: 120 + 160 * p });
+  }
+  function flashScreen(p) {
+    if (REDUCED) return;
+    flash.animate([{ opacity: 0.75 * p }, { opacity: 0 }], { duration: 160 });
+    burst.animate([{ opacity: 0.1 }, { opacity: 0.75 }, { opacity: 0.1 }], { duration: 380 });
+  }
+  function star(spikes, jitter) {
+    const pts = [];
+    for (let i = 0; i < spikes * 2; i++) {
+      const r = (i % 2 ? 27 : 48) * (1 + rand(-jitter, jitter)), a = Math.PI * i / spikes;
+      pts.push((50 + Math.cos(a) * r).toFixed(1) + ',' + (50 + Math.sin(a) * r).toFixed(1));
+    }
+    return pts.join(' ');
+  }
+  function spark(pt, heavy, word) {
+    const el = document.createElement('div');
+    el.className = 'spark';
+    const size = heavy ? 210 : 96;
+    el.style.cssText = `left:${pt.x}px;top:${pt.y}px;width:${size}px;height:${size}px`;
+    const label = word || (heavy ? SFX_HEAVY : SFX_JAB)[Math.floor(Math.random() * 4)];
+    el.innerHTML = `<svg viewBox="0 0 100 100">
+      <polygon points="${star(heavy ? 11 : 8, 0.14)}" fill="${heavy ? '#ff3b30' : '#ffd60a'}" stroke="#14110f" stroke-width="${heavy ? 3 : 5}" stroke-linejoin="round"/>
+      ${heavy ? `<polygon points="${star(11, 0.1)}" fill="#ffd60a" transform="translate(50 50) scale(.72) translate(-50 -50)"/>` : ''}
+      <text x="50" y="${heavy ? 56 : 58}" text-anchor="middle" font-size="${heavy ? 15 : 20}">${label}</text></svg>`;
+    fx.appendChild(el);
+    const rot = rand(-18, 18);
+    el.animate([
+      { transform: `scale(.35) rotate(${rot}deg)`, opacity: 1 },
+      { transform: `scale(1.15) rotate(${rot}deg)`, opacity: 1, offset: 0.25 },
+      { transform: `scale(1) rotate(${rot}deg)`, opacity: 1, offset: 0.7 },
+      { transform: `scale(1.1) rotate(${rot}deg)`, opacity: 0 },
+    ], { duration: heavy ? 480 : 260, easing: 'ease-out' }).onfinish = () => el.remove();
+  }
+  function bits(pt, n) {
+    for (let i = 0; i < n; i++) {
+      const b = document.createElement('div');
+      b.className = 'bit';
+      b.style.left = pt.x + 'px'; b.style.top = pt.y + 'px';
+      fx.appendChild(b);
+      const a = rand(0, Math.PI * 2), r = rand(60, 170) * (0.5 + M / 2);
+      b.animate([
+        { transform: 'translate(0,0) rotate(0deg) scale(1)', opacity: 1 },
+        { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r + 50}px) rotate(${rand(-300, 300)}deg) scale(.3)`, opacity: 0 },
+      ], { duration: rand(380, 620), easing: 'cubic-bezier(.1,.7,.3,1)' }).onfinish = () => b.remove();
+    }
+  }
+  /* ---------- 殴られる（まちがえた時） ---------- */
+  function floatText(x, y, text, big) {
+    const el = document.createElement('div');
+    el.className = 'dmg' + (big ? ' big' : '');
+    el.textContent = text;
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    fx.appendChild(el);
+    el.animate([
+      { transform: 'translateY(0) scale(.6)', opacity: 1 },
+      { transform: 'translateY(-14px) scale(1.15)', opacity: 1, offset: 0.3 },
+      { transform: 'translateY(-44px) scale(1)', opacity: 0 },
+    ], { duration: big ? 800 : 520, easing: 'ease-out' }).onfinish = () => el.remove();
+  }
+  // 速く答えてまちがえた時：こちらのパンチをかわされて、カウンターをもらう
+  function counterPunch() {
+    dir = -dir;
+    const d = dir, g = gen, pt = hitPoint();
+    (groupMode && mobs.length ? targetMob().el : enemyWrap).animate([
+      { transform: 'translate(0,0) rotate(0deg)' },
+      { transform: `translate(${d * 52 * M}px,8px) rotate(${d * 15 * M}deg)`, offset: 0.25 },
+      { transform: `translate(${d * 52 * M}px,8px) rotate(${d * 15 * M}deg)`, offset: 0.6 },
+      { transform: 'translate(0,0) rotate(0deg)' },
+    ], { duration: 460, easing: 'ease-out' });
+    floatText(pt.x - d * 50, pt.y, 'スカッ', false);
+    setTimeout(() => { if (g === gen) punchPlayer(true); }, 190);
+  }
+  let punchTimer = 0;
+  function punchPlayer(counter) {
+    const skin = ENEMIES[enemyNo() % ENEMIES.length].skin;
+    if (groupMode && mobs.length) {                  // 集団：ねらっている1体が、攻撃の絵で手前に迫ってくる
+      const m = targetMob(), g = gen;
+      const z = REDUCED ? 1.3 : Math.max(1.6, Math.min(4, stage.getBoundingClientRect().height * 1.25 / m.el.getBoundingClientRect().height));
+      mobPose(m, 'attack'); m.el.style.zIndex = 30;
+      m.el.animate([
+        { transform: 'scale(1)', easing: 'cubic-bezier(.2,.9,.3,1)' },
+        { transform: `scale(${z}) translateY(8%)`, offset: 0.22 },
+        { transform: `scale(${z * 0.97}) translateY(8%)`, offset: 0.6 },
+        { transform: 'scale(1)' },
+      ], { duration: 430 });
+      setTimeout(() => { if (g === gen && mobs.includes(m)) { mobPose(m, 'idle'); layoutHorde(); } }, 430);
+      punchImpact(counter);
+      return;
+    }
+    if (!images.idle && art && art.attack) {         // 攻撃の絵がある敵：その絵に切り替えて、ぐっと手前に寄せる
+      setState('attack');
+      clearTimeout(stateTimer);
+      stateTimer = setTimeout(() => { if (enemy.dataset.state === 'attack') setState('idle'); }, 430);
+      const z = REDUCED ? 1.12 : 1.55;
+      enemyWrap.animate([
+        { transform: 'scale(1)', easing: 'cubic-bezier(.2,.9,.3,1)' },
+        { transform: `scale(${z}) translateY(6%)`, offset: 0.22 },
+        { transform: `scale(${z * 0.97}) translateY(6%)`, offset: 0.6 },
+        { transform: 'scale(1)' },
+      ], { duration: 430 });
+      punchImpact(counter);
+      return;
+    }
+    const el = document.createElement('div');
+    el.className = 'punch';
+    el.innerHTML = `<svg viewBox="0 0 100 100">
+      <rect class="ink" fill="${skin}" x="10" y="30" width="80" height="62" rx="20"/>
+      <rect class="ink" fill="${skin}" x="10" y="12" width="23" height="40" rx="10"/>
+      <rect class="ink" fill="${skin}" x="29" y="8" width="23" height="44" rx="10"/>
+      <rect class="ink" fill="${skin}" x="48" y="8" width="23" height="44" rx="10"/>
+      <rect class="ink" fill="${skin}" x="67" y="12" width="23" height="40" rx="10"/>
+      <path class="ink" fill="${skin}" d="M12 66 Q40 50 76 60 Q88 66 78 76 Q46 72 16 84 Z"/></svg>`;
+    fx.appendChild(el);
+    const big = REDUCED ? 1.4 : 2.5, rot = rand(-10, 10);
+    el.animate([
+      { transform: `translate(18%,-22%) scale(.25) rotate(${rot}deg)`, opacity: 1, easing: 'cubic-bezier(.2,.9,.3,1)' },
+      { transform: `translate(0,0) scale(${big}) rotate(${rot}deg)`, opacity: 1, offset: 0.22 },
+      { transform: `translate(0,0) scale(${big * 0.94}) rotate(${rot}deg)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(14%,-18%) scale(.4) rotate(${rot}deg)`, opacity: 0 },
+    ], { duration: 430 }).onfinish = () => el.remove();
+    enemy.classList.add('punching');                 // 構えていた拳が飛んできたように見せる
+    clearTimeout(punchTimer);
+    punchTimer = setTimeout(() => enemy.classList.remove('punching'), 430);
+    punchImpact(counter);
+  }
+  function punchImpact(counter) {
+    const e = ENEMIES[enemyNo() % ENEMIES.length];
+    const word = e.atkWords ? e.atkWords[Math.floor(Math.random() * e.atkWords.length)] : null;
+    setTimeout(() => {                               // 当たった瞬間
+      const r = stage.getBoundingClientRect();
+      if (counter) floatText(r.width / 2, r.height * 0.24, 'カウンター！', true);
+      if (e.atk === 'fire') {                        // 炎：打撃音のかわりに炎の音、赤い光のかわりに下から炎
+        sndFire(); shake(counter ? 1.1 : 0.7);
+        spark({ x: r.width * rand(0.3, 0.7), y: r.height * rand(0.3, 0.55) }, true, word);
+        const b = document.createElement('div');
+        b.className = 'burn'; fx.insertBefore(b, fx.firstChild);
+        b.animate(REDUCED ? [{ opacity: 0.5 }, { opacity: 0 }] : [
+          { opacity: 0, transform: 'translateY(45%)' }, { opacity: 1, transform: 'translateY(0)', offset: 0.25 },
+          { opacity: 0.9, transform: 'translateY(-4%)', offset: 0.6 }, { opacity: 0, transform: 'translateY(-10%)' },
+        ], { duration: 620, easing: 'ease-out' }).onfinish = () => b.remove();
+        if (!REDUCED) for (let i = 0; i < 16; i++) {  // 舞い上がる火の粉
+          const m = document.createElement('div');
+          m.className = 'ember'; m.style.left = rand(4, 96) + '%';
+          fx.appendChild(m);
+          m.animate([
+            { transform: 'translate(0,0) scale(1)', opacity: 1 },
+            { transform: `translate(${rand(-40, 40)}px,${-r.height * rand(0.5, 1.05)}px) scale(.3)`, opacity: 0 },
+          ], { duration: rand(450, 850), delay: rand(0, 220), easing: 'ease-out', fill: 'backwards' }).onfinish = () => m.remove();
+        }
+        return;
+      }
+      thump(counter ? 1 : 0.8); shake(counter ? 1.3 : 0.9);
+      spark({ x: r.width * rand(0.3, 0.7), y: r.height * rand(0.3, 0.6) }, true, word);
+      if (!REDUCED) {
+        const o = document.createElement('div');
+        o.className = 'ouch'; fx.insertBefore(o, fx.firstChild);   // 拳より奥に敷く
+        o.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 260 }).onfinish = () => o.remove();
+      }
+    }, 90);
+  }
+
+
+  /* ---------- 1サイクル（有効にした段の数だけ敵と戦う）の結果 ---------- */
+  function renderWorst() {
+    $('worstLine').textContent = data.worst == null
+      ? '1サイクル（長さ「ぜんぶ」）でなぐられた回数のワースト：まだ記録なし'
+      : '1サイクル（長さ「ぜんぶ」）でなぐられた回数のワースト：' + data.worst + '回';
+  }
+  function showCycle() {
+    const before = data.worst, n = punched, full = data.len === 'full';   // ワーストは「ぜんぶ」の長さの時だけ記録する
+    const isWorst = full && before != null && n > before;
+    if (full && (before == null || n > before)) { data.worst = n; save(); }
+    $('cycleHits').textContent = n;
+    $('cycleWorst').textContent = data.worst == null ? '—' : data.worst;
+    $('cycleMsg').textContent = n === 0 ? '1回もなぐられなかった！かんぺき！'
+      : !full ? 'ワーストは「ぜんぶ」の長さで遊んだ時に記録します。'
+      : before == null ? 'はじめての記録です。'
+      : isWorst ? 'ワースト記録をこうしん…（前は' + before + '回）'
+      : 'ワースト（' + before + '回）より' + (before - n) + '回すくない！';
+    $('cyclePerfect').textContent = perfects ? `パーフェクト ${perfects}／${cycleLen()}体` : '';
+    renderWorst();
+    paused = true;
+    $('cycle').hidden = false;
+    try { $('cycleNext').focus({ preventScroll: true }); } catch (e) {}
+  }
+  /* ---------- カウントダウン ---------- */
+  const COUNT_MS = 700;   // 3・2・1 の1つぶんの長さ
+  // 問題を隠して 3・2・1 と数え、終わったら then を呼ぶ。数えている間は入力を受け付けない。
+  // ほかの画面が出て止まっている間は待ち、再開したら3から数え直す
+  function countdown(then) {
+    const g = gen;
+    locked = true;
+    $('question').classList.remove('reveal');
+    $('question').innerHTML = '<span class="wait">よーい…</span>';
+    let n = 3;
+    const step = () => {
+      if (g !== gen) return;
+      if (paused) { n = 3; setTimeout(step, 200); return; }
+      if (n === 0) { locked = false; tone(1320, 0.22); then(); return; }
+      const el = document.createElement('div');
+      el.className = 'count'; el.textContent = n;
+      fx.appendChild(el);
+      el.animate([
+        { transform: 'scale(1.7)', opacity: 0 },
+        { transform: 'scale(1)', opacity: 1, offset: 0.2 },
+        { transform: 'scale(.94)', opacity: 1, offset: 0.75 },
+        { transform: 'scale(.8)', opacity: 0 },
+      ], { duration: COUNT_MS, easing: 'ease-out' }).onfinish = () => el.remove();
+      tone(660, 0.12);
+      n--;
+      setTimeout(step, COUNT_MS);
+    };
+    step();
+  }
+  // 止まっていたゲームにもどる時：数え直してから、同じ問題を出し直す（考える時間があったので記録はしない）
+  function recount() {
+    countdown(() => { typed = ''; renderQuestion(); qStart = performance.now(); qValid = false; });
+  }
+  // 敵が登場し、名前を見せてからカウントダウン、そのあと最初の問題
+  function spawnEnemy() {
+    const g = gen;
+    locked = true;
+    loadEnemy();
+    $('question').classList.remove('reveal');
+    $('question').innerHTML = '<span class="wait">よーい…</span>';
+    (groupMode ? horde : enemyWrap).animate([
+      { transform: 'translateY(60%)' }, { transform: 'translateY(-4%)', offset: 0.7 }, { transform: 'translateY(0)' },
+    ], { duration: 380, easing: 'ease-out' });
+    setTimeout(() => { if (g === gen) countdown(nextQuestion); }, 500);
+  }
+  function afterEnemy() {
+    enemyWrap.getAnimations().forEach(a => a.cancel());
+    enemyIdx++;
+    if (inOrder()) { data.pos++; save(); }          // 次の段へ（保存して、次に遊ぶ時も続きから）
+    if (enemyIdx % cycleLen() === 0) showCycle();   // ひとまわりしたら結果を見せる
+    else spawnEnemy();
+  }
+  // 名前えらびの画面へ。そこで設定を見直してから、名前を押すと最初の敵から始まる
+  $('cycleTop').addEventListener('click', () => { $('cycle').hidden = true; openWho(); });
+  $('cycleNext').addEventListener('click', () => {
+    $('cycle').hidden = true;
+    punched = 0; perfects = 0; paused = false;
+    spawnEnemy();
+  });
+
+  /* ---------- じゅんばんの成績（段ごとの合格とベストタイム） ---------- */
+  function seqRec(a, level = data.level) {
+    const t = data.seq[level] || (data.seq[level] = {});
+    return t[a] || (t[a] = { pass: false, best: null, n: 0 });
+  }
+  // 段を最後まで答えた時に呼ぶ。全問正解ならタイムを残し、全問が暗記の速さなら合格にする
+  // おんどくで段をとなえ終えた時。まちがいなしならタイムを残し、合格タイムより速ければ合格にする
+  function finishRead() {
+    const rr = readRun; readRun = null;
+    const t = data.read[data.readOrder] || (data.read[data.readOrder] = {});
+    const r = t[rr.a] || (t[rr.a] = { pass: false, best: null, n: 0 });
+    const res = { read: true, a: rr.a, miss: rr.miss, time: null, best: r.best, newBest: false, pass: false, goal: data.readSec };
+    r.n++;
+    if (!rr.miss && rr.valid) {
+      res.time = rr.total;
+      if (r.best == null || rr.total < r.best) { r.best = Math.round(rr.total); res.newBest = true; }
+      if (rr.total <= data.readSec * 1000) { res.pass = true; r.pass = true; }
+      res.best = r.best;
+    }
+    save();
+    return res;
+  }
+  function finishRun() {
+    if (readRun) return finishRead();
+    if (!run) return null;
+    const r = seqRec(run.a), res = { a: run.a, miss: run.miss, time: null, best: r.best, newBest: false, pass: false, rival: rivalFor(run.a) };
+    r.n++;
+    if (!run.miss && run.valid) {
+      res.time = run.total;
+      if (r.best == null || run.total < r.best) { r.best = Math.round(run.total); res.newBest = true; }
+      if (run.fast && !r.pass) { r.pass = true; res.pass = true; }
+      res.best = r.best;
+      res.unlock = winOverAdults(run.a, run.total);     // 勝ったおとなのハンデがへる（へった時は、あとで知らせる）
+      notifyChildren(run.a, run.total);                 // おとなが遊んだ時：こどもに、勝ち負けの知らせを残す
+    }
+    save(); run = null;
+    return res;
+  }
+  // ほかの人のベストとくらべた一言（「パパに勝った！」「ママまで あと0.6秒」）
+  function rivalLine(res) {
+    const rv = res.rival; if (!rv || res.time == null) return '';
+    const el = document.createElement('span'); el.textContent = rv.p.name;          // 名前はそのまま文字として入れる
+    const name = el.innerHTML;
+    return res.time < rv.target
+      ? `<small class="win">${res.unlock ? 'おめでとう！ ' : ''}${name}に勝った！（${rv.hc ? 'ハンデこみ ' : ''}${sec(Math.max(0, rv.target))}秒）</small>`
+      : data.adult && !rv.p.adult ? `<small>${name}に負けた……（${rv.hc ? 'ハンデこみで ' : ''}あと${sec(res.time - rv.target)}秒）</small>`
+      : `<small>${name}まで あと${sec(res.time - rv.target)}秒</small>`;
+  }
+  /* ---------- おとなのハンデがへった時の知らせ ---------- */
+  // こどもがおとなに勝った直後に出す。暗転して、不気味な音とともに「パパの力が 解放された……！」
+  // ハンデ0で勝った時（crown）は、こわい演出ではなく、金色のお祝いにする。画面を押すと飛ばせる
+  const HC_WORDS = { 1500: 'の力が 解放された……！', 1000: 'の力が さらに解放された……！', 500: 'が 目をさました……！！', 0: 'が 本気を出した……！！！' };
+  function handicapScene(list, done) {
+    const esc = t => { const e = document.createElement('span'); e.textContent = t; return e.innerHTML; };
+    const crown = list.filter(x => x.crown), dark = list.filter(x => !x.crown);
+    const gold = !dark.length;
+    const who = (gold ? crown : dark).map(x => esc(x.name)).join('と');
+    const el = document.createElement('div');
+    el.className = 'hc-scene' + (gold ? ' gold' : '');
+    el.innerHTML = gold
+      ? `<div class="hc-box"><i>👑</i><b>ハンデなしで ${who}に勝った！</b><span>ほんとうの勝ち！</span></div>`
+      : `<div class="hc-box"><b>${who}${HC_WORDS[Math.min(...dark.map(x => x.to))]}</b>`
+        + dark.map(x => `<span>${esc(x.name)}のハンデ　+${sec(x.from)}秒 → ${x.to ? '+' + sec(x.to) + '秒' : 'なし'}</span>`).join('') + '</div>';
+    stage.appendChild(el);
+    const LEN = gold ? 3000 : 3600;
+    let over = false;
+    const end = () => {
+      if (over) return; over = true;
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => { el.remove(); done(); };
+    };
+    el.addEventListener('pointerdown', end);
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: gold ? 200 : 520, fill: 'forwards' });
+    const box = el.firstChild;
+    if (gold) {
+      sndFanfare(); confetti(REDUCED ? 14 : 60);
+      box.animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: 0.25 }, { transform: 'scale(1)', opacity: 1 }], { duration: 520, easing: 'ease-out' });
+    } else {
+      sndOminous();
+      box.animate([{ opacity: 0, transform: 'scale(1.25)', filter: 'blur(6px)' }, { opacity: 0, transform: 'scale(1.25)', filter: 'blur(6px)', offset: 0.28 },
+        { opacity: 1, transform: 'scale(1)', filter: 'blur(0)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }], { duration: 2000, easing: 'ease-out', fill: 'both' });
+      if (!REDUCED) {
+        [1050, 1230, 2250].forEach(t => setTimeout(() => {          // 雷：白く光って揺れる
+          if (over) return;
+          el.animate([{ backgroundColor: 'rgba(255,255,255,.9)' }, { backgroundColor: 'rgba(8,0,2,.92)' }], { duration: 170 });
+          shake(1.2);
+        }, t));
+      }
+    }
+    setTimeout(end, LEN);
+  }
+  function showRunResult(res, ms) {
+    const el = document.createElement('div');
+    el.className = 'runres';
+    el.innerHTML = res.read ? (res.time == null
+        ? `${res.a}の段 おんどく<br>${res.miss ? 'まちがい ' + res.miss + '回' : 'タイムなし'}`
+        : `${res.a}の段 おんどく　${sec(res.time)}秒<b>${res.pass ? '合格！' : 'あと' + sec(res.time - res.goal * 1000) + '秒で合格'}</b>`
+          + (res.newBest ? '<small class="win">ベストこうしん！</small>' : `<small>ベスト ${sec(res.best)}秒</small>`))
+      : res.time == null
+      ? `${res.a}の段<br>${res.miss ? 'まちがい ' + res.miss + '回' : 'タイムなし'}`
+      : `${res.a}の段　${sec(res.time)}秒<b>${res.pass ? 'じゅんばん合格！' : res.newBest ? 'ベストこうしん！' : 'ベスト ' + sec(res.best) + '秒'}</b>` + rivalLine(res);
+    fx.appendChild(el);
+    el.animate([
+      { opacity: 0, transform: 'scale(1.3)' }, { opacity: 1, transform: 'scale(1)', offset: 0.12 },
+      { opacity: 1, transform: 'scale(1)', offset: 0.88 }, { opacity: 0, transform: 'scale(.96)' },
+    ], { duration: ms, easing: 'ease-out' }).onfinish = () => el.remove();
+    if (res.unlock) { sndFanfare(); confetti(REDUCED ? 10 : 40); }      // おとなに勝った：まず明るくお祝い（このあと暗転）
+    if (res.pass) { ping(); setTimeout(ping, 180); const r = stage.getBoundingClientRect(); bits({ x: r.width / 2, y: r.height * 0.46 }, 22); }
+  }
+
+  /* ---------- 殴る ---------- */
+  const ONE_TWO = 120;   // ワン・ツーの間（ミリ秒）
+  // heavy=速く答えた。速い時はワン・ツー（ジャブ→ストレート）、遅い時はジャブ1発。
+  // その敵の最後の問題なら、最後の一発がKOの必殺の一撃になる
+  function hit(heavy) {
+    dir = -dir;
+    const ko = qi >= queue.length, g = gen;
+    const perfect = ko && flawless;        // この敵の全問を速く正解した
+    if (ko) runResult = finishRun();
+    clearTimeout(stateTimer);
+    if (groupMode) return hitHorde(heavy, ko, perfect, g);
+
+    const jab = () => {                    // ジャブ：即座に軽く
+      const pt = hitPoint();
+      enemy.style.setProperty('--tilt', (dir * 7) + 'deg');
+      setState('hit');
+      spark(pt, false); sndJab();
+      recoil(0.35); shake(0.35); bits(pt, 2);
+    };
+    const big = () => {                    // ストレート／KOの一撃：ヒットストップで一瞬止めてから吹っ飛ばす
+      if (g !== gen) return;
+      const pt = hitPoint(), p = perfect ? 1.9 : ko ? 1.4 : 1;
+      enemy.style.setProperty('--tilt', (dir * 13) + 'deg');
+      setState(ko ? 'ko' : 'hit');
+      clearTimeout(stateTimer);
+      spark(pt, true);
+      if (ko) sndKO(); else sndStraight();
+      flashScreen(ko ? 1 : 0.7);
+      bits(pt, perfect ? 34 : ko ? 16 : 9);
+      if (perfect) {                       // 火花を重ねて、止める時間も長くする
+        setTimeout(() => { if (g === gen) { spark(hitPoint(), true); flashScreen(1); } }, 110);
+        setTimeout(() => { if (g === gen) spark(hitPoint(), true); }, 210);
+      }
+      setTimeout(() => {
+        if (g !== gen) return;
+        shake(p);
+        if (ko) knockout(perfect); else { recoil(p); stateTimer = setTimeout(() => setState('idle'), 360); }
+      }, perfect ? 330 : ko ? 150 : 70);
+    };
+
+    if (heavy) {                           // ワン・ツー
+      jab();
+      setTimeout(() => { dir = -dir; big(); }, ONE_TWO);
+    } else if (ko) {
+      big();
+    } else {
+      jab();
+      stateTimer = setTimeout(() => setState('idle'), 150);
+    }
+    return ko;
+  }
+  const FLY = 850;      // 奥へ飛んでいく時間（ミリ秒）
+  const KO_SHOW = 1000; // 「K.O.!」を見せる時間
+  const KO_REST = 800;  // そのあと、次の敵が出るまでの一呼吸
+  const KO_RESULT = 2100; // じゅんばんの成績を出す時は、一呼吸のかわりにこの長さだけ見せる
+  function twinkle(pt, silent) {
+    if (!silent) ping();
+    const el = document.createElement('div');
+    el.className = 'twinkle';
+    el.style.left = pt.x + 'px'; el.style.top = pt.y + 'px';
+    el.innerHTML = '<svg viewBox="0 0 100 100"><path d="M50 0 Q54 46 100 50 Q54 54 50 100 Q46 54 0 50 Q46 46 50 0Z" fill="#fffdf5" stroke="#14110f" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+    fx.appendChild(el);
+    el.animate([
+      { transform: 'scale(0) rotate(0deg)', opacity: 1 },
+      { transform: 'scale(1.35) rotate(40deg)', opacity: 1, offset: 0.35 },
+      { transform: 'scale(.5) rotate(70deg)', opacity: 1, offset: 0.75 },
+      { transform: 'scale(0) rotate(90deg)', opacity: 0 },
+    ], { duration: 520, easing: 'ease-out' }).onfinish = () => el.remove();
+  }
+  const PERFECT_SHOW = 1700;   // 「PERFECT!」を見せる時間
+  const CONF_COLORS = ['#ffd60a', '#ff3b30', '#35c98d', '#fffdf5', '#8e5bff', '#ff8a3d'];
+  function confetti(n) {                 // 上から降る紙ふぶき
+    const w = stage.getBoundingClientRect().width, h = stage.getBoundingClientRect().height;
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement('div');
+      c.className = 'conf';
+      c.style.left = rand(0, w) + 'px';
+      c.style.background = CONF_COLORS[i % CONF_COLORS.length];
+      fx.appendChild(c);
+      c.animate([
+        { transform: 'translate(0,0) rotate(0deg)', opacity: 1 },
+        { transform: `translate(${rand(-60, 60)}px,${h + 40}px) rotate(${rand(-720, 720)}deg)`, opacity: 1, offset: 0.9 },
+        { transform: `translate(${rand(-60, 60)}px,${h + 60}px) rotate(${rand(-720, 720)}deg)`, opacity: 0 },
+      ], { duration: rand(1100, 2100), delay: rand(0, 700), easing: 'cubic-bezier(.3,.2,.6,1)', fill: 'backwards' }).onfinish = () => c.remove();
+    }
+  }
+  // perfect=true：その敵の全問を速く正解した時。星の花火・紙ふぶき・ファンファーレ・「PERFECT!」で大きく祝う
+  function knockout(perfect) {
+    kos++; if (perfect) perfects++;
+    renderStats(false);
+    const d = dir, g = gen, res = runResult;
+    const show = perfect ? PERFECT_SHOW : KO_SHOW;
+    const rest = res ? KO_RESULT : KO_REST;
+    if (res) setTimeout(() => { if (g === gen) showRunResult(res, rest); }, FLY + 40 + show);
+    // 画面の奥（消失点）へ飛んでいって星になる
+    const sr = stage.getBoundingClientRect(), wr = enemyWrap.getBoundingClientRect();
+    const star = { x: sr.width * (0.5 + d * 0.2), y: sr.height * 0.34 };          // 星になる位置（ステージ内）
+    const tx = sr.left + star.x - (wr.left + wr.width / 2), ty = sr.top + star.y - wr.bottom;
+    const spin = REDUCED ? 0 : d * (perfect ? 1440 : 720);
+    if (groupMode) {                       // 集団：残っている全員を、少しずつずらして吹っ飛ばす
+      mobs.slice().forEach((m, i) => setTimeout(() => { if (g === gen) { dir = i % 2 ? d : -d; killMob(m, true, true); } }, i * 55));
+    } else enemyWrap.animate([
+      { transform: 'translate(0px,0px) rotate(0deg) scale(1)', opacity: 1 },
+      { transform: `translate(${d * 18}px,-26px) rotate(${d * 24}deg) scale(${perfect ? 1.3 : 1.12})`, opacity: 1, offset: 0.1 },
+      { transform: `translate(${tx}px,${ty}px) rotate(${spin}deg) scale(.03)`, opacity: 1, offset: 0.96 },
+      { transform: `translate(${tx}px,${ty}px) rotate(${spin}deg) scale(.01)`, opacity: 0 },
+    ], { duration: FLY, easing: 'cubic-bezier(.15,.6,.25,1)', fill: 'forwards' });
+    setTimeout(() => { if (g === gen) twinkle(star); }, FLY - 40);
+    if (perfect) {
+      setTimeout(() => {
+        if (g !== gen) return;
+        sndFanfare(); flashScreen(0.9);
+        confetti(REDUCED ? 14 : 70);
+        if (!REDUCED) {
+          burst.animate([{ opacity: 0.1, transform: 'rotate(0deg)' }, { opacity: 0.85, transform: 'rotate(25deg)', offset: 0.15 },
+            { opacity: 0.7, transform: 'rotate(120deg)', offset: 0.8 }, { opacity: 0.1, transform: 'rotate(140deg)' }], { duration: PERFECT_SHOW });
+          for (let i = 0; i < 6; i++) setTimeout(() => {       // 星の花火
+            if (g === gen) twinkle({ x: sr.width * rand(0.12, 0.88), y: sr.height * rand(0.15, 0.7) }, true);
+          }, 120 + i * 210);
+        }
+      }, FLY + 40);
+    }
+    koBanner.textContent = perfect ? 'PERFECT!' : 'K.O.!';
+    koBanner.classList.toggle('perfect', !!perfect);
+    koBanner.animate(perfect ? [
+      { opacity: 0, transform: 'scale(3) rotate(-8deg)' },
+      { opacity: 1, transform: 'scale(1) rotate(-8deg)', offset: 0.1 },
+      { opacity: 1, transform: 'scale(1.12) rotate(-5deg)', offset: 0.3 },
+      { opacity: 1, transform: 'scale(1) rotate(-8deg)', offset: 0.5 },
+      { opacity: 1, transform: 'scale(1.1) rotate(-6deg)', offset: 0.7 },
+      { opacity: 1, transform: 'scale(1.04) rotate(-8deg)', offset: 0.9 },
+      { opacity: 0, transform: 'scale(1.2) rotate(-8deg)' },
+    ] : [
+      { opacity: 0, transform: 'scale(2.4) rotate(-8deg)' },
+      { opacity: 1, transform: 'scale(1) rotate(-8deg)', offset: 0.12 },
+      { opacity: 1, transform: 'scale(1.04) rotate(-8deg)', offset: 0.85 },
+      { opacity: 0, transform: 'scale(1.1) rotate(-8deg)' },
+    ], { duration: show, delay: FLY + 40, easing: 'ease-out' });   // 星になってから出す
+    setTimeout(() => {
+      if (g !== gen) return;               // 途中で交代していたら何もしない
+      if (res && res.unlock) handicapScene(res.unlock, () => { if (g === gen) afterEnemy(); });
+      else afterEnemy();
+    }, FLY + 40 + show + rest);
+  }
+
+  /* ---------- 記録（localStorage） ---------- */
+  const KEY = 'kuku-punch-v2', OLD_KEY = 'kuku-punch-v1';
+  const MAX_PLAYERS = 5;
+  const KEEP = 5;       // マスごとに残す回数
+  const RECENT = 3;     // 判定に使う直近の回数
+  const TOO_LONG = 30000; // これより長い回答は席を外したとみなして記録しない
+  const ALL_DANS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const newProfile = name => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, th: 2000, dans: ALL_DANS.slice(), cells: {}, worst: null, type: 'seq', level: 0, unlocked: 0, lock: null, form: 'norm', holes: {}, seq: {}, adult: false, hc: {}, inbox: [],
+    play: 'tap', readOrder: 'up', readHint: 'full', readSec: 20, read: {}, len: 'full', pos: 0 });
+  function clean(p) {            // 保存データが壊れていても動くように整える
+    if (!p || typeof p !== 'object') return null;
+    const out = newProfile(String(p.name || 'プレイヤー').slice(0, 8));
+    if (p.id) out.id = String(p.id);
+    if (p.th >= 1000 && p.th <= 5000) out.th = p.th;
+    if (p.unlocked === 1 || p.unlocked === 2) out.unlocked = p.unlocked;
+    if (p.level === 1 || p.level === 2) out.level = Math.min(p.level, out.unlocked);
+    if (TYPES.some(t => t[0] === p.type)) out.type = p.type;
+    if (typeof p.lock === 'string' && /^\d{6}$/.test(p.lock)) out.lock = p.lock;
+    if (Array.isArray(p.dans)) { const d = LEVELS[out.level].nums.filter(n => p.dans.includes(n)); if (d.length) out.dans = d; }
+    if (p.cells && typeof p.cells === 'object') out.cells = p.cells;
+    if (p.holes && typeof p.holes === 'object') out.holes = p.holes;
+    if (p.seq && typeof p.seq === 'object') out.seq = p.seq;
+    out.adult = p.adult === true;
+    if (p.play === 'read') out.play = 'read';
+    if (LENS.some(l => l[0] === p.len)) out.len = p.len;
+    if (Number.isInteger(p.pos) && p.pos >= 0) out.pos = p.pos;
+    if (READ_ORDERS.some(o => o[0] === p.readOrder)) out.readOrder = p.readOrder;
+    if (READ_HINTS.some(h => h[0] === p.readHint)) out.readHint = p.readHint;
+    if (p.readSec >= 8 && p.readSec <= 40) out.readSec = Math.round(p.readSec);
+    if (p.read && typeof p.read === 'object') out.read = p.read;
+    if (p.hc && typeof p.hc === 'object') out.hc = p.hc;
+    if (Array.isArray(p.inbox)) out.inbox = p.inbox.filter(m => m && typeof m.from === 'string' && Number.isFinite(m.a) && ['win', 'lose', 'new'].includes(m.kind)).slice(-20);
+    if (FORMS.some(f => f[0] === p.form)) out.form = p.form;
+    if (Number.isInteger(p.worst) && p.worst >= 0) out.worst = p.worst;
+    return out;
+  }
+  const DATA_V = 3;     // 3：じゅんばんの記録を九九の表から分けた。それより前の表は順番とばらばらが混ざっているので消す
+  let store = { v: DATA_V, profiles: [], last: null };
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (d && Array.isArray(d.profiles)) {
+      store.profiles = d.profiles.map(clean).filter(Boolean).slice(0, MAX_PLAYERS);
+      store.last = d.last || null;
+      if (d.v !== DATA_V) store.profiles.forEach(p => {       // 混ざった記録と、それで解放したモードを消して数え直す
+        p.cells = {}; p.seq = {}; p.unlocked = 0; p.level = 0;
+        p.dans = p.dans.filter(n => n <= 9); if (!p.dans.length) p.dans = ALL_DANS.slice();
+      });
+    } else {
+      // 名前なしで遊んでいた頃の記録があれば、1人目として引き継ぐ
+      const old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
+      if (old && old.cells && Object.keys(old.cells).length) store.profiles.push(clean(Object.assign({ name: 'プレイヤー1' }, old)));
+    }
+  } catch (e) {}
+  let data = store.profiles.find(p => p.id === store.last) || newProfile('');   // いま遊んでいる人
+  let paused = true, gen = 0;
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+  const cellKey = (a, b) => a + 'x' + b;
+  // hole=true は穴あき問題（3×□=12）。ふつうの九九とは別の表に記録する
+  function record(a, b, ms, ok, hole) {
+    const t = hole ? data.holes : data.cells;
+    const c = t[cellKey(a, b)] || (t[cellKey(a, b)] = { n: 0, miss: 0, log: [] });
+    c.n++; if (!ok) c.miss++;
+    c.log.push([Math.round(ms), ok ? 1 : 0]);
+    if (c.log.length > KEEP) c.log.shift();
+    save();
+  }
+  // マスの状態：none=まだ / memo=暗記 / think=考えてる / miss=まちがえた
+  function cellInfo(a, b, who = data, hole = false) {
+    const c = (hole ? who.holes : who.cells)[cellKey(a, b)];
+    if (!c || !Array.isArray(c.log) || !c.log.length) return { s: 'none', avg: 0, n: 0, miss: 0 };
+    const r = c.log.slice(-RECENT);
+    const avg = r.reduce((t, x) => t + x[0], 0) / r.length;
+    const s = r.some(x => !x[1]) ? 'miss' : avg < who.th ? 'memo' : 'think';
+    return { s, avg, n: c.n, miss: c.miss };
+  }
+  const sec = ms => (ms / 1000).toFixed(1);
+  const LABEL = { memo: '暗記', think: '考えてる', miss: 'まちがえた', none: 'まだ' };
+
+  let selRow = null;                      // 記録の画面で、段のメダルを押して選んでいる段
+  let recRead = false;                    // 記録の画面で、おんどくの表を見ているか
+  let selected = null, recHole = false;   // recHole：記録の画面で穴あきの表を見ているか
+  function renderRecords() {
+    const count = { memo: 0, think: 0, miss: 0, none: 0 }, weak = [];
+    const N = nums(), H = recHole;
+    $('recHint').textContent = H
+      ? '穴あき問題の記録です。金メダルは、その段のマスがぜんぶ「暗記」になると付きます。'
+      : 'ランダムと弱点で出た問題の記録です。左のメダルは、銀の輪が「じゅんばん合格」、金が「その段をぜんぶ暗記」。右の数字は、じゅんばんで全問正解したときのベストタイム（秒）です。メダルを押すと、くわしく見られます。';
+    const tabs = $('recTabs'); tabs.textContent = '';
+    [[false, false, 'ふつう（3×4=□）'], [true, false, '穴あき（3×□=12）'], [false, true, 'おんどく']].forEach(([h, rd, label]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.textContent = label;
+      b.setAttribute('aria-pressed', String(recRead ? rd : !rd && H === h));
+      b.addEventListener('click', () => { recHole = h; recRead = rd; selected = null; selRow = null; renderRecords(); });
+      tabs.appendChild(b);
+    });
+    ['legend', 'detail'].forEach(id => { $(id).hidden = recRead; });
+    $('weak').parentNode.hidden = recRead;
+    if (recRead) {                              // おんどくの成績：段 × となえる順のベストタイム。合格は黄色
+      const g = $('kuku'); g.textContent = ''; g.className = 'read-table'; g.style.gridTemplateColumns = '';
+      const add = (cls, t) => { const d = document.createElement('div'); d.className = cls; d.textContent = t; g.appendChild(d); };
+      add('vl', ''); READ_ORDERS.forEach(o => add('vh', o[1]));
+      R(1, 9).forEach(a => {
+        add('vl', a + 'の段');
+        READ_ORDERS.forEach(([k]) => { const r = (data.read[k] || {})[a] || {}; add('vc' + (r.pass ? ' pass' : ''), r.best != null ? sec(r.best) + '秒' : '—'); });
+      });
+      $('recHint').textContent = `おんどくで、まちがえずにとなえ終えた時のベストタイムです。合格タイム（いまは${data.readSec}秒）より速くとなえた段は黄色になります。`;
+      return;
+    }
+    $('kuku').className = 'kuku';
+    const grid = $('kuku'); grid.textContent = '';
+    grid.style.gridTemplateColumns = `repeat(${N.length + 1}, minmax(0, 1fr))` + (H ? '' : ' minmax(0, 1.25fr)');
+    grid.classList.toggle('wide', N.length > 9);        // マスが多い時は色だけにして、数字は押して見る
+    const head = t => { const d = document.createElement('div'); d.className = 'h'; d.textContent = t; grid.appendChild(d); };
+    head('×'); N.forEach(head); if (!H) head('⏱');
+    const seqOf = a => (data.seq[data.level] || {})[a] || {};
+    const memoOf = a => N.filter(b => cellInfo(a, b, data, H).s === 'memo').length;
+    for (const a of N) {
+      const sr = seqOf(a), gold = memoOf(a) === N.length, pass = !H && !!sr.pass;
+      const rh = document.createElement('button');             // 行の左端：段のメダル
+      rh.type = 'button'; rh.className = 'rh' + (pass ? ' seq' : '') + (gold ? ' gold' : '');
+      rh.textContent = a;
+      rh.setAttribute('aria-label', `${a}の段` + (pass ? ' じゅんばん合格' : '') + (gold ? ' ぜんぶ暗記' : ''));
+      rh.setAttribute('aria-pressed', String(selRow === a));
+      rh.addEventListener('click', () => { selRow = a; selected = null; renderRecords(); });
+      grid.appendChild(rh);
+      for (const b of N) {
+        const i = cellInfo(a, b, data, H); count[i.s]++;
+        if (i.s === 'miss' || i.s === 'think') weak.push({ a, b, i });
+        const el = document.createElement('button');
+        el.type = 'button'; el.className = 's-' + i.s;
+        el.textContent = i.s === 'none' ? '' : sec(i.avg);
+        el.setAttribute('aria-label', `${H ? `${a}×□=${a * b}` : `${a}×${b}`} ${LABEL[i.s]}` + (i.n ? ` 平均${sec(i.avg)}秒` : ''));
+        el.setAttribute('aria-pressed', String(selected === cellKey(a, b)));
+        el.addEventListener('click', () => { selected = cellKey(a, b); selRow = null; renderRecords(); });
+        grid.appendChild(el);
+      }
+      if (!H) { const bt = document.createElement('div'); bt.className = 'bt'; bt.textContent = sr.best != null ? sec(sr.best) : '—'; grid.appendChild(bt); }
+    }
+    $('legend').innerHTML = ['memo', 'think', 'miss', 'none'].map(s =>
+      `<span><i class="sw s-${s}"></i>${LABEL[s]} ${count[s]}</span>`).join('')
+      + (H ? '' : '<span><i class="md"></i>じゅんばん合格</span>') + '<span><i class="md gold"></i>段をぜんぶ暗記</span>';
+    weak.sort((x, y) => (y.i.s === 'miss') - (x.i.s === 'miss') || y.i.avg - x.i.avg);
+    $('weak').innerHTML = weak.length
+      ? weak.slice(0, 6).map(w => `<li class="s-${w.i.s}">${H ? `${w.a}×□=${w.a * w.b}` : `${w.a}×${w.b}`}　${sec(w.i.avg)}秒</li>`).join('')
+      : `<li class="empty">${count.none === N.length * N.length ? '遊ぶとここに出てきます。' : 'いまはありません。すごい！'}</li>`;
+    if (selRow != null && N.includes(selRow)) {
+      const sr = seqOf(selRow), m = memoOf(selRow);
+      $('detail').innerHTML = `<b>${selRow}の段</b>　暗記 ${m}/${N.length}` + (m === N.length ? '（金メダル）' : '') + (H ? '' :
+        `<br>じゅんばん：${sr.pass ? '合格' : 'まだ'} ／ ベスト ${sr.best != null ? sec(sr.best) + '秒' : 'なし'} ／ 通した回数 ${sr.n || 0}回`);
+    } else if (selected) {
+      const [a, b] = selected.split('x').map(Number), i = cellInfo(a, b, data, H);
+      $('detail').innerHTML = `<b>${H ? `${a} × □ = ${a * b}（□ は ${b}）` : `${a} × ${b} = ${a * b}`}</b>　${LABEL[i.s]}<br>` + (i.n
+        ? `最近の平均 ${sec(i.avg)}秒 ／ 挑戦 ${i.n}回 ／ まちがい ${i.miss}回`
+        : 'まだ出題されていません。');
+    } else {
+      $('detail').textContent = 'マスやメダルを押すと、くわしい記録が見られます。' + (N.length > 9 ? '' : 'マスの数字は最近3回の平均秒数です。');
+    }
+    $('thVal').textContent = sec(data.th);
+  }
+
+  /* ---------- 出題 ---------- */
+  let q = { a: 1, b: 1 }, typed = '', qStart = 0, qValid = true;
+  const WEIGHT = { none: 3, miss: 6, think: 4, memo: 1 };   // にがてなマスほど出やすい
+  const nums = () => LEVELS[data.level].nums;
+  // 敵ひとりぶんの問題を作る。数は「かける数」の個数（ふつう9／上級者14／地獄18）
+  // おんどくで使う段：1〜9だけ
+  const readDans = () => { const d = data.dans.filter(n => n <= 9).sort((x, y) => x - y); return d.length ? d : R(1, 9); };
+  // 段を順に回るあそびかた（じゅんばん・おんどく）か。この時は「次はどの段か」を data.pos におぼえておく（日をまたいでも続きから）
+  const inOrder = () => data.play === 'read' || data.type === 'seq';
+  const enemyNo = () => inOrder() ? data.pos : enemyIdx;           // 何番目の敵か（絵をえらぶのに使う）
+  const cycleLen = () => {                                         // 1サイクルの敵の数
+    const n = data.play === 'read' ? readDans().length : data.dans.length;
+    return data.len === 'half' ? Math.ceil(n / 2) : data.len === 'short' ? Math.min(3, n) : n;
+  };
+  function buildQueue() {
+    if (data.play === 'read') {                 // おんどく：1つの段を、えらんだ順でとなえる
+      const d = readDans(), a = d[data.pos % d.length];
+      const bs = data.readOrder === 'down' ? R(1, 9).reverse() : R(1, 9);
+      if (data.readOrder === 'mix') for (let i = bs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bs[i], bs[j]] = [bs[j], bs[i]]; }
+      return bs.map(b => ({ a, b, read: true }));
+    }
+    const N = nums(), dans = data.dans.slice().sort((x, y) => x - y);
+    const isHole = () => data.form === 'hole' || (data.form === 'mix' && Math.random() < 0.5);
+    const shuffle = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+    if (data.type === 'seq') {
+      const a = dans[data.pos % dans.length];
+      const out = N.map(b => ({ a, b, hole: isHole() }));
+      // 穴あきをかける数の順に出すと答えが 1,2,3… と並んでしまうので、段の中はまぜる
+      return data.form === 'norm' ? out : shuffle(out);
+    }
+    if (data.type === 'rand') {                 // 全部の問題をまぜた山から、上から順に取る
+      if (bag.length < N.length) {
+        bag = [];
+        dans.forEach(a => N.forEach(b => bag.push({ a, b, hole: isHole() })));
+        shuffle(bag);
+      }
+      return bag.splice(0, N.length);
+    }
+    // 弱点：サイクルの最初に、そのサイクルで出す問題をまとめて決める。
+    // 「まちがえた」→「考えてる」（おそい順）を必ず先に入れ、残りの枠をほかの問題からまぜて埋める
+    if (weakPlan.length < N.length) {
+      const all = [];
+      dans.forEach(a => N.forEach(b => { const hole = isHole(), i = cellInfo(a, b, data, hole); all.push({ a, b, hole, s: i.s, avg: i.avg }); }));
+      const need = Math.min(all.length, cycleLen() * N.length);
+      const weak = all.filter(x => x.s === 'miss').concat(all.filter(x => x.s === 'think').sort((x, y) => y.avg - x.avg));
+      const rest = shuffle(all.filter(x => x.s !== 'miss' && x.s !== 'think'));
+      weakPlan = shuffle(weak.concat(rest).slice(0, need)).map(({ a, b, hole }) => ({ a, b, hole }));
+    }
+    return weakPlan.splice(0, N.length);
+  }
+  const TAP_GUARD = 180;   // 問題が出た直後は入力を受けない時間（前の問題の押しすぎが、次の問題のまちがいになるのを防ぐ）
+  let qGuard = 0;
+  function nextQuestion() {
+    q = queue[qi++];
+    typed = ''; qValid = !document.hidden; qStart = performance.now();
+    qGuard = qStart + TAP_GUARD;
+    renderQuestion();
+  }
+  function renderQuestion(reveal) {
+    $('question').classList.toggle('reveal', !!reveal);
+    if (q.read) {                               // おんどく：設定に合わせて、式・よみがな・何番目かを出す
+      const h = data.readHint, at = qi, n = queue.length;
+      const dots = `<span class="dots">${'<b>●</b>'.repeat(at)}${'○'.repeat(n - at)}</span>`;
+      const again = q.retry ? '<span class="again">もういちど！</span>' : '';
+      $('question').innerHTML = again + (h === 'none' && !q.retry ? dots     // もう一度の時は、どの式か分かるように式を出す
+        : `${q.a} × ${q.b}` + (h === 'full' ? `<span class="yomi">${YOMI[q.a][q.b - 1][0]}…</span>` : ''));
+      return;
+    }
+    const slot = `<span class="typed">${typed}</span>` + (reveal ? '' : '<span class="caret">?</span>');
+    $('question').innerHTML = (q.retry && !reveal ? '<span class="again">もういちど！</span>' : '') + (q.hole
+      ? `${q.a} × <span class="box">${slot}</span> = ${q.a * q.b}`
+      : `${q.a} × ${q.b} = ${slot}`);
+  }
+  function judge(cls, head, text) {
+    const j = $('judge'); j.className = 'judge ' + cls;
+    j.innerHTML = `<b>${head}</b>${text}`;
+    j.animate([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 160 });
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) qValid = false; });
+  // まちがえた後に次へ進む。それがこの敵の最後の問題だったら、とどめの一発でぶっ飛ばす
+  function advance() {
+    if (qi < queue.length) nextQuestion(); else { locked = true; hit(true); }
+  }
+
+  // おんどく：1つとなえるたびに「言えた！」、言いまちがえたら「まちがえた」。押すと正しい読み方を出す
+  function handleRead(ok) {
+    if (locked || paused || !q.read || performance.now() < qGuard) return;
+    ac();
+    const ms = performance.now() - qStart;
+    if (!(qValid && ms < TOO_LONG)) readRun.valid = false;
+    const said = `${yomi(q.a, q.b)}（${q.a}×${q.b}=${q.a * q.b}）`;
+    if (!ok) {
+      readRun.miss++; flawless = false;
+      askAgain();
+      combo = 0; punched++; renderStats(false); blip(); punchPlayer();
+      judge('miss', 'ただしくは', said);
+      locked = true;
+      const g = gen;
+      setTimeout(() => { if (g !== gen) return; locked = false; advance(); }, 800);
+      return;
+    }
+    readRun.total += ms;
+    const fast = ms < data.th;
+    if (!fast) flawless = false;
+    judge(fast ? 'memo' : 'think', fast ? 'はやい！' : 'いいね', said);
+    combo++; renderStats(true);
+    const ko = hit(fast);
+    if (ko) locked = true; else advance();
+  }
+  [['readOk', true], ['readNg', false]].forEach(([id, ok]) => {
+    const b = $(id);
+    b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; e.preventDefault(); flashKey(b); handleRead(ok); });
+    b.addEventListener('click', e => { if (e.detail === 0) handleRead(ok); });
+  });
+  // まちがえた問題は、その敵の最後にもう一度出す（1回だけ）。正解し直せば、自分の手でたおせる
+  function askAgain() { if (!q.retry) queue.push(Object.assign({}, q, { retry: true })); }
+  function handleDigit(d) {
+    if (locked || paused || q.read || performance.now() < qGuard) return;
+    ac();
+    const ans = String(q.hole ? q.b : q.a * q.b);
+    const ms = performance.now() - qStart;
+    const counted = qValid && ms < TOO_LONG;
+    if (!ans.startsWith(typed + d)) {            // まちがい：殴られて、答えを見せてから次の問題へ
+      flawless = false;
+      askAgain();
+      if (run) { run.miss++; }
+      else if (counted) record(q.a, q.b, ms, false, q.hole);
+      const hasty = ms < data.th;                // 速く答えてまちがえた
+      combo = 0; punched++; renderStats(false); blip();
+      if (hasty) counterPunch(); else punchPlayer();
+      typed = ans; renderQuestion(true);
+      judge('miss', hasty ? 'カウンター！' : 'ちがうよ', `${q.a} × ${q.b} = ${q.a * q.b}`);
+      $('question').animate([
+        { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' },
+        { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' },
+      ], { duration: 160 });
+      locked = true;
+      const g = gen;
+      setTimeout(() => { if (g !== gen) return; locked = false; advance(); }, hasty ? 1000 : 800);
+      return;
+    }
+    typed += d; renderQuestion();
+    if (typed !== ans) return;
+
+    const fast = ms < data.th;
+    if (!fast) flawless = false;
+    if (run) { run.total += ms; if (!fast) run.fast = false; if (!counted) run.valid = false; }
+    else if (counted) record(q.a, q.b, ms, true, q.hole);
+    if (fast) judge('memo', run ? 'はやい！' : '暗記！', `${sec(ms)}秒` + (counted ? '' : '（記録なし）'));
+    else judge('think', '考えた', `${sec(ms)}秒` + (counted ? '' : '（記録なし）'));
+    combo++; renderStats(true);
+    const ko = hit(fast);
+    if (ko) locked = true; else advance();
+    checkUnlock();
+  }
+  document.addEventListener('keydown', e => {
+    if (pinResolve) {                              // パスワード入力中はそちらへ
+      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pinKey(e.key); }
+      else if (e.key === 'Backspace') { e.preventDefault(); pinKey('back'); }
+      else if (e.key === 'Escape') { e.preventDefault(); pinKey('cancel'); }
+      return;
+    }
+    if (paused || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (q.read && (e.key === ' ' || e.key === 'Enter') && !e.repeat && (!e.target || e.target.tagName !== 'BUTTON')) { e.preventDefault(); handleRead(true); return; }
+    if (/^[0-9]$/.test(e.key)) {
+      if (e.repeat) return;                        // 押しっぱなしの連続入力は受けない
+      if (e.target && e.target.type === 'range') return;
+      e.preventDefault(); handleDigit(e.key);
+    }
+  });
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach(n => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.textContent = n;
+    b.dataset.d = n;
+    // ふつうのタップは下の pointerdown で受ける。click はキーボードや読み上げ機能で押した時（detail が 0）だけ使う
+    b.addEventListener('click', e => { if (e.detail === 0) pressKey(b); });
+    $('keypad').appendChild(b);
+  });
+  function flashKey(b) { b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 110); }
+  function pressKey(b) { flashKey(b); handleDigit(b.dataset.d); }
+  // 指がふれた瞬間に入力する。click を待つと、指が少しすべった時や、両手の指が同時にふれている時に入力が落ちる。
+  // ボタンのすき間をさわった時は、いちばん近いボタンを押したことにする
+  $('keypad').addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    let best = null, bd = Infinity;
+    for (const b of $('keypad').children) {
+      const r = b.getBoundingClientRect();
+      const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right), dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+      const d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = b; }
+    }
+    if (best) pressKey(best);
+  });
+
+  /* ---------- モードの解放 ---------- */
+  // そのモードの表のうち、まだ「暗記」になっていないマスの数
+  function memoLeft(level) {
+    const N = LEVELS[level].nums; let n = 0;
+    N.forEach(a => N.forEach(b => { if (cellInfo(a, b).s !== 'memo') n++; }));
+    return n;
+  }
+  function checkUnlock() {
+    if (data.unlocked >= LEVELS.length - 1 || memoLeft(data.unlocked) > 0) return;
+    data.unlocked++; save();
+    const L = LEVELS[data.unlocked], from = L.nums[LEVELS[data.unlocked - 1].nums.length];
+    $('unlockTitle').textContent = L.name + 'モード 解放！';
+    $('unlockMsg').textContent = `ぜんぶ暗記の速さでクリア！ ${from}〜${L.nums[L.nums.length - 1]} が出せるようになりました。歯車ボタンの「モード」で切りかえられます。`;
+    paused = true;
+    $('unlock').hidden = false;
+    try { $('unlockOk').focus({ preventScroll: true }); } catch (e) {}
+  }
+  $('unlockOk').addEventListener('click', () => {
+    $('unlock').hidden = true;
+    resume();
+    if (!$('settings').hidden) renderSettings();
+  });
+
+  /* ---------- 設定と記録の画面 ---------- */
+  let dirty = false;      // 出題にかかわる設定を変えたら、もどる時に最初からやり直す
+  function renderSettings() {
+    const pick = (box, label, on, fn, disabled) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.textContent = label;
+      b.setAttribute('aria-pressed', String(on));
+      b.disabled = !!disabled;
+      b.addEventListener('click', fn);
+      box.appendChild(b);
+    };
+    const reading = data.play === 'read';
+    $('playSum').innerHTML = `いまの設定：${summary(data)}<br>→ ` + (reading
+      ? `<b>敵${cycleLen()}人</b>（1人につき1つの段をとなえる）で1サイクル`
+      : `<b>敵${cycleLen()}人・${cycleLen() * nums().length}問</b>で1サイクル`);
+    const lens = $('lens'); lens.textContent = '';
+    LENS.forEach(([k, label]) => pick(lens, label, data.len === k, () => {
+      if (data.len === k) return;
+      data.len = k; dirty = true; save(); renderSettings();
+    }));
+    $('lenHint').textContent = LENS.find(x => x[0] === data.len)[2];
+    const plays = $('plays'); plays.textContent = '';
+    PLAYS.forEach(([k, label]) => pick(plays, label, data.play === k, () => {
+      if (data.play === k) return;
+      data.play = k; dirty = true; save(); renderSettings();
+    }));
+    $('playHint').textContent = PLAYS.find(x => x[0] === data.play)[2];
+    $('tapSettings').hidden = reading; $('readSettings').hidden = !reading;
+    const ro = $('readOrders'); ro.textContent = '';
+    READ_ORDERS.forEach(([k, label]) => pick(ro, label, data.readOrder === k, () => {
+      if (data.readOrder === k) return;
+      data.readOrder = k; dirty = true; save(); renderSettings();
+    }));
+    $('readOrderHint').textContent = READ_ORDERS.find(x => x[0] === data.readOrder)[2];
+    const rh = $('readHints'); rh.textContent = '';
+    READ_HINTS.forEach(([k, label]) => pick(rh, label, data.readHint === k, () => {
+      if (data.readHint === k) return;
+      data.readHint = k; dirty = true; save(); renderSettings();
+    }));
+    $('readHintHint').textContent = READ_HINTS.find(x => x[0] === data.readHint)[2];
+    $('readSec').value = data.readSec; $('readSecVal').textContent = data.readSec;
+    const forms = $('forms'); forms.textContent = '';
+    FORMS.forEach(([k, label]) => pick(forms, label, data.form === k, () => {
+      if (data.form === k) return;
+      data.form = k; dirty = true; save(); renderSettings();
+    }));
+    $('formHint').textContent = FORMS.find(f => f[0] === data.form)[2];
+    const types = $('types'); types.textContent = '';
+    TYPES.forEach(([k, label]) => pick(types, label, data.type === k, () => {
+      if (data.type === k) return;
+      data.type = k; dirty = true; save(); renderSettings();
+    }));
+    $('typeHint').textContent = TYPES.find(t => t[0] === data.type)[2];
+
+    const levels = $('levels'); levels.textContent = '';
+    LEVELS.forEach((L, i) => pick(levels, (i > data.unlocked ? '🔒 ' : '') + L.name, data.level === i, () => {
+      if (data.level === i) return;
+      const before = nums();
+      data.level = i;
+      // 上のモードにしたら新しい段は有効にしておく。下げたら、そのモードにない段は外す
+      data.dans = L.nums.filter(n => data.dans.includes(n) || !before.includes(n));
+      if (!data.dans.length) data.dans = L.nums.slice();
+      dirty = true; selected = null; save(); renderSettings(); renderRecords();
+    }, i > data.unlocked));
+    const n = nums().length;
+    let hint = `敵ひとりにつき${n}問（かける数は ${data.level ? '1〜9 と 11〜' + nums()[n - 1] : '1〜9'}）。`;
+    if (data.unlocked < LEVELS.length - 1) {
+      const nx = LEVELS[data.unlocked + 1], cur = LEVELS[data.unlocked];
+      hint += `「${nx.name}」は、「${cur.name}」の${cur.nums.length * cur.nums.length}問をランダムか弱点でぜんぶ「暗記」にすると解放（あと${memoLeft(data.unlocked)}問）。`;
+    }
+    $('levelHint').textContent = hint;
+
+    const box = $('dans'); box.textContent = '';
+    (reading ? R(1, 9) : nums()).forEach(a => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.textContent = a;
+      b.setAttribute('aria-label', a + 'の段');
+      b.setAttribute('aria-pressed', String(data.dans.includes(a)));
+      b.addEventListener('click', () => {
+        const on = data.dans.includes(a);
+        if (on && data.dans.length === 1) return;          // 1つは残す
+        data.dans = on ? data.dans.filter(x => x !== a) : data.dans.concat(a).sort((x, y) => x - y);
+        dirty = true; save(); renderSettings();
+      });
+      box.appendChild(b);
+    });
+    $('th').value = data.th / 1000;
+    $('thVal').textContent = sec(data.th);
+    const ap = $('adultPick'); ap.textContent = '';
+    [[false, 'こども'], [true, 'おとな']].forEach(([v, label]) => pick(ap, label, data.adult === v, () => {
+      if (data.adult === v) return;
+      data.adult = v; save(); renderSettings(); renderVs();
+    }));
+    $('lockBtn').setAttribute('aria-pressed', String(!!data.lock));
+    $('lockBtn').textContent = data.lock ? 'ロック：ON（押すと解除）' : 'ロック：OFF';
+  }
+  $('readSec').addEventListener('input', e => { data.readSec = Number(e.target.value); save(); $('readSecVal').textContent = data.readSec; renderRecords(); });
+  $('dansAll').addEventListener('click', () => { data.dans = nums().slice(); dirty = true; save(); renderSettings(); });
+  $('dansNone').addEventListener('click', () => { data.dans = [Math.min(...data.dans)]; dirty = true; save(); renderSettings(); });   // 1つは残す
+  $('th').addEventListener('input', e => { data.th = Number(e.target.value) * 1000; save(); renderRecords(); renderSettings(); });
+  // ゲームにもどる時：ほかの画面が出ていなければ再開する
+  function resume() {
+    paused = ['who', 'settings', 'cycle', 'unlock', 'pin', 'lockWarn', 'rotate', 'inbox'].some(id => !$(id).hidden);
+    qValid = false;                               // 止まっていた問題の時間は記録しない
+    if (!paused && !locked) recount();            // 問題の途中で止めていた時（演出の途中なら、その流れが自分で数える）
+  }
+
+  /* ---------- 6桁のパスワード入力 ---------- */
+  let pinResolve = null, pinVal = '';
+  function renderPin() {
+    $('pinDots').innerHTML = Array.from({ length: 6 }, (_, i) => `<i class="${i < pinVal.length ? 'on' : ''}"></i>`).join('');
+    $('pinDots').setAttribute('aria-label', `6桁のうち${pinVal.length}桁入力`);
+  }
+  function closePin(v) {
+    if (!pinResolve) return;
+    const r = pinResolve; pinResolve = null;
+    $('pin').hidden = true;
+    r(v);
+  }
+  function pinKey(k) {
+    if (!pinResolve) return;
+    if (k === 'cancel') { closePin(null); return; }
+    if (k === 'back') pinVal = pinVal.slice(0, -1);
+    else if (pinVal.length < 6) pinVal += k;
+    renderPin();
+    if (pinVal.length === 6) { const v = pinVal; setTimeout(() => closePin(v), 140); }
+  }
+  [['1'], ['2'], ['3'], ['4'], ['5'], ['6'], ['7'], ['8'], ['9'], ['cancel', 'やめる'], ['0'], ['back', '1文字けす']].forEach(([k, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn' + (label ? ' sub' : ''); b.textContent = label || k;
+    b.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; e.preventDefault(); flashKey(b); pinKey(k); });
+    b.addEventListener('click', e => { if (e.detail === 0) pinKey(k); });
+    $('pinPad').appendChild(b);
+  });
+  // 6桁を入れてもらう。やめたら null
+  function askPin(title, msg, note) {
+    return new Promise(res => {
+      pinResolve = res; pinVal = '';
+      $('pinTitle').textContent = title; $('pinMsg').textContent = msg; $('pinNote').textContent = note || '';
+      renderPin();
+      $('pin').hidden = false;
+    });
+  }
+
+  /* ---------- 設定のロック ---------- */
+  async function setLock() {
+    let note = '';
+    for (;;) {
+      const a = await askPin('パスワードを決める', 'ロックをはずす時に使う、6桁の数字を入れてください。', note);
+      if (a === null) return;
+      const b = await askPin('もう一度入力', 'たしかめのため、同じ6桁をもう一度入れてください。');
+      if (b === null) return;
+      if (a === b) { data.lock = a; pinOk = true; save(); renderSettings(); showTab(setTab); return; }   // 決めた本人は、そのまま続けて使える
+      note = '2回の数字がちがいました。最初からやり直してください。';
+    }
+  }
+  $('lockBtn').addEventListener('click', () => {
+    if (data.lock) { data.lock = null; save(); renderSettings(); showTab(setTab); return; }   // このタブを開けている＝解除できる人
+    $('lockWarn').hidden = false;
+    try { $('lockWarnOk').focus({ preventScroll: true }); } catch (e) {}
+  });
+  $('lockWarnCancel').addEventListener('click', () => { $('lockWarn').hidden = true; });
+  $('lockWarnOk').addEventListener('click', () => { $('lockWarn').hidden = true; setLock(); });
+
+  // 設定と記録の画面を開く。fromWho=true は名前えらびの画面から（その人の設定を、遊ぶ前に見る）
+  let setFromWho = false;
+  /* ---------- くらべる（みんなの成績） ---------- */
+  const seqBest = (p, a, level = data.level) => { const r = ((p.seq || {})[level] || {})[a]; return r && r.best != null ? r.best : null; };
+  // おとなのハンデ：こどもとくらべる時、おとなのタイムに「1問につき何秒」を足す（記録そのものは変えない）。
+  // 最初は2秒。こどもがその段でおとなに勝つたびに0.5秒ずつ減り、0で勝つと「ハンデなしで勝った」になる。
+  // 進み具合は、こどもの側に「相手のおとな・モード・段」ごとに持つ（hc[おとなのid][モード][段] = 勝った回数）
+  const ADULT_HANDICAP = 2000, HC_STEP = 500, HC_STEPS = ADULT_HANDICAP / HC_STEP;
+  function hcSteps(child, adult, a, level = data.level) { return ((((child.hc || {})[adult.id] || {})[level] || {})[a]) || 0; }
+  const hcPerQ = (child, adult, a) => Math.max(0, ADULT_HANDICAP - HC_STEP * hcSteps(child, adult, a));   // 1問あたり（ミリ秒）
+  // x のタイムを y とくらべる時に、x に足すハンデ（ミリ秒）。x がおとなで y がこどもの時だけ付く
+  const pairHc = (x, y, a) => x.adult && !y.adult ? hcPerQ(y, x, a) * nums().length : 0;
+  // いま遊んでいる人のライバル：ほかの人のうち、いちばん手ごわい人。target は「これより速ければ勝ち」になるタイム
+  function rivalFor(a) {
+    let best = null;
+    store.profiles.forEach(p => {
+      if (p === data) return;
+      const t = seqBest(p, a); if (t == null) return;
+      const target = t + pairHc(p, data, a) - pairHc(data, p, a);
+      if (!best || target < best.target) best = { p, target, hc: pairHc(p, data, a) + pairHc(data, p, a) };
+    });
+    return best;
+  }
+  // こどもが段を全問正解した時：勝ったおとなのハンデを1段階へらす。へった内容を返す（なければ null）
+  function winOverAdults(a, time) {
+    if (data.adult) return null;
+    const list = [];
+    store.profiles.forEach(p => {
+      if (!p.adult) return;
+      const t = seqBest(p, a); if (t == null) return;
+      const st = hcSteps(data, p, a);
+      if (time >= t + pairHc(p, data, a) || st > HC_STEPS) return;          // 負け、または、もうハンデなしで勝っている
+      const lv = ((data.hc[p.id] || (data.hc[p.id] = {}))[data.level]) || (data.hc[p.id][data.level] = {});
+      lv[a] = st + 1;
+      list.push({ name: p.name, from: Math.max(0, ADULT_HANDICAP - HC_STEP * st), to: Math.max(0, ADULT_HANDICAP - HC_STEP * (st + 1)), crown: st === HC_STEPS });
+    });
+    return list.length ? list : null;
+  }
+  // おとなが段を全問正解した時、その場でこどものベストとくらべて、こどもに知らせを残す。
+  // 知らせは、そのこどもが次に名前をえらんだ時に出る。ハンデはここではへらない（こどもが自分で勝った時だけへる）
+  function notifyChildren(a, time) {
+    if (!data.adult) return;
+    store.profiles.forEach(c => {
+      if (c.adult) return;
+      const cb = seqBest(c, a);
+      const kind = cb == null ? 'new' : cb < time + hcPerQ(c, data, a) * nums().length ? 'win' : 'lose';
+      c.inbox = (c.inbox || []).filter(m => !(m.from === data.name && m.a === a && m.level === data.level));   // 同じ相手・同じ段は新しい方だけ
+      c.inbox.push({ from: data.name, a, level: data.level, kind });
+    });
+  }
+  function showInbox() {
+    const list = $('inboxList'); list.textContent = '';
+    data.inbox.forEach(m => {
+      const li = document.createElement('li'); li.className = m.kind;
+      const dan = m.a + 'の段' + (m.level ? '（' + LEVELS[m.level].name + '）' : '');
+      li.textContent = m.kind === 'win' ? `${m.from}が ${dan}に 挑戦してきた！　きみの勝ち！`
+        : m.kind === 'lose' ? `${m.from}に ${dan}を ぬかれた！　取りかえそう！`
+        : `${m.from}が ${dan}に 記録を出した！　挑戦しよう！`;
+      list.appendChild(li);
+    });
+    const won = data.inbox.some(m => m.kind === 'win');
+    $('inboxTitle').textContent = won ? 'おめでとう！' : 'おしらせ';
+    if (won) sndFanfare();
+    paused = true;
+    $('inbox').hidden = false;
+    try { $('inboxOk').focus({ preventScroll: true }); } catch (e) {}
+  }
+  $('inboxOk').addEventListener('click', () => {
+    $('inbox').hidden = true;
+    data.inbox = []; save();
+    resume();
+    loadRival();                                      // 知らせを見たあとで、ライバルの表示を最新にする
+  });
+  function loadRival() {
+    const rv = run ? rivalFor(run.a) : null;
+    $('rivalInfo').textContent = !rv ? ''
+      : rv.target > 0 ? `ライバル：${rv.p.name} ${sec(rv.target)}秒` + (rv.hc ? '（ハンデこみ）' : '')
+      : `ライバル：${rv.p.name}（ハンデが大きくて とどかない）`;
+  }
+  function renderVs() {
+    const P = store.profiles, N = nums(), box = $('vs');
+    // ハンデは「どのこどもとくらべるか」で決まる。こどもが見ている時は自分、おとなが見ている時は最初のこども
+    const kid = data.adult ? P.find(p => !p.adult) : data;
+    const hcOf = (p, a) => p.adult && kid ? hcPerQ(kid, p, a) : 0;
+    const eff = (p, a) => { const t = seqBest(p, a); return t == null ? null : t + hcOf(p, a) * N.length; };
+    box.textContent = '';
+    box.style.gridTemplateColumns = `auto repeat(${P.length}, minmax(0, 1fr))`;
+    const add = (cls, text) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; box.appendChild(d); return d; };
+    add('vl', '');
+    P.forEach(p => { const h = add('vh' + (p === data ? ' me' : ''), p.name); if (p.adult) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'おとな'; h.append(document.createElement('br'), t); } });
+    // 段ごとのベストタイム。いちばん速い人に色を付ける。おとなには、いまのハンデ（1問あたり）も出す
+    N.forEach(a => {
+      add('vl', a + 'の段');
+      const ts = P.map(p => eff(p, a)), top = Math.min(...ts.filter(t => t != null));
+      P.forEach((p, i) => {
+        const c = add('vc' + (ts[i] != null && ts[i] === top ? ' top' : ''), ts[i] != null ? sec(ts[i]) : '—');
+        if (p.adult && kid) {
+          const st = hcSteps(kid, p, a), n = document.createElement('small');
+          n.textContent = st > HC_STEPS ? '👑 ハンデなしで勝ち' : hcOf(p, a) ? 'ハンデ +' + sec(hcOf(p, a)) : 'ハンデなし';
+          c.appendChild(n);
+        }
+      });
+    });
+    add('sep', '');
+    // まとめ：数が多い（ワーストは少ない）人に色を付ける
+    const row = (label, vals, lowWins) => {
+      add('vl sub', label);
+      const have = vals.filter(v => v != null), top = have.length ? (lowWins ? Math.min(...have) : Math.max(...have)) : null;
+      vals.forEach(v => add('vc' + (v != null && v === top && (lowWins || v > 0) ? ' top' : ''), v != null ? String(v) : '—'));
+    };
+    row('じゅんばん合格', P.map(p => N.filter(a => (((p.seq || {})[data.level] || {})[a] || {}).pass).length));
+    row('暗記のマス', P.map(p => { let n = 0; N.forEach(a => N.forEach(b => { if (cellInfo(a, b, p).s === 'memo') n++; })); return n; }));
+    row('なぐられワースト', P.map(p => p.worst), true);
+
+    // 見出し：こどもなら「おとなに勝っている段」、おとななら「こどもに負けている段」
+    const others = P.filter(p => p !== data && p.adult !== data.adult);
+    const head = $('vsHead');
+    if (P.length < 2) head.textContent = 'ほかの人の名前を追加すると、ここで成績をくらべられます。';
+    else if (!others.length) head.textContent = data.adult ? 'こどもの名前を追加すると、勝ち負けがここに出ます。' : 'おとなの名前を追加すると、おとなとの勝ち負けがここに出ます。';
+    else {
+      let win = 0, played = 0;
+      N.forEach(a => {
+        const mine = seqBest(data, a); if (mine == null) return;
+        const margins = others.map(p => { const t = seqBest(p, a); return t == null ? null : (mine + pairHc(data, p, a)) - (t + pairHc(p, data, a)); }).filter(m => m != null);
+        if (!margins.length) return;
+        played++;
+        if (data.adult ? Math.max(...margins) > 0 : Math.max(...margins) < 0) win++;   // こども：全員に勝っている／おとな：だれかに負けている
+      });
+      head.innerHTML = data.adult
+        ? `こどもに負けている段：<b>${win}</b> / ${played}`
+        : `おとなに勝っている段：<b>${win}</b> / ${played}` + (played && win === played ? '　ぜんぶ勝ち！' : '');
+    }
+    const mixed = P.some(p => p.adult) && kid;
+    $('vsHint').textContent = '上の数字は、じゅんばんタイプでその段を全問正解したときのベストタイム（秒）です。黄色がいちばん速い人。'
+      + (mixed ? `おとなの数字は、ハンデ（1問につき最初は${ADULT_HANDICAP / 1000}秒）を足したものです。${kid.name}がその段でおとなに勝つたびに、ハンデが${HC_STEP / 1000}秒ずつへります。` : '')
+      + (data.level ? `いまは「${LEVELS[data.level].name}」の成績をくらべています。` : '');
+  }
+
+  // タブ：あそびかた／きろく／おうちの人。ロック中は「きろく」だけパスワードなしで見られる
+  const SET_TABS = [['play', 'あそびかた', 'tabPlay'], ['rec', 'きろく', 'tabRec'], ['vs', 'くらべる', 'tabVs'], ['parent', 'おうちの人', 'tabParent']];
+  const FREE_TABS = ['rec', 'vs'];       // ロック中でもパスワードなしで見られるタブ
+  let setTab = 'play', pinOk = false;    // pinOk：この画面を開いている間に、パスワードを一度通したか
+  function showTab(name) {
+    setTab = name;
+    SET_TABS.forEach(([k, , id]) => { $(id).hidden = k !== name; });
+    const bar = $('setTabs'); bar.textContent = '';
+    SET_TABS.forEach(([k, label]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn';
+      b.textContent = (data.lock && !pinOk && !FREE_TABS.includes(k) ? '🔒 ' : '') + label;
+      b.setAttribute('aria-pressed', String(k === name));
+      b.addEventListener('click', () => pickTab(k));
+      bar.appendChild(b);
+    });
+    $('settings').scrollTop = 0;
+  }
+  async function pickTab(name) {
+    if (name === setTab || pinResolve) return;
+    if (data.lock && !pinOk && !FREE_TABS.includes(name)) {
+      let note = '';
+      for (;;) {
+        const v = await askPin('パスワードを入力', '設定はロックされています。6桁の数字を入れてください。', note);
+        if (v === null) return;
+        if (v === data.lock) break;
+        note = 'パスワードがちがいます。';
+      }
+      pinOk = true;
+    }
+    showTab(name);
+  }
+  function openSettings(fromWho) {
+    if (pinResolve || !$('settings').hidden) return;
+    paused = true;
+    setFromWho = !!fromWho;
+    dirty = false; selected = null; selRow = null; pinOk = false;
+    recHole = data.form === 'hole';                // いま遊んでいる形の表を先に見せる
+    recRead = data.play === 'read';
+    renderSettings(); renderRecords(); renderWorst(); renderVs();
+    $('setTitle').textContent = fromWho ? data.name + 'の設定と記録' : '設定と記録';
+    $('setClose').textContent = fromWho ? '名前えらびにもどる' : 'ゲームにもどる';
+    $('who').hidden = true;
+    $('settings').hidden = false;
+    showTab(data.lock ? 'rec' : 'play');           // ロック中は、見られる「きろく」から開く
+    try { $('setClose').focus({ preventScroll: true }); } catch (e) {}
+  }
+  $('setBtn').addEventListener('click', () => { if ($('who').hidden) openSettings(false); });
+  $('setClose').addEventListener('click', () => {
+    $('settings').hidden = true;
+    if (setFromWho) { openWho(); return; }        // 遊ぶ人をえらぶと、最初の敵から始まる
+    if (dirty) { paused = false; data.pos = 0; save(); restartRun(); } else resume();   // 出題の設定を変えたら、最初の段から
+    checkUnlock();                                // 「暗記とみなす速さ」を変えて条件を満たした場合
+  });
+  let resetArmed = 0;
+  $('resetBtn').addEventListener('click', e => {
+    const btn = e.currentTarget;
+    if (!resetArmed) {
+      btn.textContent = 'もう一度押すと消えます';
+      resetArmed = setTimeout(() => { resetArmed = 0; btn.textContent = '記録を消す'; }, 3000);
+      return;
+    }
+    clearTimeout(resetArmed); resetArmed = 0; btn.textContent = '記録を消す';
+    data.cells = {}; data.holes = {}; data.seq = {}; data.hc = {}; data.read = {}; data.worst = null; selected = null; save(); renderRecords(); renderWorst(); renderSettings();
+    $('detail').textContent = '記録を消しました。ワースト記録も消えました。';
+  });
+
+  /* ---------- だれが遊ぶ？ ---------- */
+  const HINT = '数字キーか下のボタンで答えよう。速く答えるほど強いパンチ！';
+  function memoCount(p) {
+    let n = 0;
+    for (let a = 1; a <= 9; a++) for (let b = 1; b <= 9; b++) if (cellInfo(a, b, p).s === 'memo') n++;
+    return n;
+  }
+  // 最初の敵からやり直す（遊ぶ人をえらんだ時、出題の設定を変えた時）
+  function restartRun() {
+    gen++; locked = false; combo = 0; kos = 0; enemyIdx = 0; punched = 0; perfects = 0; bag = []; weakPlan = [];
+    clearTimeout(stateTimer);
+    enemyWrap.getAnimations().forEach(a => a.cancel());
+    $('cycle').hidden = true;
+    $('judge').className = 'judge';
+    $('judge').textContent = data.play === 'read' ? '声に出してとなえよう。1つ言えたら「言えた！」を押してね。' : HINT;
+    renderStats(false); spawnEnemy();
+  }
+  function startAs(p) {
+    data = p; store.last = p.id; save();
+    paused = false; selected = null;
+    $('who').hidden = true; $('settings').hidden = true;
+    $('whoBtn').textContent = p.name + '｜交代';
+    restartRun();
+    if (p.inbox && p.inbox.length) showInbox();       // るすの間の知らせがあれば、始まる前に見せる
+  }
+  // 名前の下に出す、その人の設定のまとめ
+  function summary(p) {
+    if (p.play === 'read') {
+      const d = p.dans.filter(n => n <= 9);
+      return ['おんどく', READ_ORDERS.find(o => o[0] === p.readOrder)[1],
+        !d.length || d.length === 9 ? 'ぜんぶの段' : d.join('・') + 'の段',
+        p.len === 'full' ? '' : LENS.find(l => l[0] === p.len)[1], p.lock ? '🔒' : ''].filter(Boolean).join('｜');
+    }
+    const N = LEVELS[p.level].nums;
+    const dans = p.dans.length === N.length ? 'ぜんぶの段' : p.dans.join('・') + 'の段';
+    return [
+      TYPES.find(t => t[0] === p.type)[1],
+      p.form === 'norm' ? '' : FORMS.find(f => f[0] === p.form)[1],
+      p.level ? LEVELS[p.level].name : '',
+      dans,
+      p.len === 'full' ? '' : LENS.find(l => l[0] === p.len)[1],
+      p.lock ? '🔒' : '',
+    ].filter(Boolean).join('｜');
+  }
+  function openWho() {
+    paused = true;
+    const list = $('whoList'); list.textContent = '';
+    store.profiles.forEach(p => {
+      const row = document.createElement('div'); row.className = 'who-row';
+      const pick = document.createElement('button');
+      pick.type = 'button'; pick.className = 'btn pick' + (p.id === store.last ? ' last' : '');
+      const nm = document.createElement('span'); nm.className = 'nm';
+      const name = document.createElement('span'); name.textContent = p.name;
+      const sum = document.createElement('span'); sum.className = 'sum'; sum.textContent = summary(p);
+      nm.append(name, sum);
+      if (p.adult) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'おとな'; name.append(' ', t); }
+      const info = document.createElement('small'); info.textContent = '暗記 ' + memoCount(p) + '/81';
+      pick.append(nm, info);
+      pick.addEventListener('click', () => startAs(p));
+      const gear = document.createElement('button');
+      gear.type = 'button'; gear.className = 'btn icon-btn gear';
+      gear.setAttribute('aria-label', p.name + 'の設定と記録');
+      gear.innerHTML = $('setBtn').innerHTML;
+      gear.addEventListener('click', () => { data = p; openSettings(true); });
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'btn del'; del.textContent = '消す';
+      del.setAttribute('aria-label', p.name + 'の記録を消す');
+      let armed = 0;
+      del.addEventListener('click', () => {
+        if (!armed) {
+          del.textContent = '本当に消す';
+          armed = setTimeout(() => { armed = 0; del.textContent = '消す'; }, 3000);
+          return;
+        }
+        clearTimeout(armed);
+        store.profiles = store.profiles.filter(x => x !== p);
+        if (store.last === p.id) store.last = null;
+        save(); openWho();
+      });
+      row.append(pick, gear, del); list.appendChild(row);
+    });
+    $('whoForm').hidden = store.profiles.length >= MAX_PLAYERS;
+    $('whoNote').textContent = '';
+    $('whoTitle').textContent = store.profiles.length ? 'だれが遊ぶ？' : '名前を入れてね';
+    $('who').hidden = false;
+    const first = list.querySelector('.pick.last') || list.querySelector('.pick') || $('whoName');
+    try { first.focus({ preventScroll: true }); } catch (e) {}
+  }
+  $('whoForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('whoName').value.trim().slice(0, 8);
+    if (!name) { $('whoNote').textContent = '名前を入れてください。'; return; }
+    if (store.profiles.some(p => p.name === name)) { $('whoNote').textContent = '同じ名前がもうあります。'; return; }
+    if (store.profiles.length >= MAX_PLAYERS) return;
+    const p = newProfile(name);
+    p.adult = $('whoAdult').checked;
+    store.profiles.push(p); $('whoName').value = ''; $('whoAdult').checked = false;
+    startAs(p);
+  });
+  $('whoBtn').addEventListener('click', openWho);
+
+  $('soundBtn').addEventListener('click', e => {
+    soundOn = !soundOn;
+    e.currentTarget.setAttribute('aria-pressed', String(soundOn));
+    e.currentTarget.textContent = soundOn ? '音 ON' : '音 OFF';
+    if (soundOn) thump(0.4);
+    e.currentTarget.blur();
+  });
+
+  /* ---------- 画像の差し替え ---------- */
+  function bindImage(inputId, key) {
+    $(inputId).addEventListener('change', e => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      if (images[key]) URL.revokeObjectURL(images[key]);
+      images[key] = URL.createObjectURL(f);
+      if (images.idle) { enemy.classList.add('has-img'); setState(enemy.dataset.state); }
+    });
+  }
+  bindImage('imgIdle', 'idle'); bindImage('imgHit', 'hit'); bindImage('imgKo', 'ko');
+  $('imgReset').addEventListener('click', () => {
+    ['idle', 'hit', 'ko'].forEach(k => { if (images[k]) URL.revokeObjectURL(images[k]); images[k] = null; });
+    ['imgIdle', 'imgHit', 'imgKo'].forEach(id => { $(id).value = ''; });
+    enemy.classList.remove('fallback-hit');
+    enemy.classList.toggle('has-img', !!art);
+    setState(enemy.dataset.state);
+  });
+
+  // iPad・iPhone の Safari は上の指定だけでは2本指の拡大が止まらないことがあるので、ゲーム中だけ個別に止める
+  // （設定と記録の画面は、文字を大きくして読めるよう拡大を残す）
+  ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => {
+    if ($('settings').hidden) e.preventDefault();
+  }, { passive: false }));
+
+  /* ---------- たて持ちの時のお知らせ ---------- */
+  // スマホ・タブレットをたてに持っている間、よこむきをすすめる。よこにすると自動で消える
+  const portrait = window.matchMedia('(orientation: portrait) and (pointer: coarse)');
+  let rotateSkipped = false;
+  function checkRotate() {
+    const show = portrait.matches && !rotateSkipped;
+    if (show === !$('rotate').hidden) return;
+    $('rotate').hidden = !show;
+    if (show) paused = true; else resume();
+  }
+  $('rotateSkip').addEventListener('click', () => { rotateSkipped = true; checkRotate(); });
+  if (portrait.addEventListener) portrait.addEventListener('change', checkRotate); else portrait.addListener(checkRotate);
+
+  // 開始時は必ず名前を選ぶ。後ろには前回の人の記録を表示しておく
+  loadEnemy(); renderStats(false);
+  $('question').innerHTML = '<span class="wait">よーい…</span>';
+  openWho();
+  checkRotate();
+})();
+</script>
+<script src="../pause-ui.js"></script>
+</body>
+</html>
