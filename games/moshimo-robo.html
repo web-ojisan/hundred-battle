@@ -620,7 +620,7 @@ function think(me,foe){
   const mt=Math.atan2(me.memo.y-me.y,me.memo.x-me.x),md=Math.hypot(me.memo.x-me.x,me.memo.y-me.y);
   {const fx=foe.mvx||0,fy=foe.mvy||0;if(d>1&&(fx*(me.x-foe.x)+fy*(me.y-foe.y))/d>.9)me.apT=20;else if(me.apT>0)me.apT--;}
   if(me.dashT>0)me.dashT--;else if(me.dashCd>0)me.dashCd--;
-  if(me.cool>0){me.cool--;if(G.t%6===0)G.parts.push({x:me.x+(Math.random()-.5)*10,y:me.y-me.r,vx:(Math.random()-.5)*.6,vy:-1,l:24,c:'rgba(255,255,255,.85)'});}else if(me.heat>0)me.heat=Math.max(0,me.heat-1/45);
+  if(me.cool>0){me.cool--;if(G.t%6===0)G.parts.push({x:me.x+(Math.random()-.5)*10,y:me.y-me.r,vx:(Math.random()-.5)*.6,vy:-1,l:24,c:'rgba(255,255,255,.85)'});}else if(me.heat>0&&me.cd===0)me.heat=Math.max(0,me.heat-1/45);/* うちつづけている あいだは さめない（うつのを やめると さめる） */
   me.repairing=false;
   const rules=rulesOf(me.def);
   me.wait=0;
