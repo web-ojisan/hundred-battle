@@ -722,12 +722,14 @@ function drawPlay(){
   }
 }
 function cellOf(e){const b=$('pc').getBoundingClientRect(),c=Math.floor((e.clientX-b.left-L.ox)/L.s),r=Math.floor((e.clientY-b.top-L.oy)/L.s);return c>=0&&c<G.p.w&&r>=0&&r<G.p.h?r*G.p.w+c:-1}
+// 効果音（共通ライブラリ sound.js）：塗る＝ピッ（count）、✕＝ブブッ（bubu）。なぞって続けて塗るときは鳴らしすぎないよう間引く
+let seT=0;function se(name){const t=performance.now();if(t-seT<70||!window.Sound)return;seT=t;Sound.play(name)}
 function applyPlay(i,d){
   d=d||pdrag;if(i<0||G.done||!d)return;const p=G.p,cur0=G.fill[i];
   if(p.given[i])return;
   if(d.erase){if(cur0)setCell(i,0);return}
   if(cur0)return;
-  setCell(i,d.tool);if(d.tool!==255)autoX(i);
+  setCell(i,d.tool);se(d.tool===255?'bubu':'count');if(d.tool!==255)autoX(i);
   checkDone(d);
 }
 function checkDone(d){
@@ -805,6 +807,7 @@ let rsT=0;new ResizeObserver(()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if($('ma
 <span id="pauseTrigger" hidden></span>
 <script>document.getElementById('pzBtn').onclick=()=>document.getElementById('pauseTrigger').dispatchEvent(new Event('pointerdown'));</script>
 <script>window.PAUSE_UI_CONFIG = { trigger: '#pauseTrigger' };</script>
+<script src="../sound.js"></script>
 <script src="../pause-ui.js"></script>
 </body>
 </html>
