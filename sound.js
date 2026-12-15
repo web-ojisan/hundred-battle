@@ -339,6 +339,8 @@
   // カウントダウン「3・2・1」と「GO!」
   defineSfx('count', function () { S.tone(440, .09); });
   defineSfx('go', function () { S.tone(880, .35, 0, 'square', .1); });
+  // コッ ✕をつける・メモを置くときの軽い音（color-picross）。何度鳴っても耳ざわりにならないよう短く小さく
+  defineSfx('peke', function () { S.tone(330, .045, 0, 'triangle', .09); S.tone(660, .03, 0, 'sine', .04); });
 
   // ---- 音声ファイルの効果音 ----
   defineSfx('sword', { src: 'games/img/swordattak.mp3' });

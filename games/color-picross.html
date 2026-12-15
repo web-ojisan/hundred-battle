@@ -127,26 +127,11 @@ canvas{display:block}
   body.playing #pTitle{font-size:17px!important;white-space:nowrap}body.playing #miss{font-size:14px!important;white-space:nowrap}
   body.playing #pwrap{margin-top:6px!important}
   body.playing .bar{position:fixed;left:0;right:0;bottom:0;margin:0;border-radius:0;justify-content:center;box-shadow:0 -4px 16px rgba(0,0,0,.12)}
-  body.playing main{padding-bottom:260px}
+  body.playing main{padding-bottom:150px}
   body.playing .bar{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:8px;padding-top:8px}
-  .dprow{display:flex;justify-content:space-between;align-items:center;gap:10px}
-  .dp{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);gap:3px;touch-action:none}
-  .dp button{padding:0;font-size:18px;border-radius:10px;min-height:0;user-select:none;-webkit-user-select:none}
-  .act{display:grid;grid-template-columns:repeat(2,minmax(0,76px));grid-template-rows:64px 40px;gap:6px;touch-action:none}
-  .act button{padding:0;min-height:0;font-size:14px;user-select:none;-webkit-user-select:none;white-space:nowrap}
-  .act .big{font-size:17px;font-weight:700;border-radius:14px}
-  .act .big.held{transform:scale(.95);outline:3px solid var(--blue)}
   .tbrow{display:flex;gap:8px;justify-content:flex-end}.tbrow button{min-height:40px;font-size:14px}
   .palrow{display:flex;gap:5px;align-items:center}.pal2{display:flex;gap:4px;flex:1;min-width:0}
   .pal2 .sw{flex:1 1 0;width:auto;max-width:58px;height:46px}
-  .modeb{flex:none;min-height:46px;padding:0 8px;font-size:12px;line-height:1.2;white-space:nowrap}
-  body.dpad #tbRow{display:none}body:not(.dpad) #dpRow{display:none}
-  .lockrow{display:flex;gap:6px}
-  #hbar{margin:8px 6px 0;border-radius:10px;background:#1b1b1f;color:#fff;padding:6px 8px;display:grid;gap:4px;height:68px;overflow:hidden}
-  .hrow{display:flex;align-items:center;gap:6px;min-height:26px}.hlab{flex:none;width:40px;font-size:12px;color:#b9b6c4;white-space:nowrap}
-  .hchips{display:flex;flex-wrap:nowrap;gap:4px;font-size:13px;color:#b9b6c4;overflow:hidden;white-space:nowrap}
-  .hchips b{min-width:26px;height:26px;padding:0 4px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font:700 15px "M PLUS 1p",sans-serif;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
-  .hchips b.dim{opacity:.35}
   #pMsg{font:24px "DotGothic16",monospace;color:var(--red);text-align:center;margin:8px 0 0;min-height:1.3em}
   </style>
   <div class="card" id="over">
@@ -155,7 +140,6 @@ canvas{display:block}
     <div class="ovwrap" id="ovWrap"><canvas id="ov"></canvas></div>
     <p id="ovMsg"></p>
     <div class="row" style="margin-top:12px;justify-content:center;font-size:14px">
-      <label class="row" style="gap:6px;min-height:44px">操作<select id="modeSel" style="width:auto"><option value="dpad">十字キー＋塗るボタン</option><option value="direct">盤面を直接塗る</option></select></label>
       <label class="row" style="gap:6px;min-height:44px"><input type="checkbox" id="autoX" style="width:20px;height:20px;accent-color:var(--red)">そろった列の残りを自動で✕</label>
     </div>
     <div class="row" style="margin-top:4px;justify-content:center">
@@ -172,16 +156,11 @@ canvas{display:block}
       <button id="pReset" aria-label="このパネルをやり直す" style="padding:0 10px">↺</button>
       <button id="pzBtn" aria-label="いちじ停止" style="padding:0 10px;min-height:40px;font-size:18px">⏸</button>
     </div>
-    <div id="hbar" aria-live="polite"><div class="hrow"><span class="hlab" id="hbR">横</span><span class="hchips" id="hbRc"></span></div><div class="hrow"><span class="hlab" id="hbC">縦</span><span class="hchips" id="hbCc"></span></div></div>
     <div id="pwrap" style="margin-top:10px"><canvas id="pc"></canvas></div>
     <p id="pMsg"></p>
     <div class="bar" id="ctlBar">
-      <div class="dprow" id="dpRow">
-        <div class="dp"><span></span><button data-d="0,-1" aria-label="上へ">▲</button><span></span><button data-d="-1,0" aria-label="左へ">◀</button><span class="dpc"></span><button data-d="1,0" aria-label="右へ">▶</button><span></span><button data-d="0,1" aria-label="下へ">▼</button><span></span></div>
-        <div class="act"><button id="bPaint" class="big">塗る</button><button id="bX" class="big">✕</button><button id="bUndo" aria-label="一手戻す">↶ 戻す</button><button id="bRedo" aria-label="一手進む">進む ↷</button></div>
-      </div>
       <div class="tbrow" id="tbRow"><button id="bUndo2" aria-label="一手戻す">↶ 戻す</button><button id="bRedo2" aria-label="一手進む">進む ↷</button></div>
-      <div class="palrow"><div id="ppal" class="pal2"></div><button id="modeBtn" class="modeb"></button></div>
+      <div class="palrow"><div id="ppal" class="pal2"></div></div>
     </div>
   </div>
 </section>
@@ -597,15 +576,14 @@ function initFill(p,cl){
   cl.cols.forEach((cs,c)=>{if(!cs.length)for(let r=0;r<p.h;r++)if(!fill[r*p.w+c])fill[r*p.w+c]=255});
   return fill;
 }
-const pref={mode:store.get('cpk2-mode')||'dpad',autoX:store.get('cpk2-autox')!=='0'};
-function applyPref(){document.body.classList.toggle('dpad',pref.mode==='dpad');$('modeSel').value=pref.mode;$('autoX').checked=pref.autoX;$('modeBtn').textContent=pref.mode==='dpad'?'直接塗りへ':'十字キーへ'}
-function setMode(m){pref.mode=m;store.set('cpk2-mode',m);applyPref();if(G){drawPPal();layoutPlay()}}
+const pref={autoX:store.get('cpk2-autox')!=='0'};
+function applyPref(){$('autoX').checked=pref.autoX}
 function setCell(i,v){if(G.fill[i]===v)return;if(G.grp)G.grp.push([i,G.fill[i],v]);G.fill[i]=v}
 function beginGrp(){if(G&&!G.grp)G.grp=[]}
 function endGrp(){if(!G||!G.grp)return;if(G.grp.length){G.hist=G.hist||[];G.hist.push(G.grp);if(G.hist.length>200)G.hist.shift();G.fut=[]}G.grp=null;updUR()}
-function undo(){if(!G||G.done||!G.hist||!G.hist.length)return;const g=G.hist.pop();for(let k=g.length-1;k>=0;k--)G.fill[g[k][0]]=g[k][1];(G.fut=G.fut||[]).push(g);updUR();updHB();drawPlay();saveProg()}
-function redo(){if(!G||G.done||!G.fut||!G.fut.length)return;const g=G.fut.pop();for(const c of g)G.fill[c[0]]=c[2];G.hist.push(g);updUR();updHB();drawPlay();saveProg();checkDone()}
-function updUR(){const u=!G||G.done||!G.hist||!G.hist.length,r=!G||G.done||!G.fut||!G.fut.length;['bUndo','bUndo2'].forEach(id=>$(id).disabled=u);['bRedo','bRedo2'].forEach(id=>$(id).disabled=r)}
+function undo(){if(!G||G.done||!G.hist||!G.hist.length)return;const g=G.hist.pop();for(let k=g.length-1;k>=0;k--)G.fill[g[k][0]]=g[k][1];(G.fut=G.fut||[]).push(g);updUR();drawPlay();saveProg()}
+function redo(){if(!G||G.done||!G.fut||!G.fut.length)return;const g=G.fut.pop();for(const c of g)G.fill[c[0]]=c[2];G.hist.push(g);updUR();drawPlay();saveProg();checkDone()}
+function updUR(){const u=!G||G.done||!G.hist||!G.hist.length,r=!G||G.done||!G.fut||!G.fut.length;$('bUndo2').disabled=u;$('bRedo2').disabled=r}
 function autoX(i){
   if(!pref.autoX)return;const p=G.p,r=(i/p.w)|0,c=i%p.w;
   if(lineDone(true,r))for(let t=0;t<p.w;t++){const j=r*p.w+t;if(!G.fill[j])setCell(j,255)}
@@ -655,20 +633,13 @@ $('ov').addEventListener('click',e=>{
 function openPanel(k){
   G=cur.panels[k];document.body.classList.add('playing');$('over').hidden=true;$('panelV').hidden=false;$('pTitle').textContent=`パネル ${k+1}`;$('pMsg').textContent='';
   G.used=[...new Set(G.p.cells)].filter(v=>v).sort((a,b)=>a-b);if(!G.used.includes(ptool))ptool=G.used[0];
-  window.scrollTo(0,0);G.wrong=null;G.grp=null;hold=null;if(G.sel===undefined)G.sel=-1;drawPPal();layoutPlay();updHB();
-}
-function updHB(){
-  if(!G)return;const p=G.p,i=G.sel,pal=cur.P.pal,put=(el,rs,dim)=>{el.innerHTML='';if(!rs.length){el.textContent='0';return}rs.forEach(r=>{const b=document.createElement('b'),c=pal[r.c];b.textContent=r.l;b.style.background=hex(c);b.style.color=lum(c)>150?'#1b1b1f':'#fff';if(dim)b.className='dim';el.appendChild(b)})};
-  if(i<0){$('hbR').textContent='横';$('hbC').textContent='縦';$('hbRc').textContent='マスを触ると大きく表示';$('hbCc').textContent='';return}
-  const r=(i/p.w)|0,c=i%p.w;$('hbR').textContent='横 '+(r+1);$('hbC').textContent='縦 '+(c+1);
-  put($('hbRc'),G.cl.rows[r],lineDone(true,r));put($('hbCc'),G.cl.cols[c],lineDone(false,c));
+  window.scrollTo(0,0);G.wrong=null;G.grp=null;if(G.sel===undefined)G.sel=-1;drawPPal();layoutPlay();
 }
 function drawPPal(){
   const el=$('ppal');el.innerHTML='';
   G.used.forEach(k=>{const c=cur.P.pal[k],b=document.createElement('button');b.className='sw';b.style.backgroundColor=hex(c);b.setAttribute('aria-label','色 '+k);b.setAttribute('aria-pressed',ptool===k);b.onclick=()=>{ptool=k;drawPPal()};el.appendChild(b)});
-  if(pref.mode!=='dpad'){const x=document.createElement('button');x.className='sw x';x.textContent='✕';x.setAttribute('aria-label','塗らないメモ');x.setAttribute('aria-pressed',ptool===255);x.onclick=()=>{ptool=255;drawPPal()};el.appendChild(x)}
-  else if(ptool===255)ptool=G.used[0];
-  const bp=$('bPaint'),pc0=ptool!==255?cur.P.pal[ptool]:null;bp.style.background=pc0?hex(pc0):'';bp.style.borderColor=pc0?hex(pc0):'';bp.style.color=pc0?(lum(pc0)>150?'#1b1b1f':'#fff'):'';updUR();
+  {const x=document.createElement('button');x.className='sw x';x.textContent='✕';x.setAttribute('aria-label','塗らないメモ');x.setAttribute('aria-pressed',ptool===255);x.onclick=()=>{ptool=255;drawPPal()};el.appendChild(x)}
+  updUR();
   const left=Math.max(0,MAXC-G.m),b=$('chkBtn');b.textContent='チェック '+'●'.repeat(left)+'○'.repeat(MAXC-left);b.disabled=!left||G.done;
   b.setAttribute('aria-label',`チェック（残り${left}回）`);
 }
@@ -722,19 +693,19 @@ function drawPlay(){
   }
 }
 function cellOf(e){const b=$('pc').getBoundingClientRect(),c=Math.floor((e.clientX-b.left-L.ox)/L.s),r=Math.floor((e.clientY-b.top-L.oy)/L.s);return c>=0&&c<G.p.w&&r>=0&&r<G.p.h?r*G.p.w+c:-1}
-// 効果音（共通ライブラリ sound.js）：塗る＝ピッ（count）、✕＝ブブッ（bubu）。なぞって続けて塗るときは鳴らしすぎないよう間引く
+// 効果音（共通ライブラリ sound.js）：塗る＝ピッ（count）、✕＝コッ（peke）。なぞって続けて塗るときは鳴らしすぎないよう間引く
 let seT=0;function se(name){const t=performance.now();if(t-seT<70||!window.Sound)return;seT=t;Sound.play(name)}
 function applyPlay(i,d){
   d=d||pdrag;if(i<0||G.done||!d)return;const p=G.p,cur0=G.fill[i];
   if(p.given[i])return;
   if(d.erase){if(cur0)setCell(i,0);return}
   if(cur0)return;
-  setCell(i,d.tool);se(d.tool===255?'bubu':'count');if(d.tool!==255)autoX(i);
+  setCell(i,d.tool);se(d.tool===255?'peke':'count');if(d.tool!==255)autoX(i);
   checkDone(d);
 }
 function checkDone(d){
   if(G&&!G.done&&isDone(G)){
-    if(d)d.stop=true;endGrp();G.done=true;L.hl=-1;G.sel=-1;hold=null;saveProg();drawPPal();updUR();const k=G.k,all=cur.panels.every(q=>q.done);
+    if(d)d.stop=true;endGrp();G.done=true;L.hl=-1;G.sel=-1;saveProg();drawPPal();updUR();const k=G.k,all=cur.panels.every(q=>q.done);
     $('pMsg').textContent=(all?'全パネル クリア！':`パネル ${k+1} クリア！`)+(G.m===0?' ★チェックなし':'');
     setTimeout(()=>{if(G&&G.k===k){reveal={k,t0:performance.now()};showOver();$('over').scrollIntoView({block:'start'})}},1200);
   }
@@ -744,41 +715,21 @@ pc.addEventListener('contextmenu',e=>e.preventDefault());
 pc.addEventListener('pointerdown',e=>{
   if(!G)return;e.preventDefault();pc.setPointerCapture(e.pointerId);const i=cellOf(e);if(i<0)return;
   if(G.wrong){G.wrong=null;clearTimeout(wrongT)}
-  if(pref.mode==='dpad'){pdrag={sel:true};G.sel=i;L.hl=i;updHB();if(hold)applyPlay(i,hold);drawPlay();return}
-  const c0=G.fill[i];pdrag={tool:e.button===2?255:ptool,start:i,axis:null,erase:!!c0&&!G.p.given[i]};beginGrp();L.hl=i;G.sel=i;updHB();if(!G.done&&!pdrag.erase)$('pMsg').textContent='';applyPlay(i);drawPlay();
+  const c0=G.fill[i];pdrag={tool:e.button===2?255:ptool,start:i,axis:null,erase:!!c0&&!G.p.given[i]};beginGrp();L.hl=i;G.sel=i;if(!G.done&&!pdrag.erase)$('pMsg').textContent='';applyPlay(i);drawPlay();
 });
 pc.addEventListener('pointermove',e=>{
   if(!pdrag||pdrag.stop)return;let i=cellOf(e);if(i<0)return;
-  if(pdrag.sel){if(i!==G.sel){G.sel=i;L.hl=i;if(hold)applyPlay(i,hold);updHB();drawPlay()}return}
   const w=G.p.w,s=pdrag.start;
   if(!pdrag.axis&&i!==s){const dr=Math.abs(((i/w)|0)-((s/w)|0)),dc=Math.abs(i%w-s%w);pdrag.axis=dc>=dr?'r':'c'}
   if(pdrag.axis==='r')i=((s/w)|0)*w+i%w;else if(pdrag.axis==='c')i=((i/w)|0)*w+s%w;
-  if(i===L.hl)return;L.hl=i;G.sel=i;applyPlay(i);updHB();drawPlay();
+  if(i===L.hl)return;L.hl=i;G.sel=i;applyPlay(i);drawPlay();
 });
-const endP=()=>{if(!pdrag)return;const wasSel=pdrag.sel;pdrag=null;if(!wasSel)endGrp();if(G){L.hl=-1;updHB();drawPlay()}saveProg()};
+const endP=()=>{if(!pdrag)return;pdrag=null;endGrp();if(G){L.hl=-1;drawPlay()}saveProg()};
 pc.addEventListener('pointerup',endP);pc.addEventListener('pointercancel',endP);
-let hold=null,rep=0;
-function moveSel(dx,dy){if(!G||G.done)return;const p=G.p;let i=G.sel>=0?G.sel:((p.h/2)|0)*p.w+((p.w/2)|0),r=((i/p.w)|0)+dy,c=i%p.w+dx;r=Math.max(0,Math.min(p.h-1,r));c=Math.max(0,Math.min(p.w-1,c));G.sel=r*p.w+c;if(hold)applyPlay(G.sel,hold);updHB();drawPlay()}
-document.querySelectorAll('[data-d]').forEach(b=>{
-  const[dx,dy]=b.dataset.d.split(',').map(Number);
-  b.addEventListener('pointerdown',e=>{e.preventDefault();moveSel(dx,dy);clearTimeout(rep);const go=()=>{moveSel(dx,dy);rep=setTimeout(go,110)};rep=setTimeout(go,320)});
-  ['pointerup','pointercancel','pointerleave'].forEach(t=>b.addEventListener(t,()=>clearTimeout(rep)));
-  b.addEventListener('click',e=>e.preventDefault());
-});
-function press(tool,btn){
-  return e=>{e.preventDefault();if(!G||G.done)return;if(G.sel<0){moveSel(0,0)}
-    if(G.wrong){G.wrong=null;clearTimeout(wrongT)}
-    const i=G.sel,c0=G.fill[i];hold={tool,erase:!!c0&&!G.p.given[i]};beginGrp();btn.classList.add('held');$('pMsg').textContent='';applyPlay(i,hold);updHB();drawPlay()}
-}
-function release(btn){return()=>{if(!hold)return;hold=null;btn.classList.remove('held');endGrp();saveProg();if(G)drawPlay()}}
-[['bPaint',()=>ptool],['bX',()=>255]].forEach(([id,t])=>{const b=$(id);b.addEventListener('pointerdown',e=>press(t(),b)(e));['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,release(b)))});
-['bUndo','bUndo2'].forEach(id=>$(id).onclick=undo);['bRedo','bRedo2'].forEach(id=>$(id).onclick=redo);
-$('modeBtn').onclick=()=>setMode(pref.mode==='dpad'?'direct':'dpad');
-$('modeSel').onchange=()=>setMode($('modeSel').value);
+$('bUndo2').onclick=undo;$('bRedo2').onclick=redo;
 $('autoX').onchange=()=>{pref.autoX=$('autoX').checked;store.set('cpk2-autox',pref.autoX?'1':'0')};
-addEventListener('keydown',e=>{if(!G||$('panelV').hidden)return;const k={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(k){e.preventDefault();moveSel(...k)}
-  else if((e.key===' '||e.key==='Enter')&&!e.repeat&&e.target===document.body){e.preventDefault();press(ptool,$('bPaint'))(e);release($('bPaint'))()}
-  else if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();e.shiftKey?redo():undo()}});
+addEventListener('keydown',e=>{if(!G||$('panelV').hidden)return;
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();e.shiftKey?redo():undo()}});
 $('backBtn').onclick=()=>{saveProg();showOver()};
 function twoStep(btn,label,ask,fn){btn.onclick=()=>{if(btn.dataset.arm){delete btn.dataset.arm;btn.textContent=label;fn()}else{btn.dataset.arm=1;btn.textContent=ask;setTimeout(()=>{delete btn.dataset.arm;btn.textContent=label},3000)}}}
 let wrongT=0;
