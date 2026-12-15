@@ -172,14 +172,19 @@ const BODIES={
 const WEAPONS={
   beam:{name:'ビーム',e:'🔫',d:'とおくまで とどく・うちすぎると あつくなる'},
   punch:{name:'けん＆たて',e:'⚔️',d:'ちかくで きる・たてで ふせぐ'},
-  missile:{name:'ミサイル',e:'🚀',d:'おいかける たま'},
+  missile:{name:'ミサイル',e:'🚀',d:'おいかける たま・3ぱつ うつと あつくなる'},
   spread:{name:'ばらまき',e:'🎆',d:'3つ いっぺんに・ミサイルを おとせる・あつくなる'}
 };
 const CONDS={
   always:{name:'いつでも',e:'🔁',d:'いつも あてはまる'},
   near:{name:'てきが ちかい',e:'👀',d:'すぐ そばに いる'},
   far:{name:'てきが とおい',e:'🔭',d:'はなれて いる'},
+  mid:{name:'ちょうどいい きょり',e:'🎯',d:'ちかすぎず とおすぎず（「とおい」より うえに おこう）'},
   hurt:{name:'HPが へった',e:'💔',d:'のこり すこし'},
+  pinch:{name:'だいピンチ',e:'🆘',d:'HPが もう ちょっとしか ない'},
+  gotHit:{name:'こうげきを うけた',e:'💢',d:'いま ダメージを くらった'},
+  myHot:{name:'じぶんの ぶきが あつい',e:'🥵',d:'ひやしていて うてない'},
+  hidden:{name:'かくれている',e:'🫣',d:'てきとの あいだに ブロックが ある'},
   danger:{name:'たまが くる',e:'⚠️',d:'こっちに とんでくる'},
   wall:{name:'かべの ちかく',e:'🧱',d:'はしっこに いる'},
   bump:{name:'ぶつかった',e:'🤕',d:'かべや ブロックに ゴツン'},
@@ -190,6 +195,7 @@ const CONDS={
   shieldBroken:{name:'たてが こわれた',e:'🛡️💥',d:'けん＆たての たてが なくなった'},
   canDash:{name:'ダッシュ できる',e:'💨',d:'ダッシュの チャージが たまった'},
   cooling:{name:'てきが ひやしている',e:'🔥',d:'てきの ぶきが あつくて うてない'},
+  foeRepair:{name:'てきが しゅうりしている',e:'🔧',d:'とまって なおしている・チャンス！'},
   see:{name:'てきが みえる',e:'👁️',d:'まえの はんいに いる',hard:1},
   nosee:{name:'てきが みえない',e:'🙈',d:'みえる はんいに いない',hard:1},
   none:{name:'つかわない',e:'⬜',d:'この だんは とばす'}
@@ -199,6 +205,8 @@ const ACTS={
   back:{name:'はなれる',e:'⬅️',d:'てきから にげる'},
   attack:{name:'こうげき',e:'💥',d:'ぶきを つかう'},
   around:{name:'まわりこむ',e:'🌀',d:'よこに うごく'},
+  dodge:{name:'よける',e:'🤸',d:'とんでくる たまを よこに かわす'},
+  keep:{name:'きょりを たもつ',e:'↔️',d:'ちかければ はなれ、とおければ ちかづく'},
   guard:{name:'まもる',e:'🛡️',d:'ダメージ へらす'},
   shootBack:{name:'うちながら はなれる',e:'🔫⬅️',d:'ひきうち'},
   shootAround:{name:'うちながら まわる',e:'🔫🌀',d:'よけながら うつ'},
@@ -226,11 +234,12 @@ const CPUS=[
   {name:'シャドウ',boss:2,body:'speed',weapon:'beam',color:'#22223b',hpMul:1.6,dmgMul:1.3,h:{hpMul:2,dmgMul:1.5},rules:[['hurt','repair'],['danger','dashOut'],['near','shootBack'],['always','attack']],rulesH:[['hurt','repair'],['danger','dashL'],['see','attack'],['nosee','go'],['always','turnR']]},
   {name:'キング',boss:3,body:'normal',weapon:'spread',color:'#d4a017',hpMul:1.3,dmgMul:1.15,h:{body:'speed',weapon:'punch',hpMul:1.4,dmgMul:1.2},rules:[['hurt','repair'],['danger','shootAround'],['cooling','go'],['far','go'],['always','attack']],rulesH:[['hurt','repair'],['nosee','turnR'],['near','attack'],['canDash','dashIn'],['always','go']]}
 ];
-const CONE=.55,SIGHT=460;
+const CONE=.55,SIGHT=460,NEAR=170,MID=300;
 let MISSILE_TURN_H=.01;
+const MISSILE_TURN=.018; /* かんたん：よこへ ダッシュすれば ふりきれる まがりかた */
 const SHMAX=70;
 let SHIELD_ARC_H=.785;
-const HEAT={beam:{n:8,cool:150},spread:{n:4,cool:150}};
+const HEAT={beam:{n:8,cool:150},spread:{n:4,cool:150},missile:{n:3,cool:150}};
 const MAPS={
   open:{name:'ひろば',e:'🟩',blocks:[]},
   four:{name:'ブロック4つ',e:'🧊',blocks:[[150,175,70,70],[380,175,70,70],[150,355,70,70],[380,355,70,70]]},
@@ -528,7 +537,7 @@ const SFX={
 let G=null,raf=0;
 function fit(){const aw=$('#aw'),ar=$('#ar');if(!aw||!ar)return;const s=Math.max(200,Math.min(aw.clientWidth-16,aw.clientHeight-16));ar.style.width=ar.style.height=s+'px';}
 function stopGame(){cancelAnimationFrame(raf);G=null;window.removeEventListener('resize',fit);bgm(false);}
-function mkBot(def,side){const b=BODIES[def.body];return {def,x:W/2,y:side?W*.2:W*.8,ang:side?Math.PI/2*-1:Math.PI/2*-1+0,hp:b.hp*(def.hpMul||1),max:b.hp*(def.hpMul||1),spd:b.spd,r:b.r,color:def.color,weapon:def.weapon,body:def.body,cd:40,wa:Math.random()*6.3,wt:0,dir:side?-1:1,guard:false,flash:0,punchT:0,active:-1,act:null,side,bump:0,bhit:0,repLeft:b.hp*(def.hpMul||1)*.5,dashT:0,sdT:0,sdDir:0,zz:1,dashCd:0,apT:0,mvx:0,mvy:0,heat:0,cool:0,sh:def.weapon==='punch'?SHMAX:0,shMax:def.weapon==='punch'?SHMAX:0,slow:0,sees:true,memo:{x:W/2,y:side?W*.8:W*.2}};}
+function mkBot(def,side){const b=BODIES[def.body];return {def,x:W/2,y:side?W*.2:W*.8,ang:side?Math.PI/2*-1:Math.PI/2*-1+0,hp:b.hp*(def.hpMul||1),max:b.hp*(def.hpMul||1),spd:b.spd,r:b.r,color:def.color,weapon:def.weapon,body:def.body,cd:40,wa:Math.random()*6.3,wt:0,dir:side?-1:1,guard:false,flash:0,punchT:0,active:-1,act:null,side,bump:0,bhit:0,repLeft:b.hp*(def.hpMul||1)*.5,dashT:0,sdT:0,sdDir:0,zz:1,dashCd:0,apT:0,mvx:0,mvy:0,heat:0,cool:0,sh:def.weapon==='punch'?SHMAX:0,shMax:def.weapon==='punch'?SHMAX:0,slow:0,hitT:0,dgT:0,dgS:1,sees:true,memo:{x:W/2,y:side?W*.8:W*.2}};}
 function panel(d,i,label,ctl){
   return `<div class="hpr"><span class="n" style="color:${d.color}">${esc(label)}：${esc(d.name)}</span><div class="bar"><i id="h${i}" style="width:100%;background:${d.color}"></i></div><span class="timer" data-tm>${Math.round(LIMIT/60)}</span></div>
   <div class="gauges">${HEAT[d.weapon]?`<div class="gauge"><span>🔥</span><div><i id="g${i}"></i></div></div>`:d.weapon==='punch'?`<div class="gauge"><span>🛡️</span><div><i id="g${i}" class="shg" style="width:100%"></i></div></div>`:''}<div class="gauge"><span>💨</span><div><i id="dg${i}" class="dg" style="width:100%"></i></div></div></div>
@@ -560,9 +569,15 @@ function loop(){
 function check(c,me,foe,d){
   switch(c){
     case 'always':return true;
-    case 'near':return d<170*SC;
-    case 'far':return d>=170*SC;
+    case 'near':return d<NEAR*SC;
+    case 'far':return d>=NEAR*SC;
+    case 'mid':return d>=NEAR*SC&&d<MID*SC;
     case 'hurt':return me.hp<me.max*.4;
+    case 'pinch':return me.hp<me.max*.2;
+    case 'gotHit':return me.hitT>0;
+    case 'myHot':return me.cool>0;
+    case 'hidden':return segHit(me.x,me.y,foe.x,foe.y);
+    case 'foeRepair':return foe.repairing&&me.sees;
     case 'winning':return me.hp/me.max>foe.hp/foe.max+.05;
     case 'losing':return me.hp/me.max<foe.hp/foe.max-.05;
     case 'approach':return me.apT>0;
@@ -600,13 +615,13 @@ function think(me,foe){
   me.guard=false;me.active=-1;me.act=null;
   const H=S.hard;
   me.sees=!H||(d<SIGHT*SC&&Math.abs(Math.atan2(Math.sin(to-me.ang),Math.cos(to-me.ang)))<CONE&&!segHit(me.x,me.y,foe.x,foe.y));
-  if(me.bump>0)me.bump--;if(me.bhit>0)me.bhit--;
+  if(me.bump>0)me.bump--;if(me.bhit>0)me.bhit--;if(me.hitT>0)me.hitT--;if(me.dgT>0)me.dgT--;
   if(H&&me.sees&&!me.prevSees)me.found=60;me.prevSees=me.sees;if(me.found>0)me.found--;
   if(me.sees)me.memo={x:foe.x,y:foe.y};
   const mt=Math.atan2(me.memo.y-me.y,me.memo.x-me.x),md=Math.hypot(me.memo.x-me.x,me.memo.y-me.y);
   {const fx=foe.mvx||0,fy=foe.mvy||0;if(d>1&&(fx*(me.x-foe.x)+fy*(me.y-foe.y))/d>.9)me.apT=20;else if(me.apT>0)me.apT--;}
   if(me.dashT>0)me.dashT--;else if(me.dashCd>0)me.dashCd--;
-  if(me.cool>0){me.cool--;if(G.t%6===0)G.parts.push({x:me.x+(Math.random()-.5)*10,y:me.y-me.r,vx:(Math.random()-.5)*.6,vy:-1,l:24,c:'rgba(255,255,255,.85)'});}else if(me.heat>0)me.heat=Math.max(0,me.heat-1/45);
+  if(me.cool>0){me.cool--;if(G.t%6===0)G.parts.push({x:me.x+(Math.random()-.5)*10,y:me.y-me.r,vx:(Math.random()-.5)*.6,vy:-1,l:24,c:'rgba(255,255,255,.85)'});}else if(me.heat>0&&me.cd===0)me.heat=Math.max(0,me.heat-1/45);/* うちつづけている あいだは さめない（うつのを やめると さめる） */
   me.repairing=false;
   const rules=rulesOf(me.def);
   me.wait=0;
@@ -627,6 +642,11 @@ function think(me,foe){
     case 'repair':{const B=BODIES[me.body];if(me.hp<me.max){const h=Math.min(B.rep,me.repLeft,me.max-me.hp);me.hp+=h;me.repLeft-=h;}else{const h=Math.min(B.rep,me.repLeft,me.shMax-me.sh);me.sh+=h;me.repLeft-=h;}me.repairing=true;
       if(G.t%8===0)G.parts.push({x:me.x+(Math.random()-.5)*me.r*2,y:me.y,vx:0,vy:-1.2,l:30,c:'#2ec4b6'});break;}
     case 'around':mv=[(H?mt:to)+Math.PI/2*me.dir,1];break;
+    case 'dodge':{let q=null,qd=1e9;for(const b of G.bullets){if(b.owner===me)continue;const dd=Math.hypot(me.x-b.x,me.y-b.y);if(dd<qd&&dd<220&&(me.x-b.x)*b.vx+(me.y-b.y)*b.vy>0){qd=dd;q=b;}}
+      if(q){const s=(q.vx*(me.y-q.y)-q.vy*(me.x-q.x))>=0?1:-1;if(!me.dgT){me.dgS=s;}me.dgT=12;mv=[Math.atan2(q.vy,q.vx)+Math.PI/2*me.dgS,1.2];}
+      else{mv=[(H?mt:to)+Math.PI/2*me.dir,1];}break;}
+    case 'keep':{const dd=H?md:d,t0=(me.weapon==='spread'?150:235)*SC,bd=35*SC;
+      if(dd<t0-bd)mv=[escapeDir(me,H?mt:to),1];else if(dd>t0+bd)mv=[H?mt:to,1];break;}
     case 'turnR':me.ang+=turn||.05;face=me.ang;break;
     case 'turnL':me.ang-=turn||.05;face=me.ang;break;
     case 'fwd':mv=[me.ang,1];break;
@@ -651,7 +671,7 @@ function think(me,foe){
   }
   const bx=Math.max(me.r,Math.min(W-me.r,me.x)),by=Math.max(me.r,Math.min(W-me.r,me.y));
   const clamped=bx!==me.x||by!==me.y;
-  if(clamped&&me.act==='around')me.dir*=-1;
+  if(clamped&&(me.act==='around'||me.act==='dodge')){me.dir*=-1;me.dgS=-me.dgS;}
   me.x=bx;me.y=by;
   const push=()=>{let n=null;for(const[rx,ry,rw,rh]of blocks()){
     const px=Math.max(rx,Math.min(rx+rw,me.x)),py=Math.max(ry,Math.min(ry+rh,me.y));let nx=me.x-px,ny=me.y-py,nd=Math.hypot(nx,ny);
@@ -678,7 +698,7 @@ function hit(b,dmg,sx,sy,heavy){
   if(heavy)b.slow=90;
   if(b.guard)dmg=dmg*BODIES[b.body].guard;
   dmg=Math.round(dmg*10)/10;
-  b.hp=Math.max(0,b.hp-dmg);b.flash=10;
+  b.hp=Math.max(0,b.hp-dmg);b.flash=10;b.hitT=45;
   for(let k=0;k<8;k++){const a=Math.random()*6.3,s=1+Math.random()*3;G.parts.push({x:b.x,y:b.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:25,c:b.guard?'#3a86ff':'#ffbe0b'});}
   G.texts.push({x:b.x,y:b.y-b.r-10,t:b.guard?'ガード!':blk>0?'🛡️-'+Math.round(dmg):'-'+Math.round(dmg),l:45});
 }
@@ -697,7 +717,7 @@ function step(){
   if(d<min){const p=(min-d)/2;A.x-=dx/d*p;A.y-=dy/d*p;B.x+=dx/d*p;B.y+=dy/d*p;}
   for(const q of G.bullets){
     const tg=q.owner===A?B:A;
-    if(q.kind==='missile'){const want=Math.atan2(tg.y-q.y,tg.x-q.x);let cur=Math.atan2(q.vy,q.vx);const da=Math.atan2(Math.sin(want-cur),Math.cos(want-cur));const tr=S.hard?MISSILE_TURN_H:.045;cur+=Math.max(-tr,Math.min(tr,da));q.vx=Math.cos(cur)*q.sp;q.vy=Math.sin(cur)*q.sp;if(G.t%2===0)G.parts.push({x:q.x-q.vx*3.5,y:q.y-q.vy*3.5,vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,l:28,c:'#ced4da',s:3,g:.22});}
+    if(q.kind==='missile'){const want=Math.atan2(tg.y-q.y,tg.x-q.x);let cur=Math.atan2(q.vy,q.vx);const da=Math.atan2(Math.sin(want-cur),Math.cos(want-cur));const tr=S.hard?MISSILE_TURN_H:MISSILE_TURN;cur+=Math.max(-tr,Math.min(tr,da));q.vx=Math.cos(cur)*q.sp;q.vy=Math.sin(cur)*q.sp;if(G.t%2===0)G.parts.push({x:q.x-q.vx*3.5,y:q.y-q.vy*3.5,vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,l:28,c:'#ced4da',s:3,g:.22});}
     q.x+=q.vx;q.y+=q.vy;q.life--;
     if(Math.hypot(tg.x-q.x,tg.y-q.y)<tg.r+q.r){const gd=tg.guard||tg.sh>0;hit(tg,q.dmg,q.x-q.vx*3,q.y-q.vy*3,q.kind==='missile');q.life=0;sfx(q.kind==='missile'?'boom':gd?'guard':'zap');if(q.kind==='missile')blast(q.x,q.y);}
     if(q.life>0&&inBlock(q.x,q.y,0)){q.life=0;sfx(q.kind==='missile'?'boom':'tick');if(q.kind==='missile')blast(q.x,q.y);q.owner.bhit=60;for(let k=0;k<5;k++){const a=Math.random()*6.3;G.parts.push({x:q.x,y:q.y,vx:Math.cos(a)*2,vy:Math.sin(a)*2,l:18,c:'#bcaaa4'});}}
@@ -766,8 +786,10 @@ function draw(){
     if(!b.sees&&G.t>0){c.setLineDash([6,6]);c.strokeStyle=b.color;c.lineWidth=3;c.beginPath();c.arc(b.memo.x,b.memo.y,16,0,7);c.stroke();c.setLineDash([]);c.fillStyle=b.color;c.font='800 20px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('?',b.memo.x,b.memo.y);c.textBaseline='alphabetic';}
   }
   if(!G.over)for(const b of G.bots){
-    if(!rulesOf(b.def).some(([k])=>k==='near'||k==='far'))continue;
-    const f=G.bots[1-b.side],R=170*SC,inR=Math.hypot(f.x-b.x,f.y-b.y)<R;
+    const rs=rulesOf(b.def),f=G.bots[1-b.side],fd=Math.hypot(f.x-b.x,f.y-b.y);
+    if(rs.some(([k])=>k==='mid')){const on=fd>=NEAR*SC&&fd<MID*SC;c.globalAlpha=on?.8:.4;c.setLineDash([4,10]);c.strokeStyle=b.color;c.lineWidth=3;c.beginPath();c.arc(b.x,b.y,MID*SC,0,7);c.stroke();c.setLineDash([]);c.globalAlpha=1;}
+    if(!rs.some(([k])=>k==='near'||k==='far'||k==='mid'))continue;
+    const R=NEAR*SC,inR=fd<R;
     c.globalAlpha=inR?.14:.06;c.fillStyle=b.color;c.beginPath();c.arc(b.x,b.y,R,0,7);c.fill();
     c.globalAlpha=inR?.9:.55;c.setLineDash([10,8]);c.strokeStyle=b.color;c.lineWidth=3;c.stroke();c.setLineDash([]);c.globalAlpha=1;
   }
