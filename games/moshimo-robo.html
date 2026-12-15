@@ -221,7 +221,7 @@ const ACTS={
   turnL:{name:'ひだりに まわる',e:'↪️',d:'その ばで くるっと',hard:1},
   fwd:{name:'まえに すすむ',e:'⬆️',d:'むいている ほうへ',hard:1},
   center:{name:'まんなかへ',e:'🎯',d:'まんなかに いく'},
-  hide:{name:'かくれる',e:'🫣',d:'ブロックの うらへ'}
+  hide:{name:'ブロックの うらへ',e:'🫣',d:'いちばん ちかい ブロックに かくれる・「かくれている→しゅうり」と くみあわせよう'}
 };
 const COLORS=['#ff4d5e','#3a86ff','#2ec4b6','#ffbe0b','#9b5de5','#ff7f11'];
 const NAMES=['ガッチャン','ピコピコ','ゴロンタ','ビュンマル','メカドン','キラリン','ドスコイ','チョロ丸','ガオー号','ピカリン'];
@@ -254,6 +254,9 @@ function segHit(x1,y1,x2,y2){for(const[bx,by,bw,bh]of blocks()){let t0=0,t1=1;co
 function drawBlocks(c){for(const[bx,by,bw,bh]of blocks()){c.fillStyle='rgba(0,0,0,.18)';rr(c,bx+4,by+6,bw,bh,10);c.fill();c.fillStyle='#8d6e63';rr(c,bx,by,bw,bh,10);c.fill();c.strokeStyle='#4e342e';c.lineWidth=3;c.stroke();c.fillStyle='rgba(255,255,255,.25)';rr(c,bx+6,by+5,bw-12,Math.min(12,bh/3),5);c.fill();}}
 const DEF_H=()=>[['nosee','turnR'],['always','attack'],['none','go'],['none','wander']];
 const noBody=(a,body)=>!!(ACTS[a]&&ACTS[a].spd)&&body!=='speed';
+const noMap=a=>a==='hide'&&!blocks().length; /* ブロックの ない マップでは かくれられない */
+const noUse=(a,body)=>noBody(a,body)||noMap(a);
+const noWhy=(a,body)=>noBody(a,body)?'スピードの からだ じゃないと つかえないよ':noMap(a)?'この マップには ブロックが ないから つかえないよ':'';
 function cpuDef(k){const c=CPUS[k];return S.hard&&c.h?{...c,...c.h}:c;}
 function rulesOf(d,h=S.hard){if(h&&!d.rulesH)d.rulesH=DEF_H();const r=h?d.rulesH:d.rules;while(r.length<6)r.push(['none','wander']);return r;}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -346,11 +349,11 @@ function editor(host,i,duo){
     ${duo?(pop?`<button class="ready okb" data-close>OK</button>`:`<button class="ready" data-ready>できた！</button>`):''}
   </div>
   <div class="card prog"><h2><span>プログラム ${S.hard?'<span class="mtag">👁️ むずかしい</span>':''}</span><small>うえから じゅんばんに しらべるよ・≡を つかんで ならびかえ</small></h2>
-    ${RL.map(([c,a],k)=>{const off=c==='none',ng=!off&&noBody(a,R.body);return `<div class="rule${ng?' ng':''}"><span class="num">${k+1}</span>
+    ${RL.map(([c,a],k)=>{const off=c==='none',ng=!off&&noUse(a,R.body);return `<div class="rule${ng?' ng':''}"><span class="num">${k+1}</span>
     <button class="chip c ${off?'off':''}" data-rc="${k}"><span class="e">${CONDS[c].e}</span><span>${off?'つかわない':'<small>もし</small>'+CONDS[c].name}</span></button>
     <span class="arrow">→</span>
     <button class="chip a ${off?'off':''}" data-ra="${k}"><span class="e">${ACTS[a].e}</span><span>${off?'':'<small>なら</small>'}${ACTS[a].name}</span></button>
-    <span class="grip" data-grip="${k}" aria-label="つかんで うごかす">≡</span>${ng?'<div class="ngm">❌ スピードの からだ じゃないと つかえないよ</div>':''}</div>`}).join('')}
+    <span class="grip" data-grip="${k}" aria-label="つかんで うごかす">≡</span>${ng?`<div class="ngm">❌ ${noWhy(a,R.body)}</div>`:''}</div>`}).join('')}
   </div>
   ${pop?`<div class="scrim" data-close></div><div class="pop"><div class="pin">
     <div class="row" style="align-items:center">${duo?`<div class="name" style="flex:1 1 140px">${esc(R.name)}</div>`:`<input class="name" data-name maxlength="10" value="${esc(R.name)}" aria-label="なまえ" style="flex:1 1 140px">`}<button class="back" data-rn>🎲 なまえ</button>
@@ -400,7 +403,7 @@ function editor(host,i,duo){
 function picker(host,title,dict,cur,body,cb){
   const m=document.createElement('div');m.className='modal';
   if(host!==document.body)m.style.top=host.scrollTop+'px',m.style.bottom=-host.scrollTop+'px';
-  m.innerHTML=`<div class="sheet"><h2>${title}</h2><div class="pgrid">${Object.entries(dict).filter(([k,v])=>S.hard||!v.hard).map(([k,v])=>{const ng=body&&noBody(k,body);return `<button class="pick ${k===cur?'sel':''}${ng?' ng':''}" data-k="${k}"><span class="e">${v.e}</span><span>${v.name}<small>${v.d}</small>${ng?'<small class="ngp">❌ いまの からだでは つかえない</small>':''}</span></button>`;}).join('')}</div><button class="big w" data-x>とじる</button></div>`;
+  m.innerHTML=`<div class="sheet"><h2>${title}</h2><div class="pgrid">${Object.entries(dict).filter(([k,v])=>S.hard||!v.hard).map(([k,v])=>{const ng=body&&noUse(k,body);return `<button class="pick ${k===cur?'sel':''}${ng?' ng':''}" data-k="${k}"><span class="e">${v.e}</span><span>${v.name}<small>${v.d}</small>${ng?`<small class="ngp">❌ ${noBody(k,body)?'いまの からだでは つかえない':'この マップには ブロックが ない'}</small>`:''}</span></button>`;}).join('')}</div><button class="big w" data-x>とじる</button></div>`;
   host.appendChild(m);
   m.onclick=e=>{const t=e.target.closest('[data-k],[data-x]');if(e.target===m||t&&t.hasAttribute('data-x')){m.remove();return;}if(t){cb(t.dataset.k);m.remove();}};
 }
@@ -419,7 +422,7 @@ function solo(){
   app.querySelectorAll('.foe2 canvas').forEach(cv=>preview(cv,cpuDef(+cv.dataset.k)));
   const goTxt=()=>{$('#go').innerHTML=`たたかう！<small>VS ${esc(CPUS[S.cpu].name)}・${MAPS[S.map].name}</small>`;};
   goTxt();
-  bindMaps(goTxt);
+  bindMaps(()=>{goTxt();editor($('#edh'),0,false);});
   app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.cpu=+b.dataset.f;save();app.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('sel',x===b));goTxt();});
   $('#bk').onclick=home;
   $('#go').onclick=()=>{save();startBattle(S.robots[0],cpuDef(S.cpu),['あなた','あいて']);};
@@ -431,7 +434,7 @@ function duo(){
   app.innerHTML=`<div class="half flip" id="h1"></div><div class="mid"><button id="hm">🏠 やめる</button><button id="mp">${MAPS[S.map].e} ${MAPS[S.map].name}</button><span>${S.hard?'👁️ むずかしい・':''}ふたりとも「できた！」で スタート</span></div><div class="half" id="h0"></div>`;
   editor($('#h1'),1,true);editor($('#h0'),0,true);
   $('#hm').onclick=home;
-  $('#mp').onclick=e=>{const ks=Object.keys(MAPS);S.map=ks[(ks.indexOf(S.map)+1)%ks.length];save();e.target.textContent=MAPS[S.map].e+' '+MAPS[S.map].name;};
+  $('#mp').onclick=e=>{const ks=Object.keys(MAPS);S.map=ks[(ks.indexOf(S.map)+1)%ks.length];save();e.target.textContent=MAPS[S.map].e+' '+MAPS[S.map].name;editor($('#h1'),1,true);editor($('#h0'),0,true);};
 }
 function mapBtns(){return Object.entries(MAPS).map(([k,m])=>`<button class="mapb ${S.map===k?'sel':''}" data-map="${k}"><canvas></canvas><span>${m.name}</span></button>`).join('');}
 function bindMaps(re){app.querySelectorAll('[data-map]').forEach(b=>{const cv=b.querySelector('canvas'),dpr=window.devicePixelRatio||1,s=cv.clientWidth||64;cv.width=cv.height=s*dpr;const c=cv.getContext('2d');c.scale(s*dpr/W,s*dpr/W);const keep=S.map;S.map=b.dataset.map;drawFloor(c,W,W);drawBlocks(c);S.map=keep;b.onclick=()=>{S.map=b.dataset.map;save();app.querySelectorAll('[data-map]').forEach(x=>x.classList.toggle('sel',x===b));re();};});}
@@ -542,7 +545,7 @@ function panel(d,i,label,ctl){
   return `<div class="hpr"><span class="n" style="color:${d.color}">${esc(label)}：${esc(d.name)}</span><div class="bar"><i id="h${i}" style="width:100%;background:${d.color}"></i></div><span class="timer" data-tm>${Math.round(LIMIT/60)}</span></div>
   <div class="gauges">${HEAT[d.weapon]?`<div class="gauge"><span>🔥</span><div><i id="g${i}"></i></div></div>`:d.weapon==='punch'?`<div class="gauge"><span>🛡️</span><div><i id="g${i}" class="shg" style="width:100%"></i></div></div>`:''}<div class="gauge"><span>💨</span><div><i id="dg${i}" class="dg" style="width:100%"></i></div></div></div>
   <div class="say" id="s${i}"></div>
-  <div class="pgr">${rulesOf(d).map(([c,ac],k)=>c==='none'?'':`<div class="pr${noBody(ac,d.body)?' ng':''}" id="p${i}_${k}">${k+1}. ${noBody(ac,d.body)?'❌ ':''}<span class="wtm">⏳じゅんびちゅう </span>${CONDS[c].e}${CONDS[c].name}→${ACTS[ac].e}${ACTS[ac].name}</div>`).join('')}</div>
+  <div class="pgr">${rulesOf(d).map(([c,ac],k)=>c==='none'?'':`<div class="pr${noUse(ac,d.body)?' ng':''}" id="p${i}_${k}">${k+1}. ${noUse(ac,d.body)?'❌ ':''}<span class="wtm">⏳じゅんびちゅう </span>${CONDS[c].e}${CONDS[c].name}→${ACTS[ac].e}${ACTS[ac].name}</div>`).join('')}</div>
   ${ctl?`<div class="ctl"><button data-sp>${S.fast?'ふつうの はやさ':'はやおくり ⏩'}</button><button data-qt>やめる</button></div>`:''}`;
 }
 function startBattle(a,b,labels){
@@ -596,6 +599,7 @@ function check(c,me,foe,d){
 function usable(a,me){
   if(a==='dash')return me.dashT===0&&me.sdT===0&&me.dashCd===0;
   if(a==='dashIn'||a==='dashOut'||a==='dashL'||a==='dashR')return me.body==='speed'&&me.dashT===0&&me.sdT===0&&me.dashCd===0;
+  if(a==='hide')return !noMap(a);
   if(a==='repair')return me.repLeft>.5&&(me.hp<me.max||me.sh<me.shMax);
   if(a==='go'&&S.hard&&me.memo)return Math.hypot(me.memo.x-me.x,me.memo.y-me.y)>14;
   return true;
@@ -612,7 +616,7 @@ function escapeDir(me,toward){
 }
 function think(me,foe){
   const dx=foe.x-me.x,dy=foe.y-me.y,d=Math.hypot(dx,dy),to=Math.atan2(dy,dx);
-  me.guard=false;me.active=-1;me.act=null;
+  me.guard=false;me.active=-1;me.act=null;me.hideAt=null;
   const H=S.hard;
   me.sees=!H||(d<SIGHT*SC&&Math.abs(Math.atan2(Math.sin(to-me.ang),Math.cos(to-me.ang)))<CONE&&!segHit(me.x,me.y,foe.x,foe.y));
   if(me.bump>0)me.bump--;if(me.bhit>0)me.bhit--;if(me.hitT>0)me.hitT--;if(me.dgT>0)me.dgT--;
@@ -656,6 +660,7 @@ function think(me,foe){
     case 'center':if(Math.hypot(W/2-me.x,W/2-me.y)>12)mv=[Math.atan2(W/2-me.y,W/2-me.x),1];break;
     case 'hide':{const ex=H?me.memo.x:foe.x,ey=H?me.memo.y:foe.y;let best=null,bd=1e9;
       for(const[bx,by,bw,bh]of blocks()){const cx=bx+bw/2,cy=by+bh/2,ux=cx-ex,uy=cy-ey,ul=Math.hypot(ux,uy)||1,off=Math.max(bw,bh)/2+me.r+8;let tx=cx+ux/ul*off,ty=cy+uy/ul*off;tx=Math.max(me.r,Math.min(W-me.r,tx));ty=Math.max(me.r,Math.min(W-me.r,ty));const dd=Math.hypot(tx-me.x,ty-me.y);if(dd<bd){bd=dd;best=[tx,ty];}}
+      me.hideAt=best;
       if(!best)mv=[(H?mt:to)+Math.PI,1];else if(bd>6)mv=[Math.atan2(best[1]-me.y,best[0]-me.x),1];break;}
   }
   if(me.slow>0)me.slow--;
@@ -786,6 +791,9 @@ function draw(){
     if(!b.sees&&G.t>0){c.setLineDash([6,6]);c.strokeStyle=b.color;c.lineWidth=3;c.beginPath();c.arc(b.memo.x,b.memo.y,16,0,7);c.stroke();c.setLineDash([]);c.fillStyle=b.color;c.font='800 20px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('?',b.memo.x,b.memo.y);c.textBaseline='alphabetic';}
   }
   if(!G.over)for(const b of G.bots){
+    if(b.act==='hide'&&b.hideAt){const[hx,hy]=b.hideAt;c.save();c.strokeStyle=b.color;c.lineWidth=3;c.setLineDash([6,8]);c.globalAlpha=.75;
+      if(Math.hypot(hx-b.x,hy-b.y)>b.r+20){c.beginPath();c.moveTo(b.x,b.y);c.lineTo(hx,hy);c.stroke();}
+      c.beginPath();c.arc(hx,hy,b.r+10,0,7);c.stroke();c.globalAlpha=.22;c.fillStyle=b.color;c.fill();c.restore();}
     const rs=rulesOf(b.def),f=G.bots[1-b.side],fd=Math.hypot(f.x-b.x,f.y-b.y);
     if(rs.some(([k])=>k==='mid')){const on=fd>=NEAR*SC&&fd<MID*SC;c.globalAlpha=on?.8:.4;c.setLineDash([4,10]);c.strokeStyle=b.color;c.lineWidth=3;c.beginPath();c.arc(b.x,b.y,MID*SC,0,7);c.stroke();c.setLineDash([]);c.globalAlpha=1;}
     if(!rs.some(([k])=>k==='near'||k==='far'||k==='mid'))continue;
