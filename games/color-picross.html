@@ -90,7 +90,7 @@ canvas{display:block}
     </div>
     <label class="chk" style="margin-top:-4px"><input type="checkbox" id="lockAR" checked>絵の縦横比に合わせる（片方を変えるともう片方も自動で調整）</label>
     <label class="lbl" for="kR">色数（背景を除く）：<b id="kO">5</b></label>
-    <input type="range" id="kR" min="1" max="9" value="5">
+    <input type="range" id="kR" min="1" max="12" value="5">
     <span class="lbl">似た色をまとめる（グラデーションの多い絵は「つよく」がおすすめ）</span>
     <div class="seg" role="radiogroup" aria-label="似た色をまとめる"><button data-mg="0" aria-pressed="false">しない</button><button data-mg="1" aria-pressed="true">ふつう</button><button data-mg="2" aria-pressed="false">つよく</button></div>
     <span class="lbl">塗らないマスの色</span>
@@ -311,6 +311,7 @@ function gridLines(x,ox,oy,w,h,s,every,th){th=th||TH(PAPER);
 }
 
 /* ---------- make: image ---------- */
+let pxOff=false,kUser=false; // ドット絵モードを自分で外した／色数を自分で動かした（そのときは自動で変えない）
 let img=null,imgData=null,crop=null,det=null,nx=2,ny=2,K=5,pxMode=false,built=null,bgMode='auto',mergeLv=1,subj=null,manual=null,lockAR=true;
 const pasteBox=$('pasteBox');
 $('file').onchange=()=>{const f=$('file').files[0];if(f)loadBlob(f);$('file').value=''};
@@ -332,9 +333,9 @@ function loadBlob(f){
   im.src=url;
 }
 function onImage(){
-  crop=autoCrop();subj=subjBox(crop);det=detectIn(subj);manual=null;
+  crop=autoCrop();subj=subjBox(crop);det=detectIn(subj);manual=null;pxOff=false;kUser=false;
   pxMode=!!det&&fitPanels();if(!pxMode)aspectPanels(2);
-  K=estimateK();$('kR').value=K;
+  autoK();
   $('cropCard').hidden=$('setCard').hidden=false;
   $('loadMsg').textContent=`${imgData.width}×${imgData.height}px の画像を読み込みました。`;
   $('pname').value='';syncSet();drawCrop();rebuild();
@@ -389,16 +390,23 @@ function dots(){
   const j0=Math.ceil((subj.y-det.y0)/det.py-.5),j1=Math.floor((subj.y+subj.h-det.y0)/det.py-.5);
   return{i0,j0,cw:Math.max(1,i1-i0+1),ch:Math.max(1,j1-j0+1)};
 }
-function fitPanels(){const d=dots();if(d.cw>96||d.ch>96)return false;nx=Math.max(1,Math.ceil(d.cw/T));ny=Math.max(1,Math.ceil(d.ch/T));return true}
+const MAXD=144,MAXP=12; // ドット絵モードで読めるドット数の上限（12枚×12マス）
+function fitPanels(){const d=dots();if(d.cw>MAXD||d.ch>MAXD)return false;nx=Math.max(1,Math.ceil(d.cw/T));ny=Math.max(1,Math.ceil(d.ch/T));return true}
 function waste(a,b){const Gw=a*T,Gh=b*T,sc=Math.max(subj.w/Gw,subj.h/Gh);return Gw*Gh-Math.min(Gw,subj.w/sc)*Math.min(Gh,subj.h/sc)}
 function aspectPanels(base,fixed){
   // fixed: 'x' なら横を固定して縦を合わせる、'y' なら縦を固定
-  const a=subj.h/subj.w,cl=v=>Math.max(1,Math.min(8,v));
+  const a=subj.h/subj.w,cl=v=>Math.max(1,Math.min(MAXP,v));
   if(!fixed)fixed=a>=1?'x':'y';
   if(fixed==='x'){if(base)nx=base;const c=[Math.floor(nx*a),Math.ceil(nx*a)].map(cl);ny=waste(nx,c[0])<=waste(nx,c[1])?c[0]:c[1]}
   else{if(base)ny=base;const c=[Math.floor(ny/a),Math.ceil(ny/a)].map(cl);nx=waste(c[0],ny)<=waste(c[1],ny)?c[0]:c[1]}
 }
-function estimateK(){const g=sampleGrid(),cent=[];for(const c of g.cols){if(!cent.some(q=>(q[0]-c[0])**2+(q[1]-c[1])**2+(q[2]-c[2])**2<1600))cent.push(c);if(cent.length>12)break}return Math.max(2,Math.min(7,cent.length-1))}
+function estimateK(){
+  const g=sampleGrid(),cl=[];let n=0;
+  g.cols.forEach((c,i)=>{if(g.isB&&g.isB[i])return;n++;const L=lab(c);const q=cl.find(o=>dE(o.L,L)<14);if(q)q.n++;else cl.push({L,n:1})});
+  const k=cl.filter(o=>o.n>=Math.max(2,n*.004)).length-(g.isB&&g.isB.some(v=>v)?0:1);
+  return Math.max(1,Math.min(12,k));
+}
+function autoK(){if(kUser||!img)return;K=estimateK();$('kR').value=K}
 
 /* ---------- make: crop UI ---------- */
 const cc=$('cc');let csc=1,cdrag=null;const CP=22; // 枠のつまみが画像の端でも欠けないよう、まわりに余白をとる
@@ -452,10 +460,10 @@ cc.addEventListener('pointermove',e=>{
 const endCrop=()=>{if(!cdrag)return;cdrag=null;hov='';cropChanged()};
 cc.addEventListener('pointerup',endCrop);cc.addEventListener('pointercancel',endCrop);
 function cropChanged(){
-  const had=!!det,was=pxMode;subj=subjBox(crop);det=detectIn(subj);
-  pxMode=!!det&&(was||!had)&&fitPanels();
+  const was=pxMode;subj=subjBox(crop);det=detectIn(subj);
+  pxMode=!!det&&!pxOff&&fitPanels();
   if(!pxMode){if(was&&manual){nx=manual.nx;ny=manual.ny}if(lockAR)aspectPanels(0,'x')}
-  syncSet();drawCrop();rebuild();
+  autoK();syncSet();drawCrop();rebuild();
 }
 $('autoCrop').onclick=()=>{if(!img)return;crop=autoCrop();cropChanged()};
 $('fullCrop').onclick=()=>{if(!img)return;crop={x:0,y:0,w:img.width,h:img.height};cropChanged()};
@@ -463,12 +471,12 @@ $('fullCrop').onclick=()=>{if(!img)return;crop={x:0,y:0,w:img.width,h:img.height
 /* ---------- make: settings ---------- */
 function syncSet(){
   $('nxO').textContent=nx;$('nyO').textContent=ny;$('kO').textContent=$('kR').value;
-  const usable=!!det&&(()=>{const d=dots();return d.cw<=96&&d.ch<=96})();$('pxRow').hidden=!usable;$('pxMode').checked=pxMode;$('lockAR').checked=lockAR;$('lockAR').disabled=pxMode;
+  const usable=!!det&&(()=>{const d=dots();return d.cw<=MAXD&&d.ch<=MAXD})();$('pxRow').hidden=!usable;$('pxMode').checked=pxMode;$('lockAR').checked=lockAR;$('lockAR').disabled=pxMode;
   if(det)$('pxInfo').textContent=det.native?'ドット絵としてそのまま読む（1px＝1マス）':`ドット絵としてそのまま読む（1ドット ≒ ${det.px.toFixed(1)}px を検出）`;
 }
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
   const[a,d]=[b.dataset.s[0],+b.dataset.s.slice(1)];
-  if(a==='x')nx=Math.max(1,Math.min(8,nx+d));else ny=Math.max(1,Math.min(8,ny+d));
+  if(a==='x')nx=Math.max(1,Math.min(MAXP,nx+d));else ny=Math.max(1,Math.min(MAXP,ny+d));
   let note='';if(pxMode){const q=dots();if(q.cw>nx*T||q.ch>ny*T){pxMode=false;note='ドット数より小さくしたので、縮小して合わせるモードにしました。'}}
   if(!pxMode&&lockAR)aspectPanels(0,a);
   if(!pxMode)manual={nx,ny};
@@ -476,12 +484,13 @@ document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
 });
 document.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{bgMode=b.dataset.bg;document.querySelectorAll('[data-bg]').forEach(q=>q.setAttribute('aria-pressed',q===b));rebuild()});
 document.querySelectorAll('[data-mg]').forEach(b=>b.onclick=()=>{mergeLv=+b.dataset.mg;document.querySelectorAll('[data-mg]').forEach(q=>q.setAttribute('aria-pressed',q===b));rebuild()});
-$('kR').oninput=()=>{K=+$('kR').value;syncSet();rebuild()};
+$('kR').oninput=()=>{K=+$('kR').value;kUser=true;syncSet();rebuild()};
 $('pxMode').onchange=()=>{
   let note='';
-  if($('pxMode').checked&&det){manual={nx,ny};pxMode=fitPanels();if(!pxMode)note='ドットの数が多すぎる（96を超える）ため、ドット絵モードは使えません。'}
+  pxOff=!$('pxMode').checked;
+  if($('pxMode').checked&&det){manual={nx,ny};pxMode=fitPanels();if(!pxMode)note='ドットの数が多すぎる（144を超える）ため、ドット絵モードは使えません。'}
   else{pxMode=false;if(manual){nx=manual.nx;ny=manual.ny}else aspectPanels(2)}
-  syncSet();drawCrop();rebuild(note);
+  autoK();syncSet();drawCrop();rebuild(note);
 };
 $('lockAR').onchange=()=>{lockAR=$('lockAR').checked;if(lockAR&&!pxMode){aspectPanels(0,'x');manual={nx,ny}}syncSet();rebuild()};
 function sampleGrid(){
@@ -490,11 +499,14 @@ function sampleGrid(){
     const d=dots();cw=Math.min(d.cw,Gw);ch=Math.min(d.ch,Gh);const off=det.px>=4?det.px*.18:0,offy=det.py>=4?det.py*.18:0;
     for(let r=0;r<ch;r++)for(let c=0;c<cw;c++){const cx=det.x0+(d.i0+c+.5)*det.px,cy=det.y0+(d.j0+r+.5)*det.py;
       if(!off&&!offy){cols.push(pxAt(cx,cy));continue}
-      const s=[0,0,0];for(const[ax,ay]of[[0,0],[-off,-offy],[off,-offy],[-off,offy],[off,offy]]){const p=pxAt(cx+ax,cy+ay);s[0]+=p[0];s[1]+=p[1];s[2]+=p[2]}cols.push(s.map(v=>v/5))}
+      const ps=[[0,0],[-off,-offy],[off,-offy],[-off,offy],[off,offy]].map(([ax,ay])=>pxAt(cx+ax,cy+ay));let bi=0,bd=1e18;
+      ps.forEach((a,i)=>{let d=0;for(const b of ps)d+=Math.sqrt((a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2);if(d<bd){bd=d;bi=i}});cols.push(ps[bi].slice())}
   }else{
     const sc=Math.max(subj.w/Gw,subj.h/Gh);cw=Math.max(1,Math.min(Gw,Math.round(subj.w/sc)));ch=Math.max(1,Math.min(Gh,Math.round(subj.h/sc)));
     const sx=subj.w/cw,sy=subj.h/ch,n=Math.max(1,Math.min(5,Math.ceil(Math.max(sx,sy))));
-    for(let r=0;r<ch;r++)for(let c=0;c<cw;c++){const s=[0,0,0];for(let a=0;a<n;a++)for(let b=0;b<n;b++){const p=pxAt(subj.x+(c+(a+.5)/n)*sx,subj.y+(r+(b+.5)/n)*sy);s[0]+=p[0];s[1]+=p[1];s[2]+=p[2]}cols.push(s.map(v=>v/(n*n)))}
+    // マスの中の何点かを見て、ほかの点にいちばん近い点（代表点）の色を使う。平均すると輪郭の黒と肌色が混ざって茶色に濁るため
+    const med=ps=>{let bi=0,bd=1e18;for(let i=0;i<ps.length;i++){let d=0;for(let j=0;j<ps.length;j++){const a=ps[i],b=ps[j];d+=Math.sqrt((a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2)}if(d<bd){bd=d;bi=i}}return ps[bi]};
+    for(let r=0;r<ch;r++)for(let c=0;c<cw;c++){const ps=[];for(let a=0;a<n;a++)for(let b=0;b<n;b++)ps.push(pxAt(subj.x+(c+(a+.5)/n)*sx,subj.y+(r+(b+.5)/n)*sy));cols.push(med(ps).slice())}
   }
   let isB=null;
   if(subj&&subj.bgs&&subj.bgs.length){const bs=subj.bgs.concat([[0,1,2].map(k=>subj.bgs.reduce((a,c)=>a+c[k],0)/subj.bgs.length)]);
