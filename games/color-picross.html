@@ -714,9 +714,15 @@ let seT=0;function se(name){const t=performance.now();if(t-seT<70||!window.Sound
 function applyPlay(i,d){
   d=d||pdrag;if(i<0||G.done||!d)return;const p=G.p,cur0=G.fill[i];
   if(p.given[i])return;
-  if(d.erase){if(cur0)setCell(i,0);return}
-  if(cur0)return;
-  setCell(i,d.tool);se(d.tool===255?'peke':'count');if(d.tool!==255)autoX(i);
+  if(!d.erase&&cur0)return;
+  if(d.erase&&!cur0)return;
+  // 列（行）がヒントどおりにそろって薄くなる瞬間は、ピッの代わりにピコン♪（パネルクリアのときはクリア音にまかせる）
+  const r=(i/p.w)|0,c=i%p.w,was=[lineDone(true,r),lineDone(false,c)];
+  setCell(i,d.erase?0:d.tool);
+  const line=(!was[0]&&lineDone(true,r))||(!was[1]&&lineDone(false,c));
+  if(line){if(!isDone(G)&&window.Sound){seT=performance.now();Sound.play('pinpon')}}else if(!d.erase)se(d.tool===255?'peke':'count');
+  if(d.erase)return;
+  if(d.tool!==255)autoX(i);
   checkDone(d);
 }
 function checkDone(d){
