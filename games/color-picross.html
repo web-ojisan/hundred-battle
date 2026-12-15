@@ -90,6 +90,8 @@ canvas{display:block}
     <label class="chk" style="margin-top:-4px"><input type="checkbox" id="lockAR" checked>絵の縦横比に合わせる（片方を変えるともう片方も自動で調整）</label>
     <label class="lbl" for="kR">色数（背景を除く）：<b id="kO">5</b></label>
     <input type="range" id="kR" min="1" max="9" value="5">
+    <span class="lbl">似た色をまとめる（グラデーションの多い絵は「つよく」がおすすめ）</span>
+    <div class="seg" role="radiogroup" aria-label="似た色をまとめる"><button data-mg="0" aria-pressed="false">しない</button><button data-mg="1" aria-pressed="true">ふつう</button><button data-mg="2" aria-pressed="false">つよく</button></div>
     <span class="lbl">塗らないマスの色</span>
     <div class="seg" role="radiogroup" aria-label="塗らないマスの色"><button data-bg="auto" aria-pressed="true">自動</button><button data-bg="white" aria-pressed="false">白</button><button data-bg="black" aria-pressed="false">黒</button></div>
     <label class="chk" id="pxRow" hidden><input type="checkbox" id="pxMode"><span id="pxInfo">ドット絵としてそのまま読む</span></label>
@@ -301,7 +303,7 @@ function gridLines(x,ox,oy,w,h,s,every,th){th=th||TH(PAPER);
 }
 
 /* ---------- make: image ---------- */
-let img=null,imgData=null,crop=null,det=null,nx=2,ny=2,K=5,pxMode=false,built=null,bgMode='auto',subj=null,manual=null,lockAR=true;
+let img=null,imgData=null,crop=null,det=null,nx=2,ny=2,K=5,pxMode=false,built=null,bgMode='auto',mergeLv=1,subj=null,manual=null,lockAR=true;
 const pasteBox=$('pasteBox');
 $('file').onchange=()=>{const f=$('file').files[0];if(f)loadBlob(f);$('file').value=''};
 document.addEventListener('paste',e=>{
@@ -449,6 +451,7 @@ document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
   syncSet();drawCrop();rebuild(note);
 });
 document.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{bgMode=b.dataset.bg;document.querySelectorAll('[data-bg]').forEach(q=>q.setAttribute('aria-pressed',q===b));rebuild()});
+document.querySelectorAll('[data-mg]').forEach(b=>b.onclick=()=>{mergeLv=+b.dataset.mg;document.querySelectorAll('[data-mg]').forEach(q=>q.setAttribute('aria-pressed',q===b));rebuild()});
 $('kR').oninput=()=>{K=+$('kR').value;syncSet();rebuild()};
 $('pxMode').onchange=()=>{
   let note='';
@@ -487,19 +490,43 @@ function kmeans(pts,k){
   }
   const used=new Set(as);return cent.filter((_,j)=>used.has(j));
 }
+// 見た目の色の差（CIE Lab の距離）
+function lab(c){const f=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4},[r,g,b]=c.map(f);
+  let X=(r*.4124+g*.3576+b*.1805)/.95047,Y=r*.2126+g*.7152+b*.0722,Z=(r*.0193+g*.1192+b*.9505)/1.08883;
+  const h=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;X=h(X);Y=h(Y);Z=h(Z);return[116*Y-16,500*(X-Y),200*(Y-Z)]}
+const dE=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+// k-means のあと、見分けにくい近い色どうしを1色にまとめる（グラデーションの多い絵で、ほぼ同じ色が何色も出ないように）
+function quant(pts,k,keep){
+  const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2,near=(p,cs)=>{let b=0,bd=1e9;cs.forEach((c,j)=>{const d=d2(p,c);if(d<bd){bd=d;b=j}});return b};
+  const cent=kmeans(pts,k),idx0=pts.map(p=>near(p,cent));if(!mergeLv||cent.length<2)return{cent,idx:idx0};
+  // まとめた色は元のクラスタごと引き継ぐ（近い色で選び直すと、ふちの色が別の色に化けるため）
+  const cnt=new Array(cent.length).fill(0);idx0.forEach(j=>cnt[j]++);
+  let cs=cent.map((c,j)=>({c,n:cnt[j],L:lab(c),ids:[j]})).filter(o=>o.n);
+  const join=(a,b)=>{const n=a.n+b.n,c=[0,1,2].map(t=>(a.c[t]*a.n+b.c[t]*b.n)/n);return{c,n,L:lab(c),ids:a.ids.concat(b.ids)}};
+  const thr=[0,16,28][mergeLv];
+  for(;;){let bi=-1,bj=-1,bd=thr;
+    for(let i=0;i<cs.length;i++)for(let j=i+1;j<cs.length;j++){const d=dE(cs[i].L,cs[j].L);if(d<bd){bd=d;bi=i;bj=j}}
+    if(bi<0||cs.length<=keep)break;cs[bi]=join(cs[bi],cs[bj]);cs.splice(bj,1)}
+  // ふちのにじみ（アンチエイリアス）のような、ごく少ない色はいちばん近い色に吸収する（色は大きい方のまま）
+  const minN=pts.length*[0,.012,.03][mergeLv];
+  for(;;){let si=-1;cs.forEach((o,i)=>{if(o.n<minN&&(si<0||o.n<cs[si].n))si=i});if(si<0||cs.length<=keep)break;
+    const o=cs.splice(si,1)[0];let bj=0;cs.forEach((q,j)=>{if(dE(q.L,o.L)<dE(cs[bj].L,o.L))bj=j});cs[bj].n+=o.n;cs[bj].ids=cs[bj].ids.concat(o.ids)}
+  const map=new Map();cs.forEach((o,n)=>o.ids.forEach(j=>map.set(j,n)));
+  return{cent:cs.map(o=>o.c),idx:idx0.map(j=>map.get(j))};
+}
 function buildGrid(){
   const g=sampleGrid(),d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2,ox=(g.Gw-g.cw)>>1,oy=(g.Gh-g.ch)>>1,cells=new Uint8Array(g.Gw*g.Gh);
   const put=(i,v)=>{cells[(oy+((i/g.cw)|0))*g.Gw+ox+i%g.cw]=v};
   if(g.isB&&g.isB.some(v=>v)&&g.isB.some(v=>!v)){
     // 背景色（市松模様の2色なども）に近いマスは必ず「塗らないマス」にして、残りだけで色を分ける
     const fg=[],fi=[];g.cols.forEach((c,i)=>{if(!g.isB[i]){fg.push(c);fi.push(i)}});
-    const cent=kmeans(fg,K),cnt=new Array(cent.length).fill(0),id=fg.map(p=>{let b=0,bd=1e9;cent.forEach((c,j)=>{const d=d2(p,c);if(d<bd){bd=d;b=j}});cnt[b]++;return b});
+    const q=quant(fg,K,1),cent=q.cent,id=q.idx,cnt=new Array(cent.length).fill(0);id.forEach(j=>cnt[j]++);
     const ord=cent.map((_,j)=>j).filter(j=>cnt[j]).sort((a,b)=>cnt[b]-cnt[a]),map=new Map(ord.map((j,n)=>[j,n+1]));
     id.forEach((j,k)=>put(fi[k],map.get(j)));
     const bgm=[0,1,2].map(k=>subj.bgs.reduce((a,c)=>a+c[k],0)/subj.bgs.length);
     var pal=[bgm.map(Math.round),...ord.map(j=>cent[j].map(Math.round))];
   }else{
-    const cent=kmeans(g.cols,K+1),idx=g.cols.map(p=>{let b=0,bd=1e9;cent.forEach((c,j)=>{const d=d2(p,c);if(d<bd){bd=d;b=j}});return b});
+    const q=quant(g.cols,K+1,2),cent=q.cent,idx=q.idx;
     const cnt=new Array(cent.length).fill(0),edge=new Array(cent.length).fill(0);
     idx.forEach((j,i)=>{cnt[j]++;const r=(i/g.cw)|0,c=i%g.cw;if(r===0||c===0||r===g.ch-1||c===g.cw-1)edge[j]++});
     const bg=edge.indexOf(Math.max(...edge)),order=[bg,...cent.map((_,j)=>j).filter(j=>j!==bg&&cnt[j]).sort((a,b)=>cnt[b]-cnt[a])],map=new Map(order.map((j,n)=>[j,n]));
@@ -651,9 +678,11 @@ function layoutPlay(){
   // ヒントのチップはマスの約6割の大きさにして、盤面に幅を回す
   const avail=$('pwrap').clientWidth||340,top=$('pwrap').getBoundingClientRect().top+scrollY,availH=Math.max(220,innerHeight-Math.min(top,170)-(($('ctlBar').offsetHeight||110)+24));
   // 盤面横のヒントはチップをやめて色付きの数字だけにし、詰めて並べる（大きく読みたいときは上の帯）
-  const fz=v=>Math.max(11,Math.round(v*.5)),gap=f=>Math.max(5,Math.round(f*.5)),rowW=f=>{mctx.font=`700 ${f}px "M PLUS 1p",sans-serif`;return Math.max(f,...G.cl.rows.map(rs=>rs.reduce((a,r)=>a+mctx.measureText(String(r.l)).width+gap(f),0)))};
-  let s=52;while(s>16&&(rowW(fz(s))+p.w*s+10>avail||mc*(fz(s)+3)+p.h*s+10>availH))s--;
-  const f=fz(s);L={s,f,g:gap(f),ox:Math.ceil(rowW(f))+6,oy:mc*(f+3)+6};$('pc').dataset.geo=[s,L.ox,L.oy].join(',');drawPlay();
+  // ヒントは色の四角（チップ）に白抜きの数字。近い色でもチップの面で見分けやすい
+  const fz=v=>Math.max(11,Math.round(v*.5)),cw=f=>Math.round(f*1.25),gap=()=>2,tw=(f,t)=>{mctx.font=`700 ${f}px "M PLUS 1p",sans-serif`;return Math.max(cw(f),Math.ceil(mctx.measureText(t).width)+6)},
+    rowW=f=>Math.max(cw(f),...G.cl.rows.map(rs=>rs.reduce((a,r)=>a+tw(f,String(r.l))+gap(),0))),colH=f=>mc*(cw(f)+gap());
+  let s=52;while(s>16&&(rowW(fz(s))+p.w*s+10>avail||colH(fz(s))+p.h*s+10>availH))s--;
+  const f=fz(s);L={s,f,g:gap(),cw:cw(f),tw:t=>tw(f,t),ox:Math.ceil(rowW(f))+6,oy:colH(f)+6};$('pc').dataset.geo=[s,L.ox,L.oy].join(',');drawPlay();
 }
 function lineDone(isRow,k){
   // 答えではなく、プレイヤーの塗った並びがヒントと一致したら薄くする
@@ -665,14 +694,16 @@ function drawPlay(){
   x.clearRect(0,0,W,H);x.textAlign='center';x.textBaseline='middle';const f=L.f;x.font=`700 ${f}px "M PLUS 1p",sans-serif`;x.lineJoin='round';
   const sel=G.sel>=0?G.sel:-1,hr=sel>=0?(sel/p.w)|0:-1,hc=sel>=0?sel%p.w:-1;
   if(hr>=0){x.fillStyle='rgba(42,91,215,.16)';x.fillRect(0,oy+hr*s,ox,s);x.fillRect(ox+hc*s,0,s,oy)}
-  // 色付きの数字。どんな背景でも読めるよう、明るい色は濃い縁取り、暗い色は白い縁取り
-  const num=(t,X,Y,c,dim)=>{x.globalAlpha=dim?.3:1;x.lineWidth=3;x.strokeStyle=lum(c)>150?'rgba(27,27,31,.85)':'rgba(255,255,255,.95)';x.strokeText(t,X,Y);x.fillStyle=hex(c);x.fillText(t,X,Y);x.globalAlpha=1};
-  G.cl.rows.forEach((rs,r)=>{const d=lineDone(true,r),Y=oy+r*s+s/2+1;let X=ox-5;
-    if(!rs.length){x.fillStyle='#8d8a80';x.fillText('0',X-f*.3,Y);return}
-    for(let k=rs.length-1;k>=0;k--){const t=String(rs[k].l),w=x.measureText(t).width;num(t,X-w/2,Y,pal[rs[k].c],d);X-=w+L.g}});
-  G.cl.cols.forEach((cs,c)=>{const d=lineDone(false,c),X=ox+c*s+s/2;let Y=oy-5-f/2;
-    if(!cs.length){x.fillStyle='#8d8a80';x.fillText('0',X,Y);return}
-    for(let k=cs.length-1;k>=0;k--){num(String(cs[k].l),X,Y+1,pal[cs[k].c],d);Y-=f+3}});
+  // 色のチップに白抜き（明るい色は黒）の数字。チップの大きさは行・列で共通
+  const ch=L.cw,rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()};
+  const chip=(t,cx,cy,w,c,dim)=>{x.globalAlpha=dim?.28:1;rr(cx-w/2,cy-ch/2,w,ch,Math.min(6,ch*.22));x.fillStyle=hex(c);x.fill();x.lineWidth=1;x.strokeStyle='rgba(0,0,0,.28)';x.stroke();
+    x.fillStyle=lum(c)>165?'#1b1b1f':'#fff';x.fillText(t,cx,cy+1);x.globalAlpha=1};
+  G.cl.rows.forEach((rs,r)=>{const d=lineDone(true,r),Y=oy+r*s+s/2;let X=ox-4;
+    if(!rs.length){x.fillStyle='#8d8a80';x.fillText('0',X-ch/2,Y+1);return}
+    for(let k=rs.length-1;k>=0;k--){const t=String(rs[k].l),w=L.tw(t);chip(t,X-w/2,Y,w,pal[rs[k].c],d);X-=w+L.g}});
+  G.cl.cols.forEach((cs,c)=>{const d=lineDone(false,c),X=ox+c*s+s/2;let Y=oy-4-ch/2;
+    if(!cs.length){x.fillStyle='#8d8a80';x.fillText('0',X,Y+1);return}
+    for(let k=cs.length-1;k>=0;k--){const t=String(cs[k].l);chip(t,X,Y,Math.min(s-2,L.tw(t)),pal[cs[k].c],d);Y-=ch+L.g}});
   const th=TH(cur.P.bg);x.fillStyle=cur.P.bg;x.fillRect(ox,oy,p.w*s,p.h*s);
   if(hr>=0){x.fillStyle=isDark(cur.P.bg)?'rgba(126,162,255,.18)':'rgba(42,91,215,.10)';x.fillRect(ox,oy+hr*s,p.w*s,s);x.fillRect(ox+hc*s,oy,s,p.h*s)}
   for(let i=0;i<G.fill.length;i++){const v=G.fill[i],X=ox+(i%p.w)*s,Y=oy+((i/p.w)|0)*s;
