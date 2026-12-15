@@ -77,7 +77,7 @@ canvas{display:block}
   <div class="card" id="cropCard" hidden>
     <div class="row between"><h2>2. 使う範囲を囲む</h2>
       <div class="row"><button id="autoCrop">余白を詰める</button><button id="fullCrop">全体</button></div></div>
-    <p class="small">四隅や辺をドラッグして調整。枠の中をドラッグで移動、枠の外をなぞると囲み直し。枠の中の背景は自動で除いて、絵の部分（水色の点線）だけを使います。</p>
+    <p class="small">赤い角や白い丸をドラッグして大きさを調整。枠の中をドラッグで移動、枠の外をなぞると囲み直し。枠の中の背景は自動で除いて、絵の部分（水色の点線）だけを使います。</p>
     <div id="cropWrap"><canvas id="cc"></canvas></div>
   </div>
 
@@ -372,10 +372,10 @@ function aspectPanels(base,fixed){
 function estimateK(){const g=sampleGrid(),cent=[];for(const c of g.cols){if(!cent.some(q=>(q[0]-c[0])**2+(q[1]-c[1])**2+(q[2]-c[2])**2<1600))cent.push(c);if(cent.length>12)break}return Math.max(2,Math.min(7,cent.length-1))}
 
 /* ---------- make: crop UI ---------- */
-const cc=$('cc');let csc=1,cdrag=null;
+const cc=$('cc');let csc=1,cdrag=null;const CP=22; // 枠のつまみが画像の端でも欠けないよう、まわりに余白をとる
 function drawCrop(){
   if(!img)return;const avail=$('cropWrap').clientWidth||340,maxH=Math.max(260,innerHeight*.5);
-  csc=Math.min(avail/img.width,maxH/img.height,8);const W=img.width*csc,H=img.height*csc,x=setupCanvas(cc,W,H);
+  csc=Math.min((avail-2*CP)/img.width,maxH/img.height,8);const W=img.width*csc,H=img.height*csc,x=setupCanvas(cc,W+2*CP,H+2*CP);x.translate(CP,CP);
   x.imageSmoothingEnabled=csc<1;x.drawImage(img,0,0,W,H);
   const r={x:crop.x*csc,y:crop.y*csc,w:crop.w*csc,h:crop.h*csc};
   x.fillStyle='rgba(20,20,25,.55)';x.fillRect(0,0,W,r.y);x.fillRect(0,r.y+r.h,W,H-r.y-r.h);x.fillRect(0,r.y,r.x,r.h);x.fillRect(r.x+r.w,r.y,W-r.x-r.w,r.h);
@@ -383,20 +383,36 @@ function drawCrop(){
     for(let gx=det.x0+Math.ceil((crop.x-det.x0)/det.px)*det.px;gx<=crop.x+crop.w;gx+=det.px){x.moveTo(gx*csc,r.y);x.lineTo(gx*csc,r.y+r.h)}
     for(let gy=det.y0+Math.ceil((crop.y-det.y0)/det.py)*det.py;gy<=crop.y+crop.h;gy+=det.py){x.moveTo(r.x,gy*csc);x.lineTo(r.x+r.w,gy*csc)}x.stroke()}
   if(subj&&(subj.x!==crop.x||subj.y!==crop.y||subj.w!==crop.w||subj.h!==crop.h)){x.lineWidth=1.5;x.setLineDash([4,3]);x.strokeStyle='#4fd1ff';x.strokeRect(subj.x*csc,subj.y*csc,subj.w*csc,subj.h*csc);x.setLineDash([])}
-  x.lineWidth=2;x.strokeStyle='#fff';x.strokeRect(r.x,r.y,r.w,r.h);x.setLineDash([6,4]);x.strokeStyle='#e2412b';x.strokeRect(r.x,r.y,r.w,r.h);x.setLineDash([]);
-  for(const[hx,hy]of[[r.x,r.y],[r.x+r.w,r.y],[r.x,r.y+r.h],[r.x+r.w,r.y+r.h]]){x.fillStyle='#fff';x.fillRect(hx-7,hy-7,14,14);x.strokeStyle='#e2412b';x.lineWidth=2;x.strokeRect(hx-7,hy-7,14,14)}
+  // 囲みの枠：点線をやめて太い実線（黒の縁＋白）。四隅はL字、各辺のまん中は丸いつまみで「ここをつかむ」とわかるように
+  x.lineWidth=4;x.strokeStyle='rgba(0,0,0,.55)';x.strokeRect(r.x,r.y,r.w,r.h);x.lineWidth=2;x.strokeStyle='#fff';x.strokeRect(r.x,r.y,r.w,r.h);
+  const act=cdrag?cdrag.mode:hov,arm=Math.max(12,Math.min(32,r.w/3,r.h/3));
+  const corner=(hx,hy,sx,sy,on)=>{x.lineCap='round';x.lineJoin='round';x.beginPath();x.moveTo(hx+sx*arm,hy);x.lineTo(hx,hy);x.lineTo(hx,hy+sy*arm);
+    x.lineWidth=11;x.strokeStyle='rgba(0,0,0,.55)';x.stroke();x.lineWidth=7;x.strokeStyle=on?'#ffd34d':'#e2412b';x.stroke()};
+  corner(r.x,r.y,1,1,act==='lt');corner(r.x+r.w,r.y,-1,1,act==='rt');corner(r.x,r.y+r.h,1,-1,act==='lb');corner(r.x+r.w,r.y+r.h,-1,-1,act==='rb');
+  const knob=(hx,hy,on)=>{x.beginPath();x.arc(hx,hy,8,0,7);x.fillStyle=on?'#ffd34d':'#fff';x.fill();x.lineWidth=3;x.strokeStyle='#e2412b';x.stroke()};
+  if(r.w>60){knob(r.x+r.w/2,r.y,act==='t');knob(r.x+r.w/2,r.y+r.h,act==='b')}
+  if(r.h>60){knob(r.x,r.y+r.h/2,act==='l');knob(r.x+r.w,r.y+r.h/2,act==='r')}
+  if(act==='m'){x.fillStyle='rgba(255,211,77,.12)';x.fillRect(r.x,r.y,r.w,r.h)}
 }
-function ipt(e){const b=cc.getBoundingClientRect();return{x:(e.clientX-b.left)/csc,y:(e.clientY-b.top)/csc}}
-cc.addEventListener('pointerdown',e=>{
-  if(!img)return;e.preventDefault();cc.setPointerCapture(e.pointerId);
-  const p=ipt(e),r=crop,hs=22/csc,near=(a,b)=>Math.abs(a-b)<hs;
+let hov='';
+function hitMode(p){
+  // 指でもつかみやすいよう、判定は見た目より広め（画面上で約28px）
+  const r=crop,hs=28/csc,near=(a,b)=>Math.abs(a-b)<hs;
   const inX=p.x>r.x-hs&&p.x<r.x+r.w+hs,inY=p.y>r.y-hs&&p.y<r.y+r.h+hs;let mode='';
   if(inX&&inY){if(near(p.x,r.x))mode+='l';else if(near(p.x,r.x+r.w))mode+='r';if(near(p.y,r.y))mode+='t';else if(near(p.y,r.y+r.h))mode+='b';
     if(!mode&&p.x>r.x&&p.x<r.x+r.w&&p.y>r.y&&p.y<r.y+r.h)mode='m'}
-  cdrag={mode:mode||'n',sx:p.x,sy:p.y,r0:{...crop}};
+  return mode;
+}
+const CUR={l:'ew-resize',r:'ew-resize',t:'ns-resize',b:'ns-resize',lt:'nwse-resize',rb:'nwse-resize',rt:'nesw-resize',lb:'nesw-resize',m:'move'};
+function ipt(e){const b=cc.getBoundingClientRect();return{x:(e.clientX-b.left-CP)/csc,y:(e.clientY-b.top-CP)/csc}}
+cc.addEventListener('pointerdown',e=>{
+  if(!img)return;e.preventDefault();cc.setPointerCapture(e.pointerId);
+  const p=ipt(e),mode=hitMode(p);
+  cdrag={mode:mode||'n',sx:p.x,sy:p.y,r0:{...crop}};drawCrop();
 });
 cc.addEventListener('pointermove',e=>{
-  if(!cdrag)return;const p=ipt(e),W=img.width,H=img.height,o=cdrag.r0,m=cdrag.mode,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  if(!cdrag){if(!img||e.pointerType==='touch')return;const m=hitMode(ipt(e));cc.style.cursor=CUR[m]||'crosshair';if(m!==hov){hov=m;drawCrop()}return}
+  const p=ipt(e),W=img.width,H=img.height,o=cdrag.r0,m=cdrag.mode,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
   let x0=o.x,y0=o.y,x1=o.x+o.w,y1=o.y+o.h;
   if(m==='m'){const dx=cl(p.x-cdrag.sx,-o.x,W-x1),dy=cl(p.y-cdrag.sy,-o.y,H-y1);x0+=dx;x1+=dx;y0+=dy;y1+=dy}
   else if(m==='n'){x0=cl(Math.min(cdrag.sx,p.x),0,W);x1=cl(Math.max(cdrag.sx,p.x),0,W);y0=cl(Math.min(cdrag.sy,p.y),0,H);y1=cl(Math.max(cdrag.sy,p.y),0,H)}
@@ -404,7 +420,7 @@ cc.addEventListener('pointermove',e=>{
   if(x1-x0<4||y1-y0<4)return;
   crop={x:Math.round(x0),y:Math.round(y0),w:Math.round(x1-x0),h:Math.round(y1-y0)};drawCrop();
 });
-const endCrop=()=>{if(!cdrag)return;cdrag=null;cropChanged()};
+const endCrop=()=>{if(!cdrag)return;cdrag=null;hov='';cropChanged()};
 cc.addEventListener('pointerup',endCrop);cc.addEventListener('pointercancel',endCrop);
 function cropChanged(){
   const had=!!det,was=pxMode;subj=subjBox(crop);det=detectIn(subj);
@@ -706,6 +722,7 @@ function applyPlay(i,d){
 function checkDone(d){
   if(G&&!G.done&&isDone(G)){
     if(d)d.stop=true;endGrp();G.done=true;L.hl=-1;G.sel=-1;saveProg();drawPPal();updUR();const k=G.k,all=cur.panels.every(q=>q.done);
+    if(window.Sound)setTimeout(()=>Sound.play(all?'boss-clear':'shakin'),120); // パネルクリア＝シャキーン、全部そろったら達成の和音
     $('pMsg').textContent=(all?'全パネル クリア！':`パネル ${k+1} クリア！`)+(G.m===0?' ★チェックなし':'');
     setTimeout(()=>{if(G&&G.k===k){reveal={k,t0:performance.now()};showOver();$('over').scrollIntoView({block:'start'})}},1200);
   }
