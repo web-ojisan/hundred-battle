@@ -182,6 +182,7 @@ canvas{display:block}
       <button id="backBtn">← 戻る</button>
       <span class="dot" id="pTitle" style="font-size:20px"></span>
       <button id="chkBtn" class="dot" style="padding:0 10px;font-size:15px">チェック</button>
+      <button id="bgBtn" aria-label="背景の色を切り替える" style="padding:0 10px;min-height:40px;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px"><span id="bgSw" style="width:20px;height:20px;border-radius:5px;border:1.5px solid #8d8a80"></span>背景</button>
       <button id="pReset" aria-label="このパネルをやり直す" style="padding:0 10px">↺</button>
       <button id="pzBtn" aria-label="いちじ停止" style="padding:0 10px;min-height:40px;font-size:18px">⏸</button>
     </div>
@@ -205,7 +206,8 @@ const pop=m=>{let n=0;while(m){m&=m-1;n++}return n};
 const bit=m=>31-Math.clz32(m);
 const T=12,PAPER='#fbfaf6',LIBKEY='cpk2-lib';
 const isDark=bg=>lum(unhex(bg))<128;
-const TH=bg=>isDark(bg)?{bold:'#77737f',thin:'#34343b',x:'#9a96a3',hid:'#26262c',num:'#6f6b78',frame:'#55525c'}:{bold:'#8d8a80',thin:'#d6d3ca',x:'#8d8a80',hid:'#ffffff',num:'#aaa498',frame:'#cfcabd'};
+const GRAY='#8c8a86',BGS=[null,GRAY,'#000000']; // 遊ぶ盤面の背景の切り替え：白（PAPER）→グレー→黒
+const TH=bg=>bg===GRAY?{bold:'#3b3a40',thin:'#75736f',x:'#2b2a30',hid:GRAY,num:'#4a4950',frame:'#5d5b60'}:isDark(bg)?{bold:'#77737f',thin:'#34343b',x:'#9a96a3',hid:'#26262c',num:'#6f6b78',frame:'#55525c'}:{bold:'#8d8a80',thin:'#d6d3ca',x:'#8d8a80',hid:'#ffffff',num:'#aaa498',frame:'#cfcabd'};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 
 /* ---------- puzzle model ---------- */
@@ -690,7 +692,7 @@ $('ov').addEventListener('click',e=>{
 function openPanel(k){
   G=cur.panels[k];document.body.classList.add('playing');$('over').hidden=true;$('panelV').hidden=false;$('pTitle').textContent=`パネル ${k+1}`;$('pMsg').textContent='';
   G.used=[...new Set(G.p.cells)].filter(v=>v).sort((a,b)=>a-b);if(!G.used.includes(ptool))ptool=G.used[0];
-  window.scrollTo(0,0);G.wrong=null;G.grp=null;if(G.sel===undefined)G.sel=-1;drawPPal();layoutPlay();
+  window.scrollTo(0,0);G.wrong=null;G.grp=null;if(G.sel===undefined)G.sel=-1;drawPPal();updBgBtn();layoutPlay();
 }
 function drawPPal(){
   const el=$('ppal');el.innerHTML='';
@@ -737,8 +739,8 @@ function drawPlay(){
   G.cl.cols.forEach((cs,c)=>{const d=lineDone(false,c),X=ox+c*s+s/2;let Y=oy-4-ch/2;
     if(!cs.length){x.fillStyle='#8d8a80';x.fillText('0',X,Y+1);return}
     for(let k=cs.length-1;k>=0;k--){const t=String(cs[k].l);chip(t,X,Y,Math.min(s-2,L.tw(t)),pal[cs[k].c],d);Y-=ch+L.g}});
-  const th=TH(cur.P.bg);x.fillStyle=cur.P.bg;x.fillRect(ox,oy,p.w*s,p.h*s);
-  if(hr>=0){x.fillStyle=isDark(cur.P.bg)?'rgba(126,162,255,.18)':'rgba(42,91,215,.10)';x.fillRect(ox,oy+hr*s,p.w*s,s);x.fillRect(ox+hc*s,oy,s,p.h*s)}
+  const pb=playBg(),th=TH(pb);x.fillStyle=pb;x.fillRect(ox,oy,p.w*s,p.h*s);
+  if(hr>=0){x.fillStyle=isDark(pb)?'rgba(126,162,255,.18)':'rgba(42,91,215,.10)';x.fillRect(ox,oy+hr*s,p.w*s,s);x.fillRect(ox+hc*s,oy,s,p.h*s)}
   for(let i=0;i<G.fill.length;i++){const v=G.fill[i],X=ox+(i%p.w)*s,Y=oy+((i/p.w)|0)*s;
     if(v===255){x.strokeStyle=th.x;x.lineWidth=1.6;x.beginPath();x.moveTo(X+s*.28,Y+s*.28);x.lineTo(X+s*.72,Y+s*.72);x.moveTo(X+s*.72,Y+s*.28);x.lineTo(X+s*.28,Y+s*.72);x.stroke()}
     else if(v){x.fillStyle=hex(pal[v]);x.fillRect(X,Y,s,s)}
@@ -813,7 +815,7 @@ $('chkBtn').onclick=()=>{
 };
 twoStep($('pReset'),'↺','もう一度',()=>{if(!G)return;G.fill=initFill(G.p,G.cl);G.m=0;G.done=false;G.wrong=null;G.hist=[];G.fut=[];$('pMsg').textContent='';drawPPal();drawPlay();saveProg()});
 twoStep($('resetBtn'),'最初からやり直す','もう一度押すとリセット',()=>{store.del('cpk2-p-'+cur.e.id);openPuzzle(cur.e.id)});
-twoStep($('delBtn'),'このパズルを削除','もう一度押すと削除',()=>{store.del('cpk2-p-'+cur.e.id);lib=lib.filter(e=>e!==cur.e);if(!lib.length)lib.push(sampleEntry());saveLib();openPuzzle(lib[0].id)});
+twoStep($('delBtn'),'このパズルを削除','もう一度押すと削除',()=>{store.del('cpk2-p-'+cur.e.id);store.del('cpk2-bg-'+cur.e.id);lib=lib.filter(e=>e!==cur.e);if(!lib.length)lib.push(sampleEntry());saveLib();openPuzzle(lib[0].id)});
 
 
 /* ---------- 全パネル完成の演出：絵が波のように現れる＋花火と紙吹雪＋ファンファーレ ---------- */
@@ -853,6 +855,12 @@ function celebrate(){
   celeRaf=requestAnimationFrame(frame);
 }
 $('celeClose').onclick=()=>{$('cele').hidden=true;cancelAnimationFrame(celeRaf)};
+
+/* ---------- 遊ぶ盤面の背景（パズルごとに覚える。全体図・完成演出は作ったときの背景のまま） ---------- */
+function playBg(){const v=store.get('cpk2-bg-'+cur.e.id);return v&&BGS.map(b=>b||PAPER).includes(v)?v:cur.P.bg}
+function updBgBtn(){if(!cur)return;const b=playBg();$('bgSw').style.background=b;$('bgBtn').title=b===GRAY?'背景：グレー':isDark(b)?'背景：黒':'背景：白'}
+$('bgBtn').onclick=()=>{if(!G)return;const list=BGS.map(b=>b||PAPER),i=list.indexOf(playBg()),nx=list[(i+1)%list.length];
+  store.set('cpk2-bg-'+cur.e.id,nx);updBgBtn();drawPlay()};
 
 /* ---------- tabs / boot ---------- */
 function show(w){const m=w==='make';document.body.classList.toggle('playing',!m&&!!G);$('make').classList.toggle('on',m);$('play').classList.toggle('on',!m);$('tMake').setAttribute('aria-selected',m);$('tPlay').setAttribute('aria-selected',!m);if(m){drawCrop();if(built)drawPreview()}else if(G)layoutPlay();else drawOver()}
