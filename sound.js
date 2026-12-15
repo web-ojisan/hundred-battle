@@ -339,6 +339,13 @@
   // カウントダウン「3・2・1」と「GO!」
   defineSfx('count', function () { S.tone(440, .09); });
   defineSfx('go', function () { S.tone(880, .35, 0, 'square', .1); });
+  // パッパカパーン！ 大きな達成のファンファーレ（color-picross の全パネル完成）
+  defineSfx('fanfare', function () {
+    [[523.3, 0, .12], [523.3, .14, .12], [523.3, .28, .12], [659.3, .42, .3], [587.3, .76, .12], [659.3, .9, .12]]
+      .forEach(function (n) { S.tone(n[0], n[2], n[1], 'square', .08); });
+    [1046.5, 1318.5, 1568, 2093].forEach(function (f, i) { S.tone(f, .9, 1.06 + i * .02, 'square', .05); });
+    [261.6, 329.6, 392].forEach(function (f) { S.tone(f, 1, 1.06, 'triangle', .08); });
+  });
   // コッ ✕をつける・メモを置くときの軽い音（color-picross）。何度鳴っても耳ざわりにならないよう短く小さく
   defineSfx('peke', function () { S.tone(330, .045, 0, 'triangle', .09); S.tone(660, .03, 0, 'sine', .04); });
 

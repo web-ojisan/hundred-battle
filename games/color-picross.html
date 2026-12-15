@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>カラーピクロス工房</title>
 <meta name="claude:search" content="好きなドット絵や画像を取り込み、トリミングしてマス数と色数を決めると、12×12のカラーピクロス（カラーノノグラム）の問題に自動で分割するスマホ向けパズル。全体図ではクリアしたパネルだけ色が現れ、未クリアは番号だけ表示される。ソルバーが各問題を推理だけで解けるかチェックしてヒントマスを自動で足すので、お手つきなしで解ける。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -105,6 +105,33 @@ canvas{display:block}
   </div>
 </section>
 
+<div id="cele" hidden role="dialog" aria-label="完成">
+  <style>
+  #cele{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:radial-gradient(circle at 50% 42%,rgba(52,38,110,.94),rgba(6,6,18,.97));overflow:hidden}
+  #cele[hidden]{display:none}
+  #celeFx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .cbox{position:relative;text-align:center;color:#fff;padding:16px;animation:cPop .7s cubic-bezier(.2,1.5,.4,1) both}
+  .ctitle{font:clamp(48px,11vw,88px)/1.1 "DotGothic16",monospace;color:#ffd34d;text-shadow:0 5px 0 #e2412b,0 0 28px rgba(255,211,77,.85);animation:cBob 1.4s ease-in-out infinite;letter-spacing:.06em}
+  .cpic{position:relative;display:inline-block;margin:18px 0 10px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 6px #fff,0 0 0 11px #ffd34d,0 0 60px 10px rgba(255,211,77,.55)}
+  .cpic canvas{display:block}
+  .cpic::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);animation:cShine 2.6s 1.6s ease-in-out infinite}
+  #celeName{font:22px "DotGothic16",monospace;margin:6px 0 0}
+  #celeStar{font:18px "DotGothic16",monospace;color:#ffd34d;margin:4px 0 16px}
+  .cbtns{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}
+  .cbtns a{color:#cfd6ff;font-size:15px}
+  @keyframes cPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+  @keyframes cBob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
+  @keyframes cShine{0%{transform:translateX(-120%)}60%,100%{transform:translateX(120%)}}
+  </style>
+  <canvas id="celeFx"></canvas>
+  <div class="cbox">
+    <div class="ctitle">かんせい！</div>
+    <div class="cpic"><canvas id="celePic"></canvas></div>
+    <p id="celeName"></p>
+    <p id="celeStar"></p>
+    <div class="cbtns"><button id="celeClose" class="pri">絵をながめる</button><a href="../index.html">← ゲームせんたくにもどる</a></div>
+  </div>
+</div>
 <section id="play" class="view on">
   <style>
   #over .ovwrap{display:flex;justify-content:center}
@@ -128,6 +155,7 @@ canvas{display:block}
   body.playing #pwrap{margin-top:6px!important}
   body.playing .bar{position:fixed;left:0;right:0;bottom:0;margin:0;border-radius:0;justify-content:center;box-shadow:0 -4px 16px rgba(0,0,0,.12)}
   body.playing main{padding-bottom:150px}
+  html:has(body.playing),body.playing{overflow:hidden;overscroll-behavior:none}
   body.playing .bar{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:8px;padding-top:8px}
   .tbrow{display:flex;gap:8px;justify-content:flex-end}.tbrow button{min-height:40px;font-size:14px}
   .palrow{display:flex;gap:5px;align-items:center}.pal2{display:flex;gap:4px;flex:1;min-width:0}
@@ -277,8 +305,8 @@ function suggest(p){
 /* ---------- drawing helpers ---------- */
 function setupCanvas(cv,W,H){const d=devicePixelRatio||1;cv.width=Math.round(W*d);cv.height=Math.round(H*d);cv.style.width=W+'px';cv.style.height=H+'px';const x=cv.getContext('2d');x.setTransform(d,0,0,d,0,0);return x}
 function gridLines(x,ox,oy,w,h,s,every,th){th=th||TH(PAPER);
-  for(let i=0;i<=w;i++){const b=i%every===0;x.fillStyle=b?th.bold:th.thin;x.fillRect(ox+i*s-(b?.75:.5),oy,b?1.5:1,h*s)}
-  for(let j=0;j<=h;j++){const b=j%every===0;x.fillStyle=b?th.bold:th.thin;x.fillRect(ox,oy+j*s-(b?.75:.5),w*s,b?1.5:1)}
+  for(let i=0;i<=w;i++){const b=i%every===0||i===w;x.fillStyle=b?th.bold:th.thin;x.fillRect(ox+i*s-(b?.75:.5),oy,b?1.5:1,h*s)}
+  for(let j=0;j<=h;j++){const b=j%every===0||j===h;x.fillStyle=b?th.bold:th.thin;x.fillRect(ox,oy+j*s-(b?.75:.5),w*s,b?1.5:1)}
 }
 
 /* ---------- make: image ---------- */
@@ -661,15 +689,20 @@ function drawPPal(){
 }
 const mctx=document.createElement('canvas').getContext('2d');
 function layoutPlay(){
-  const p=G.p,mr=Math.max(1,...G.cl.rows.map(r=>r.length)),mc=Math.max(1,...G.cl.cols.map(r=>r.length));
-  // ヒントのチップはマスの約6割の大きさにして、盤面に幅を回す
-  const avail=$('pwrap').clientWidth||340,top=$('pwrap').getBoundingClientRect().top+scrollY,availH=Math.max(220,innerHeight-Math.min(top,170)-(($('ctlBar').offsetHeight||110)+24));
-  // 盤面横のヒントはチップをやめて色付きの数字だけにし、詰めて並べる（大きく読みたいときは上の帯）
-  // ヒントは色の四角（チップ）に白抜きの数字。近い色でもチップの面で見分けやすい
-  const fz=v=>Math.max(11,Math.round(v*.5)),cw=f=>Math.round(f*1.25),gap=()=>2,tw=(f,t)=>{mctx.font=`700 ${f}px "M PLUS 1p",sans-serif`;return Math.max(cw(f),Math.ceil(mctx.measureText(t).width)+6)},
+  const p=G.p,mc=Math.max(1,...G.cl.cols.map(r=>r.length));
+  // 盤面とヒントが、画面（拡大していないときの見え方）の中に必ず収まる大きさを探す。
+  // スクロールが要らないようにして、盤面を触ったらいつでも塗れるようにする
+  const de=document.documentElement,avail=($('pwrap').clientWidth||de.clientWidth)-4,
+    top=$('pwrap').getBoundingClientRect().top+scrollY,below=($('pMsg').offsetHeight||32)+16+($('ctlBar').offsetHeight||110)+8,
+    availH=Math.max(160,de.clientHeight-top-below);
+  const cw=f=>Math.round(f*1.25),gap=()=>2,tw=(f,t)=>{mctx.font=`700 ${f}px "M PLUS 1p",sans-serif`;return Math.max(cw(f),Math.ceil(mctx.measureText(t).width)+6)},
     rowW=f=>Math.max(cw(f),...G.cl.rows.map(rs=>rs.reduce((a,r)=>a+tw(f,String(r.l))+gap(),0))),colH=f=>mc*(cw(f)+gap());
-  let s=52;while(s>16&&(rowW(fz(s))+p.w*s+10>avail||colH(fz(s))+p.h*s+10>availH))s--;
-  const f=fz(s);L={s,f,g:gap(),cw:cw(f),tw:t=>tw(f,t),ox:Math.ceil(rowW(f))+6,oy:colH(f)+6};$('pc').dataset.geo=[s,L.ox,L.oy].join(',');drawPlay();
+  const fits=(s,f)=>rowW(f)+6+p.w*s+2<=avail&&colH(f)+6+p.h*s+2<=availH;
+  // まずマスを優先して大きく。ヒントの文字はマスの半分を目安に、入りきらなければ文字だけ先に小さくする（最小9px）
+  let s=64,f=0;
+  for(;s>=8;s--){let ff=Math.max(9,Math.round(s*.5));while(ff>9&&!fits(s,ff)&&ff>s*.38)ff--;if(fits(s,ff)){f=ff;break}}
+  if(!f){s=8;f=9}
+  L={s,f,g:gap(),cw:cw(f),tw:t=>tw(f,t),ox:Math.ceil(rowW(f))+6,oy:colH(f)+6};$('pc').dataset.geo=[s,L.ox,L.oy].join(',');drawPlay();
 }
 function lineDone(isRow,k){
   // 答えではなく、プレイヤーの塗った並びがヒントと一致したら薄くする
@@ -701,7 +734,7 @@ function drawPlay(){
       x.save();x.beginPath();x.rect(X,Y,s,s);x.clip();x.lineWidth=2.2;
       for(let k=-s,n=0;k<s;k+=5,n++){x.strokeStyle=n%2?'rgba(255,255,255,.85)':'rgba(0,0,0,.75)';x.beginPath();x.moveTo(X+k,Y+s);x.lineTo(X+k+s,Y);x.stroke()}
       x.restore();x.strokeStyle='#e2412b';x.lineWidth=3;x.strokeRect(X+1.5,Y+1.5,s-3,s-3)}}
-  if(!G.done)gridLines(x,ox,oy,p.w,p.h,s,4,th);
+  if(!G.done)gridLines(x,ox,oy,p.w,p.h,s,5,th);
   if(!G.done&&sel>=0){
     // 選択中のマス：赤い太枠＋内側に白線（赤いマスの上でも見えるように）
     const X=ox+hc*s,Y=oy+hr*s;x.lineWidth=3.5;x.strokeStyle='#e2412b';x.strokeRect(X+.5,Y+.5,s-1,s-1);
@@ -730,7 +763,7 @@ function checkDone(d){
     if(d)d.stop=true;endGrp();G.done=true;L.hl=-1;G.sel=-1;saveProg();drawPPal();updUR();const k=G.k,all=cur.panels.every(q=>q.done);
     if(window.Sound)setTimeout(()=>Sound.play(all?'boss-clear':'shakin'),120); // パネルクリア＝シャキーン、全部そろったら達成の和音
     $('pMsg').textContent=(all?'全パネル クリア！':`パネル ${k+1} クリア！`)+(G.m===0?' ★チェックなし':'');
-    setTimeout(()=>{if(G&&G.k===k){reveal={k,t0:performance.now()};showOver();$('over').scrollIntoView({block:'start'})}},1200);
+    setTimeout(()=>{if(G&&G.k===k){reveal={k,t0:performance.now()};showOver();$('over').scrollIntoView({block:'start'});if(all)setTimeout(celebrate,1000)}},1200);
   }
 }
 const pc=$('pc');
@@ -769,6 +802,45 @@ twoStep($('pReset'),'↺','もう一度',()=>{if(!G)return;G.fill=initFill(G.p,G
 twoStep($('resetBtn'),'最初からやり直す','もう一度押すとリセット',()=>{store.del('cpk2-p-'+cur.e.id);openPuzzle(cur.e.id)});
 twoStep($('delBtn'),'このパズルを削除','もう一度押すと削除',()=>{store.del('cpk2-p-'+cur.e.id);lib=lib.filter(e=>e!==cur.e);if(!lib.length)lib.push(sampleEntry());saveLib();openPuzzle(lib[0].id)});
 
+
+/* ---------- 全パネル完成の演出：絵が波のように現れる＋花火と紙吹雪＋ファンファーレ ---------- */
+let celeRaf=0;
+function celebrate(){
+  if(!cur)return;const P=cur.P,el=$('cele');el.hidden=false;
+  const st=cur.panels.filter(star).length,play=cur.panels.filter(Tl=>!Tl.empty&&!Tl.auto).length;
+  $('celeName').textContent=cur.e.name||'';$('celeStar').textContent=st===play?'★ チェックなしで パーフェクト！ ★':`チェックなしでクリア ★ ${st} / ${play}`;
+  const vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight,s=Math.max(2,Math.floor(Math.min(vw*.78/P.w,vh*.48/P.h)));
+  const pc=setupCanvas($('celePic'),P.w*s,P.h*s),fx=$('celeFx'),fw=fx.clientWidth,fh=fx.clientHeight,x=setupCanvas(fx,fw,fh);
+  fx.style.width=fx.style.height='';
+  const cols=[...P.pal.slice(1).map(hex),'#ffd34d','#ffffff','#ff6b6b','#7ea2ff'],R=Math.random,parts=[],t0=performance.now();
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const burst=(cx,cy)=>{const n=reduce?0:46,c=cols[(R()*cols.length)|0];for(let i=0;i<n;i++){const a=R()*Math.PI*2,v=2+R()*5;parts.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:.06,life:70+R()*30,c:R()<.7?c:'#fff',r:2+R()*2,kind:'spark'})}
+    if(window.Sound)Sound.noiseHit(Sound.now(),'lowpass',900,.18,.35)}; // 花火のドン
+  const confetti=n=>{for(let i=0;i<n;i++)parts.push({x:R()*fw,y:-20-R()*fh*.5,vx:-1+R()*2,vy:1.5+R()*2.5,g:.02,life:400,c:cols[(R()*cols.length)|0],w:6+R()*6,h:4+R()*4,a:R()*7,va:-.2+R()*.4,kind:'conf'})};
+  if(!reduce)confetti(140);
+  if(window.Sound)Sound.play('fanfare');
+  let nextB=t0+300,bursts=0;
+  cancelAnimationFrame(celeRaf);
+  const frame=now=>{
+    const t=now-t0;
+    // 絵：左上から右下へ、マスが波のように出てくる
+    pc.clearRect(0,0,P.w*s,P.h*s);pc.fillStyle=P.bg;pc.fillRect(0,0,P.w*s,P.h*s);
+    const wave=reduce?1e9:t/14;let pending=false;
+    for(let r=0;r<P.h;r++)for(let c=0;c<P.w;c++){const v=P.cells[r*P.w+c];if(!v)continue;const d=(r+c)*1.4;if(d>wave){pending=true;continue}
+      const k=Math.min(1,(wave-d)/6),sz=s*(k<1?.4+.6*k:1),o=(s-sz)/2;pc.fillStyle=hex(P.pal[v]);pc.fillRect(c*s+o,r*s+o,sz,sz)}
+    if(!reduce&&now>nextB&&bursts<9){bursts++;nextB=now+380+R()*320;burst(fw*(.15+R()*.7),fh*(.12+R()*.4))}
+    x.clearRect(0,0,fw,fh);
+    for(let i=parts.length-1;i>=0;i--){const q=parts[i];q.vy+=q.g;q.x+=q.vx;q.y+=q.vy;q.life--;
+      if(q.kind==='spark'){q.vx*=.985;q.vy*=.985;x.globalAlpha=Math.max(0,Math.min(1,q.life/40));x.fillStyle=q.c;x.beginPath();x.arc(q.x,q.y,q.r,0,7);x.fill()}
+      else{q.a+=q.va;q.vx+=Math.sin(now/400+i)*.03;x.globalAlpha=1;x.save();x.translate(q.x,q.y);x.rotate(q.a);x.fillStyle=q.c;x.fillRect(-q.w/2,-q.h/2*Math.abs(Math.cos(q.a*1.7)),q.w,q.h*Math.abs(Math.cos(q.a*1.7)));x.restore()}
+      if(q.life<=0||q.y>fh+30)parts.splice(i,1)}
+    x.globalAlpha=1;
+    if(!el.hidden&&(pending||parts.length||bursts<9&&!reduce))celeRaf=requestAnimationFrame(frame);
+  };
+  celeRaf=requestAnimationFrame(frame);
+}
+$('celeClose').onclick=()=>{$('cele').hidden=true;cancelAnimationFrame(celeRaf)};
+
 /* ---------- tabs / boot ---------- */
 function show(w){const m=w==='make';document.body.classList.toggle('playing',!m&&!!G);$('make').classList.toggle('on',m);$('play').classList.toggle('on',!m);$('tMake').setAttribute('aria-selected',m);$('tPlay').setAttribute('aria-selected',!m);if(m){drawCrop();if(built)drawPreview()}else if(G)layoutPlay();else drawOver()}
 $('tMake').onclick=()=>show('make');$('tPlay').onclick=()=>show('play');
@@ -779,6 +851,38 @@ let rsT=0;new ResizeObserver(()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if($('ma
 }
 </script>
 <span id="pauseTrigger" hidden></span>
+<button id="zoomReset" type="button" hidden>🔍 元の大きさに戻す</button>
+<style>
+#zoomReset{position:fixed;left:0;top:0;z-index:2147482000;transform-origin:0 0;min-height:52px;padding:0 20px;border-radius:26px;border:2px solid #fff;background:#2a5bd7;color:#fff;font-weight:700;font-size:17px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#zoomReset[hidden]{display:none}
+</style>
+<script>
+// 拡大対策：①すばやい2回目のタップを止めてダブルタップ拡大を防ぐ ②それでも拡大されたら「元の大きさに戻す」ボタンを、見えている範囲の上に出す
+(()=>{
+  let last=0;
+  document.addEventListener('touchend',e=>{
+    const now=Date.now(),t=e.target;
+    if(now-last<350&&!t.closest('input,select,textarea,[contenteditable]')){
+      e.preventDefault();const b=t.closest('button,a,label,[role=tab]');if(b)b.click(); // 押したボタンはそのまま反応させる
+    }
+    last=now;
+  },{passive:false});
+  document.addEventListener('dblclick',e=>e.preventDefault());
+  const vv=window.visualViewport,btn=document.getElementById('zoomReset'),meta=document.querySelector('meta[name=viewport]'),base=meta.content;
+  if(!vv)return;
+  const place=()=>{
+    const z=vv.scale>1.04;btn.hidden=!z;if(!z)return;
+    const k=1/vv.scale,w=btn.offsetWidth*k;
+    btn.style.transform=`translate(${vv.offsetLeft+(vv.width-w)/2}px,${vv.offsetTop+16*k}px) scale(${k})`;
+  };
+  vv.addEventListener('resize',place);vv.addEventListener('scroll',place);place();
+  btn.addEventListener('click',()=>{
+    // viewport の指定を一度書き換えて戻すと、ブラウザが等倍に戻す
+    meta.content=base+',minimum-scale=1';window.scrollTo(0,0);
+    setTimeout(()=>{meta.content=base;place()},120);
+  });
+})();
+</script>
 <script>document.getElementById('pzBtn').onclick=()=>document.getElementById('pauseTrigger').dispatchEvent(new Event('pointerdown'));</script>
 <script>window.PAUSE_UI_CONFIG = { trigger: '#pauseTrigger' };</script>
 <script src="../sound.js"></script>
