@@ -160,7 +160,20 @@ canvas{display:block}
   #ov{cursor:pointer;touch-action:manipulation}
   #ovMsg{font:22px/1.3 "DotGothic16",monospace;margin:10px 0 0;text-align:center}
   #lib{flex:1 1 200px;max-width:100%}
-  #pwrap{display:flex;justify-content:center;overflow:hidden}
+  #pwrap{display:flex;justify-content:center;overflow:hidden;position:relative}
+  #pmenu{position:absolute;top:0;left:0;display:flex;flex-direction:column;gap:5px;box-sizing:border-box}
+  #pmenu button{min-height:40px;padding:0 4px;font-size:14px;white-space:nowrap;width:100%;display:flex;align-items:center;justify-content:center;gap:6px}
+  #pmenu #chkBtn,#pmenu #backBtn{font-size:13px}#pmenu #pTitle{font-size:11px;color:var(--sub)}
+  #pmenu #bgSw{width:20px;height:20px;border-radius:5px;border:1.5px solid #8d8a80}
+  #pmenu .ur{display:flex;gap:5px}#pmenu .ur button{min-height:34px;font-size:12px;padding:0 2px;flex:1 1 0;min-width:0}
+  /* メッセージ：自分では消えない。タップで閉じる */
+  #pMsg{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;z-index:30;display:flex;align-items:center;gap:12px;max-width:94vw;min-height:44px;padding:6px 8px 6px 16px;border-radius:24px;border:2px solid var(--red);background:var(--card,#fff);color:var(--red);font:17px/1.2 "DotGothic16",monospace;box-shadow:0 4px 14px rgba(0,0,0,.22);cursor:pointer}
+  #pMsg[hidden]{display:none}
+  #pMsg .mx{flex:none;font:700 12px "M PLUS 1p",sans-serif;color:#fff;background:var(--red);border-radius:16px;padding:7px 10px;white-space:nowrap}
+  #rotMsg{display:none}
+  @media (orientation:landscape) and (pointer:coarse){body.playing #rotMsg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;position:fixed;inset:0;z-index:2147481000;background:var(--bg);color:var(--ink);text-align:center;font-size:22px;font-weight:700}
+    #rotMsg p{margin:0}#rotMsg .ri{font-size:72px;animation:rotHint 2.4s ease-in-out infinite}}
+  @keyframes rotHint{0%,20%{transform:rotate(-90deg)}60%,100%{transform:rotate(0)}}
   #pc{touch-action:none}
   .bar{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;gap:5px;align-items:center;background:var(--panel);border-top:1.5px solid var(--line);margin:12px -16px -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-radius:0 0 14px 14px}
   .sw{width:44px;height:44px;padding:0;border-radius:12px;border:2px solid rgba(0,0,0,.2)}
@@ -173,7 +186,7 @@ canvas{display:block}
   body.playing #chkBtn{min-height:40px;white-space:nowrap}#chkBtn:disabled{opacity:.35;filter:grayscale(1)}
   body.playing #pReset{min-height:40px;font-size:14px;white-space:nowrap}
   body.playing #backBtn{min-height:40px;padding:0 12px;font-size:14px;white-space:nowrap}
-  body.playing #pTitle{font-size:17px!important;white-space:nowrap}body.playing #miss{font-size:14px!important;white-space:nowrap}
+  body.playing #miss{font-size:14px!important;white-space:nowrap}
   body.playing #pwrap{margin-top:6px!important}
   body.playing .bar{position:fixed;left:0;right:0;bottom:0;margin:0;border-radius:0;justify-content:center;box-shadow:0 -4px 16px rgba(0,0,0,.12)}
   body.playing main{padding-bottom:150px}
@@ -186,7 +199,6 @@ canvas{display:block}
   @media (max-width:479px){.tl{display:none}.tbrow button{padding:0 9px}#chkBtn{font-size:13px!important;padding:0 7px!important}}
   .palrow{display:flex;gap:5px;align-items:center}.pal2{display:flex;gap:4px;flex:1;min-width:0}
   .pal2 .sw{flex:1 1 0;width:auto;max-width:58px;height:46px}
-  #pMsg{font:18px/1.15 "DotGothic16",monospace;color:var(--red);text-align:right;margin:0;flex:1;min-width:0}
   /* 全体図の下の四角い広告枠（高さは最初から固定。上のボタンとは区切り線＋余白で離す） */
   #adBox{margin-top:24px;padding-top:24px;border-top:1.5px solid var(--line)}
   #adBox .adslot{width:300px;max-width:100%;height:250px}
@@ -207,14 +219,19 @@ canvas{display:block}
   </div>
 
   <div class="card" id="panelV" hidden>
-    <div class="row" style="gap:14px">
-      <button id="backBtn">← 戻る</button>
-      <span class="dot" id="pTitle" style="font-size:20px;white-space:nowrap"></span>
-      <p id="pMsg"></p>
+    <!-- 盤面の左上の角（行ヒントの上・列ヒントの左）をメニューに使う。盤面の大きさと位置はヒントの長さに関係なく固定 -->
+    <div id="pwrap" style="margin-top:10px">
+      <div id="pmenu">
+        <button id="backBtn">← 戻る <span id="pTitle"></span></button>
+        <button id="chkBtn" class="dot">チェック</button>
+        <button id="bgBtn" aria-label="背景の色を切り替える"><span id="bgSw"></span>背景</button>
+        <button id="pReset" aria-label="このパネルをやり直す">↺ やり直し</button>
+        <div class="ur"><button id="bUndo2" aria-label="一手戻す">↶ 戻す</button><button id="bRedo2" aria-label="一手進む">進む ↷</button></div>
+      </div>
+      <canvas id="pc"></canvas>
     </div>
-    <!-- 押し間違い防止：チェック・背景・↺・戻す/進むは、色ボタンから離して「← 戻る」の下の段に置く -->
-    <div class="tbrow" id="tbRow"><div class="tgrp"><button id="chkBtn" class="dot" style="padding:0 10px;font-size:15px">チェック</button><button id="bgBtn" aria-label="背景の色を切り替える" style="padding:0 10px;min-height:40px;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px"><span id="bgSw" style="width:20px;height:20px;border-radius:5px;border:1.5px solid #8d8a80"></span>背景</button><button id="pReset" aria-label="このパネルをやり直す" style="padding:0 10px">↺</button></div><div class="tgrp"><button id="bUndo2" aria-label="一手戻す">↶<span class="tl"> 戻す</span></button><button id="bRedo2" aria-label="一手進む"><span class="tl">進む </span>↷</button></div></div>
-    <div id="pwrap" style="margin-top:10px"><canvas id="pc"></canvas></div>
+    <button id="pMsg" type="button" hidden aria-live="polite"><span id="pMsgT"></span><span class="mx">✕ タップでとじる</span></button>
+    <div id="rotMsg"><div class="ri">📱</div><p>画面を たてに してください</p><p class="small">このパズルは たて向き専用です</p></div>
     <div class="bar" id="ctlBar">
       <div class="palrow"><div id="ppal" class="pal2"></div><button id="pzBtn" aria-label="いちじ停止" style="padding:0 10px;min-height:40px;font-size:18px">⏸</button></div>
     </div>
@@ -782,7 +799,7 @@ $('ov').addEventListener('click',e=>{
   const Tl=cur.panels.find(q=>c>=q.t.x&&c<q.t.x+q.t.w&&r>=q.t.y&&r<q.t.y+q.t.h);if(Tl&&!Tl.done)openPanel(Tl.k);
 });
 function openPanel(k){
-  G=cur.panels[k];window.scrollTo(0,0);document.body.classList.add('playing');$('over').hidden=true;$('panelV').hidden=false;$('pTitle').textContent=`パネル ${k+1}`;$('pMsg').textContent='';
+  G=cur.panels[k];window.scrollTo(0,0);document.body.classList.add('playing');$('over').hidden=true;$('panelV').hidden=false;$('pTitle').textContent=`パネル ${k+1}`;pmsg('');
   G.used=[...new Set(G.p.cells)].filter(v=>v).sort((a,b)=>a-b);if(!G.used.includes(ptool))ptool=G.used[0];
   window.scrollTo(0,0);requestAnimationFrame(()=>{if(scrollY){window.scrollTo(0,0);layoutPlay()}});G.wrong=null;G.grp=null;if(G.sel===undefined)G.sel=-1;drawPPal();updBgBtn();layoutPlay();
 }
@@ -800,16 +817,19 @@ function layoutPlay(){
   // 盤面とヒントが、画面（拡大していないときの見え方）の中に必ず収まる大きさを探す。
   // スクロールが要らないようにして、盤面を触ったらいつでも塗れるようにする
   const de=document.documentElement,avail=($('pwrap').clientWidth||de.clientWidth)-4,
-    top=$('pwrap').getBoundingClientRect().top+scrollY,below=10+($('ctlBar').offsetHeight||110)+8,
+    top=$('pwrap').getBoundingClientRect().top+scrollY,below=($('ctlBar').offsetHeight||110)+8+52, // 52＝メッセージが盤面に重ならないための空き
     availH=Math.max(160,de.clientHeight-top-below);
   const cw=f=>Math.round(f*1.25),gap=()=>2,tw=(f,t)=>{mctx.font=`700 ${f}px "M PLUS 1p",sans-serif`;return Math.max(cw(f),Math.ceil(mctx.measureText(t).width)+6)},
     rowW=f=>Math.max(cw(f),...G.cl.rows.map(rs=>rs.reduce((a,r)=>a+tw(f,String(r.l))+gap(),0))),colH=f=>mc*(cw(f)+gap());
-  const fits=(s,f)=>rowW(f)+6+p.w*s+2<=avail&&colH(f)+6+p.h*s+2<=availH;
-  // まずマスを優先して大きく。ヒントの文字はマスの半分を目安に、入りきらなければ文字だけ先に小さくする（最小9px）
-  let s=64,f=0;
-  for(;s>=8;s--){let ff=Math.max(9,Math.round(s*.5));while(ff>9&&!fits(s,ff)&&ff>s*.3)ff--;if(fits(s,ff)){f=ff;break}}
-  if(!f){s=8;f=9}
-  L={s,f,g:gap(),cw:cw(f),tw:t=>tw(f,t),ox:Math.ceil(rowW(f))+6,oy:colH(f)+6};$('pc').dataset.geo=[s,L.ox,L.oy].join(',');drawPlay();
+  // 盤面の大きさと位置は、ヒントの長さに関係なく固定する。左上の角はメニューが入る大きさ＋いちばん長いヒント（全マスが1ずつ）が
+  // 最小の文字で入る大きさを先に確保し、残りをマスに回す。ヒントの文字は、その角に収まる範囲でできるだけ大きく
+  const T0=cur.P.t||15,MW=118,MH=214,step=cw(9)+gap(),OX=Math.max(MW+8,T0*step+8),OY=Math.max(MH+8,T0*step+8);
+  const s=Math.max(8,Math.min(64,Math.floor(Math.min((avail-OX-2)/T0,(availH-OY-2)/T0))));
+  let f=Math.max(9,Math.round(s*.5));while(f>9&&(rowW(f)+6>OX||colH(f)+6>OY))f--;
+  L={s,f,g:gap(),cw:cw(f),tw:t=>tw(f,t),ox:Math.max(OX,Math.ceil(rowW(f))+6),oy:Math.max(OY,colH(f)+6)};
+  const bh=$('ctlBar').offsetHeight||110;$('pMsg').style.bottom=(bh+8)+'px';
+  $('pc').dataset.geo=[s,L.ox,L.oy].join(',');drawPlay();
+  const m=$('pmenu');m.style.left=$('pc').offsetLeft+'px';m.style.width=Math.min(L.ox-10,132)+'px';
 }
 function lineDone(isRow,k){
   // 答えではなく、プレイヤーの塗った並びがヒントと一致したら薄くする
@@ -869,7 +889,7 @@ function checkDone(d){
   if(G&&!G.done&&isDone(G)){
     if(d)d.stop=true;endGrp();G.done=true;L.hl=-1;G.sel=-1;saveProg();drawPPal();updUR();const k=G.k,all=cur.panels.every(q=>q.done);
     if(window.Sound)setTimeout(()=>Sound.play(all?'boss-clear':'shakin'),120); // パネルクリア＝シャキーン、全部そろったら達成の和音
-    $('pMsg').textContent=(all?'全パネル クリア！':`パネル ${k+1} クリア！`)+(G.m===0?' ★チェックなし':'');
+    pmsg((all?'全パネル クリア！':`パネル ${k+1} クリア！`)+(G.m===0?' ★チェックなし':''));
     setTimeout(()=>{if(G&&G.k===k){reveal={k,t0:performance.now()};showOver();$('over').scrollIntoView({block:'start'});if(all)setTimeout(celebrate,1000)}},1200);
   }
 }
@@ -878,7 +898,7 @@ pc.addEventListener('contextmenu',e=>e.preventDefault());
 pc.addEventListener('pointerdown',e=>{
   if(!G)return;e.preventDefault();pc.setPointerCapture(e.pointerId);const i=cellOf(e);if(i<0)return;
   if(G.wrong){G.wrong=null;clearTimeout(wrongT)}
-  const c0=G.fill[i];pdrag={tool:e.button===2?255:ptool,start:i,axis:null,erase:!!c0&&!G.p.given[i]};beginGrp();L.hl=i;G.sel=i;if(!G.done&&!pdrag.erase)$('pMsg').textContent='';applyPlay(i);drawPlay();
+  const c0=G.fill[i];pdrag={tool:e.button===2?255:ptool,start:i,axis:null,erase:!!c0&&!G.p.given[i]};beginGrp();L.hl=i;G.sel=i;applyPlay(i);drawPlay();
 });
 pc.addEventListener('pointermove',e=>{
   if(!pdrag||pdrag.stop)return;let i=cellOf(e);if(i<0)return;
@@ -894,18 +914,20 @@ $('autoX').onchange=()=>{pref.autoX=$('autoX').checked;store.set('cpk2-autox',pr
 addEventListener('keydown',e=>{if(!G||$('panelV').hidden)return;
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();e.shiftKey?redo():undo()}});
 $('backBtn').onclick=()=>{saveProg();showOver()};
+function pmsg(t){$('pMsgT').textContent=t||'';$('pMsg').hidden=!t}
+$('pMsg').onclick=()=>pmsg('');
 function twoStep(btn,label,ask,fn){btn.onclick=()=>{if(btn.dataset.arm){delete btn.dataset.arm;btn.textContent=label;fn()}else{btn.dataset.arm=1;btn.textContent=ask;setTimeout(()=>{delete btn.dataset.arm;btn.textContent=label},3000)}}}
 let wrongT=0;
 $('chkBtn').onclick=()=>{
   if(!G||G.done||G.m>=MAXC)return;G.m++;
   // 間違っている塗り（違う色・塗らないマスへの色）と、塗るマスに付けた✕を一時的に赤く表示
   G.wrong=new Set();G.fill.forEach((v,i)=>{const sol=G.p.cells[i];if((v===255&&sol)||(v&&v!==255&&v!==sol))G.wrong.add(i)});
-  const n=G.wrong.size;$('pMsg').textContent=n?`間違い ${n} マス（チェック残り ${MAXC-G.m}）`:`間違いはありません（チェック残り ${MAXC-G.m}）`;
+  const n=G.wrong.size;pmsg(n?`間違い ${n} マス（チェック残り ${MAXC-G.m}）`:`間違いはありません（チェック残り ${MAXC-G.m}）`);
   if(n&&navigator.vibrate)try{navigator.vibrate(60)}catch(e){}
   clearTimeout(wrongT);wrongT=setTimeout(()=>{if(G){G.wrong=null;drawPlay()}},2500);
   drawPPal();drawPlay();saveProg();
 };
-twoStep($('pReset'),'↺','もう一度',()=>{if(!G)return;G.fill=initFill(G.p,G.cl);G.m=0;G.done=false;G.wrong=null;G.hist=[];G.fut=[];$('pMsg').textContent='';drawPPal();drawPlay();saveProg()});
+twoStep($('pReset'),'↺ やり直し','もう一度押す',()=>{if(!G)return;G.fill=initFill(G.p,G.cl);G.m=0;G.done=false;G.wrong=null;G.hist=[];G.fut=[];pmsg('');drawPPal();drawPlay();saveProg()});
 twoStep($('resetBtn'),'最初からやり直す','もう一度押すとリセット',()=>{store.del('cpk2-p-'+cur.e.id);openPuzzle(cur.e.id)});
 twoStep($('delBtn'),'このパズルを削除','もう一度押すと削除',()=>{store.del('cpk2-p-'+cur.e.id);store.del('cpk2-bg-'+cur.e.id);lib=lib.filter(e=>e!==cur.e);if(!lib.length)lib.push(sampleEntry());saveLib();openPuzzle(lib[0].id)});
 
