@@ -98,10 +98,20 @@ canvas{display:block}
       <div><span class="lbl">縦のパネル数</span><div class="step"><button data-s="y-1" aria-label="縦を減らす">−</button><output id="nyO">2</output><button data-s="y1" aria-label="縦を増やす">＋</button></div></div>
     </div>
     <label class="chk" style="margin-top:-4px"><input type="checkbox" id="lockAR" checked>絵の縦横比に合わせる（片方を変えるともう片方も自動で調整）</label>
+    <span class="lbl">絵のタイプ</span>
+    <div class="seg" role="radiogroup" aria-label="絵のタイプ"><button data-lm="0" aria-pressed="true">カラー</button><button data-lm="1" aria-pressed="false">マンガ・線画</button></div>
+    <div id="lineOpts" hidden>
+      <span class="lbl">濃さの段階（トーンをグレーにするか）</span>
+      <div class="seg" role="radiogroup" aria-label="濃さの段階"><button data-lv="1" aria-pressed="false">黒だけ</button><button data-lv="2" aria-pressed="true">黒＋グレー</button><button data-lv="3" aria-pressed="false">黒＋グレー2色</button></div>
+      <span class="lbl">線の太さ（細い線が消えるときは「ふとく」）</span>
+      <div class="seg" role="radiogroup" aria-label="線の太さ"><button data-lw="0" aria-pressed="false">ほそく</button><button data-lw="1" aria-pressed="true">ふつう</button><button data-lw="2" aria-pressed="false">ふとく</button></div>
+    </div>
+    <div id="colorOpts">
     <label class="lbl" for="kR">色数（背景を除く）：<b id="kO">5</b></label>
     <input type="range" id="kR" min="1" max="12" value="5">
     <span class="lbl">似た色をまとめる（グラデーションの多い絵は「つよく」がおすすめ）</span>
     <div class="seg" role="radiogroup" aria-label="似た色をまとめる"><button data-mg="0" aria-pressed="false">しない</button><button data-mg="1" aria-pressed="true">ふつう</button><button data-mg="2" aria-pressed="false">つよく</button></div>
+    </div>
     <span class="lbl">塗らないマスの色</span>
     <div class="seg" role="radiogroup" aria-label="塗らないマスの色"><button data-bg="auto" aria-pressed="true">自動</button><button data-bg="white" aria-pressed="false">白</button><button data-bg="black" aria-pressed="false">黒</button></div>
     <label class="chk" id="pxRow" hidden><input type="checkbox" id="pxMode"><span id="pxInfo">ドット絵としてそのまま読む</span></label>
@@ -211,7 +221,7 @@ const unhex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const lum=c=>(0.299*c[0]+0.587*c[1]+0.114*c[2]);
 const pop=m=>{let n=0;while(m){m&=m-1;n++}return n};
 const bit=m=>31-Math.clz32(m);
-const T=12,PAPER='#fbfaf6',LIBKEY='cpk2-lib';
+const T=15,PAPER='#fbfaf6',LIBKEY='cpk2-lib';
 const isDark=bg=>lum(unhex(bg))<128;
 const GRAY='#8c8a86',BGS=[null,GRAY,'#000000']; // 遊ぶ盤面の背景の切り替え：白（PAPER）→グレー→黒
 const TH=bg=>bg===GRAY?{bold:'#3b3a40',thin:'#75736f',x:'#2b2a30',hid:GRAY,num:'#4a4950',frame:'#5d5b60'}:isDark(bg)?{bold:'#77737f',thin:'#34343b',x:'#9a96a3',hid:'#26262c',num:'#6f6b78',frame:'#55525c'}:{bold:'#8d8a80',thin:'#d6d3ca',x:'#8d8a80',hid:'#ffffff',num:'#aaa498',frame:'#cfcabd'};
@@ -320,6 +330,7 @@ function gridLines(x,ox,oy,w,h,s,every,th){th=th||TH(PAPER);
 }
 
 /* ---------- make: image ---------- */
+let lineMode=false,lineLv=2,lineW=1; // マンガ・線画モード／濃さの段階（1=黒だけ）／線の太さ
 let pxOff=false,kUser=false; // ドット絵モードを自分で外した／色数を自分で動かした（そのときは自動で変えない）
 let img=null,imgData=null,crop=null,det=null,nx=2,ny=2,K=5,pxMode=false,built=null,bgMode='auto',mergeLv=1,subj=null,manual=null,lockAR=true;
 const pasteBox=$('pasteBox');
@@ -341,9 +352,11 @@ function loadBlob(f){
   im.onerror=()=>{$('loadMsg').textContent='この画像は読み込めませんでした。';URL.revokeObjectURL(url)};
   im.src=url;
 }
+// 線画モードでは背景の自動除去やドット検出はせず、囲んだ範囲をそのまま使う
+function setSubj(){if(lineMode){subj={x:crop.x,y:crop.y,w:crop.w,h:crop.h,bgs:null};det=null}else{subj=subjBox(crop);det=detectIn(subj)}}
 function onImage(){
-  crop=autoCrop();subj=subjBox(crop);det=detectIn(subj);manual=null;pxOff=false;kUser=false;
-  pxMode=!!det&&fitPanels();if(!pxMode)aspectPanels(2);
+  crop=autoCrop();setSubj();manual=null;pxOff=false;kUser=false;
+  pxMode=!!det&&fitPanels();if(!pxMode)aspectPanels(lineMode?6:2);
   autoK();
   $('cropCard').hidden=$('setCard').hidden=false;
   $('loadMsg').textContent=`${imgData.width}×${imgData.height}px の画像を読み込みました。`;
@@ -399,7 +412,7 @@ function dots(){
   const j0=Math.ceil((subj.y-det.y0)/det.py-.5),j1=Math.floor((subj.y+subj.h-det.y0)/det.py-.5);
   return{i0,j0,cw:Math.max(1,i1-i0+1),ch:Math.max(1,j1-j0+1)};
 }
-const MAXD=144,MAXP=12; // ドット絵モードで読めるドット数の上限（12枚×12マス）
+const MAXD=240,MAXP=16; // 絵の大きさの上限：16枚×15マス＝240マス（ドット絵モードで読めるドット数も同じ）
 function fitPanels(){const d=dots();if(d.cw>MAXD||d.ch>MAXD)return false;nx=Math.max(1,Math.ceil(d.cw/T));ny=Math.max(1,Math.ceil(d.ch/T));return true}
 function waste(a,b){const Gw=a*T,Gh=b*T,sc=Math.max(subj.w/Gw,subj.h/Gh);return Gw*Gh-Math.min(Gw,subj.w/sc)*Math.min(Gh,subj.h/sc)}
 function aspectPanels(base,fixed){
@@ -415,7 +428,7 @@ function estimateK(){
   const k=cl.filter(o=>o.n>=Math.max(2,n*.004)).length-(g.isB&&g.isB.some(v=>v)?0:1);
   return Math.max(1,Math.min(12,k));
 }
-function autoK(){if(kUser||!img)return;K=estimateK();$('kR').value=K}
+function autoK(){if(kUser||!img||lineMode)return;K=estimateK();$('kR').value=K}
 
 /* ---------- make: crop UI ---------- */
 const cc=$('cc');let csc=1,cdrag=null;const CP=22; // 枠のつまみが画像の端でも欠けないよう、まわりに余白をとる
@@ -469,7 +482,7 @@ cc.addEventListener('pointermove',e=>{
 const endCrop=()=>{if(!cdrag)return;cdrag=null;hov='';cropChanged()};
 cc.addEventListener('pointerup',endCrop);cc.addEventListener('pointercancel',endCrop);
 function cropChanged(){
-  const was=pxMode;subj=subjBox(crop);det=detectIn(subj);
+  const was=pxMode;setSubj();
   pxMode=!!det&&!pxOff&&fitPanels();
   if(!pxMode){if(was&&manual){nx=manual.nx;ny=manual.ny}if(lockAR)aspectPanels(0,'x')}
   autoK();syncSet();drawCrop();rebuild();
@@ -480,7 +493,7 @@ $('fullCrop').onclick=()=>{if(!img)return;crop={x:0,y:0,w:img.width,h:img.height
 /* ---------- make: settings ---------- */
 function syncSet(){
   $('nxO').textContent=nx;$('nyO').textContent=ny;$('kO').textContent=$('kR').value;
-  const usable=!!det&&(()=>{const d=dots();return d.cw<=MAXD&&d.ch<=MAXD})();$('pxRow').hidden=!usable;$('pxMode').checked=pxMode;$('lockAR').checked=lockAR;$('lockAR').disabled=pxMode;
+  const usable=!!det&&(()=>{const d=dots();return d.cw<=MAXD&&d.ch<=MAXD})();$('pxRow').hidden=!usable||lineMode;$('lineOpts').hidden=!lineMode;$('colorOpts').hidden=lineMode;$('pxMode').checked=pxMode;$('lockAR').checked=lockAR;$('lockAR').disabled=pxMode;
   if(det)$('pxInfo').textContent=det.native?'ドット絵としてそのまま読む（1px＝1マス）':`ドット絵としてそのまま読む（1ドット ≒ ${det.px.toFixed(1)}px を検出）`;
 }
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
@@ -493,11 +506,17 @@ document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
 });
 document.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{bgMode=b.dataset.bg;document.querySelectorAll('[data-bg]').forEach(q=>q.setAttribute('aria-pressed',q===b));rebuild()});
 document.querySelectorAll('[data-mg]').forEach(b=>b.onclick=()=>{mergeLv=+b.dataset.mg;document.querySelectorAll('[data-mg]').forEach(q=>q.setAttribute('aria-pressed',q===b));rebuild()});
+document.querySelectorAll('[data-lm]').forEach(b=>b.onclick=()=>{lineMode=b.dataset.lm==='1';document.querySelectorAll('[data-lm]').forEach(q=>q.setAttribute('aria-pressed',q===b));
+  if(!img){syncSet();return}
+  if(lineMode&&Math.max(nx,ny)<6){manual=null;setSubj();aspectPanels(6)} // マンガは細かいので、最初から大きめに
+  cropChanged()});
+document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{lineLv=+b.dataset.lv;document.querySelectorAll('[data-lv]').forEach(q=>q.setAttribute('aria-pressed',q===b));rebuild()});
+document.querySelectorAll('[data-lw]').forEach(b=>b.onclick=()=>{lineW=+b.dataset.lw;document.querySelectorAll('[data-lw]').forEach(q=>q.setAttribute('aria-pressed',q===b));rebuild()});
 $('kR').oninput=()=>{K=+$('kR').value;kUser=true;syncSet();rebuild()};
 $('pxMode').onchange=()=>{
   let note='';
   pxOff=!$('pxMode').checked;
-  if($('pxMode').checked&&det){manual={nx,ny};pxMode=fitPanels();if(!pxMode)note='ドットの数が多すぎる（144を超える）ため、ドット絵モードは使えません。'}
+  if($('pxMode').checked&&det){manual={nx,ny};pxMode=fitPanels();if(!pxMode)note='ドットの数が多すぎる（240を超える）ため、ドット絵モードは使えません。'}
   else{pxMode=false;if(manual){nx=manual.nx;ny=manual.ny}else aspectPanels(2)}
   autoK();syncSet();drawCrop();rebuild(note);
 };
@@ -559,7 +578,50 @@ function quant(pts,k,keep){
   const map=new Map();cs.forEach((o,n)=>o.ids.forEach(j=>map.set(j,n)));
   return{cent:cs.map(o=>o.c),idx:idx0.map(j=>map.get(j))};
 }
+/* ---------- マンガ・線画モード ----------
+   写真に撮ったマンガでもメリハリが出るように：
+   ①まわりの紙の白さを基準に明るさのムラ（影・照明・紙の色）をならす
+   ②マスの中に暗い点が一定以上あれば黒（平均だと消える細い線を残す）
+   ③それ以外で少し暗いところ（スクリーントーン）はグレー、あとは白（塗らないマス） */
+function buildLine(){
+  const Gw=nx*T,Gh=ny*T,sc=Math.max(crop.w/Gw,crop.h/Gh),cw=Math.max(1,Math.min(Gw,Math.round(crop.w/sc))),ch=Math.max(1,Math.min(Gh,Math.round(crop.h/sc)));
+  const sx=crop.w/cw,sy=crop.h/ch,n=Math.max(2,Math.min(6,Math.ceil(Math.max(sx,sy)))),nn=n*n,D=imgData.data,W=imgData.width,H=imgData.height,N=cw*ch;
+  const lumAt=(x,y)=>{x=x<0?0:x>W-1?W-1:x|0;y=y<0?0:y>H-1?H-1:y|0;const o=(y*W+x)*4;return D[o+3]<128?255:.299*D[o]+.587*D[o+1]+.114*D[o+2]};
+  const smp=new Float32Array(N*nn),hi=new Float32Array(N);
+  for(let r=0;r<ch;r++)for(let c=0;c<cw;c++){const i=r*cw+c;let m1=0,m2=0;
+    for(let a=0;a<n;a++)for(let b=0;b<n;b++){const v=lumAt(crop.x+(c+(a+.5)/n)*sx,crop.y+(r+(b+.5)/n)*sy);smp[i*nn+a*n+b]=v;if(v>m1){m2=m1;m1=v}else if(v>m2)m2=v}
+    hi[i]=m2||m1} // 2番目に明るい点（1点だけのゴミを避ける）
+  // 紙の白さ：B マス四方のブロックごとに「明るいほうから2割目」の明るさをとり、ブロックの間はなめらかにつなぐ。
+  // （最大値だと、明るい側の白さが影の側まで広がって、影の側が黒くつぶれる）
+  const B=Math.max(5,Math.round(Math.max(cw,ch)/12)),bw=Math.ceil(cw/B),bh=Math.ceil(ch/B),blk=new Float32Array(bw*bh);
+  for(let by=0;by<bh;by++)for(let bx=0;bx<bw;bx++){const v=[];for(let r=by*B;r<Math.min(ch,by*B+B);r++)for(let c=bx*B;c<Math.min(cw,bx*B+B);c++)v.push(hi[r*cw+c]);v.sort((a,b)=>a-b);blk[by*bw+bx]=v[Math.min(v.length-1,(v.length*.8)|0)]}
+  // ベタ（真っ黒）ばかりのブロックは白さが分からないので、まわりのブロックから借りる
+  const blk2=blk.slice();for(let by=0;by<bh;by++)for(let bx=0;bx<bw;bx++){let sum=0,cnt=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dy&&!dx)continue;const y=by+dy,x=bx+dx;if(y<0||x<0||y>=bh||x>=bw)continue;sum+=blk[y*bw+x];cnt++}
+    if(cnt)blk2[by*bw+bx]=Math.max(blk[by*bw+bx],.85*sum/cnt)}
+  const white=new Float32Array(N);
+  for(let r=0;r<ch;r++)for(let c=0;c<cw;c++){const fx=Math.max(0,Math.min(bw-1,(c+.5)/B-.5)),fy=Math.max(0,Math.min(bh-1,(r+.5)/B-.5)),x0=fx|0,y0=fy|0,x1=Math.min(bw-1,x0+1),y1=Math.min(bh-1,y0+1),tx=fx-x0,ty=fy-y0;
+    white[r*cw+c]=(blk2[y0*bw+x0]*(1-tx)+blk2[y0*bw+x1]*tx)*(1-ty)+(blk2[y1*bw+x0]*(1-tx)+blk2[y1*bw+x1]*tx)*ty}
+  const sorted=Float32Array.from(hi).sort(),gW=sorted[Math.min(N-1,(N*.9)|0)]||255;
+  const g=lineLv-1,thr=[.36,.2,.1][lineW],lv=new Uint8Array(N),isBlk=new Uint8Array(N); // lv: 0=白 1=黒 2..=グレー（濃い順）
+  for(let i=0;i<N;i++){const w=Math.max(white[i],gW*.35,40);let dark=0,sum=0;
+    for(let k=0;k<nn;k++){const v=Math.min(1,smp[i*nn+k]/w);sum+=v;if(v<.5)dark++}
+    const m=sum/nn;
+    if(dark/nn>=thr||m<.42){lv[i]=1;isBlk[i]=1}
+    else if(g===0){if(m<.6)lv[i]=1}
+    else if(m<.8)lv[i]=2+Math.min(g-1,Math.floor((m-.42)/(.8-.42)*g))}
+  // グレーの点々（トーンのつぶつぶ・紙のざらつき）をならす。黒い線はさわらない
+  if(g>0){const src=lv.slice();for(let r=0;r<ch;r++)for(let c=0;c<cw;c++){const i=r*cw+c;if(isBlk[i])continue;let ink=0,tot=0,best=0;const cnt=[0,0,0,0,0];
+    for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;const rr=r+dr,c2=c+dc;if(rr<0||c2<0||rr>=ch||c2>=cw)continue;tot++;const v=src[rr*cw+c2];if(v){ink++;cnt[v]++}}
+    if(src[i]&&ink<=1)lv[i]=0;
+    else if(!src[i]&&tot>=5&&ink>=tot-1){for(let v=2;v<=4;v++)if(cnt[v]>cnt[best])best=v;if(best)lv[i]=best}}}
+  // パレット：1=黒、以降グレー（濃い順）。使っていない色は詰める
+  const full=[[251,250,246],[27,27,31],...(g===1?[[140,140,144]]:g===2?[[105,105,110],[172,172,176]]:[])],used=[...new Set(lv)].filter(v=>v).sort((a,b)=>a-b),map=new Map(used.map((v,k)=>[v,k+1]));
+  const cells=new Uint8Array(Gw*Gh),ox=(Gw-cw)>>1,oy=(Gh-ch)>>1;
+  for(let i=0;i<N;i++)if(lv[i])cells[(oy+((i/cw)|0))*Gw+ox+i%cw]=map.get(lv[i]);
+  return{w:Gw,h:Gh,cw,ch,pal:[full[0],...used.map(v=>full[v])],cells,bg:bgMode==='black'?'#000000':PAPER};
+}
 function buildGrid(){
+  if(lineMode)return buildLine();
   const g=sampleGrid(),d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2,ox=(g.Gw-g.cw)>>1,oy=(g.Gh-g.ch)>>1,cells=new Uint8Array(g.Gw*g.Gh);
   const put=(i,v)=>{cells[(oy+((i/g.cw)|0))*g.Gw+ox+i%g.cw]=v};
   if(g.isB&&g.isB.some(v=>v)&&g.isB.some(v=>!v)){
@@ -586,7 +648,7 @@ function rebuild(note){
   cancelAnimationFrame(rbTimer);rbTimer=requestAnimationFrame(()=>{
     if(!img)return;built=buildGrid();drawPreview();
     $('sum').textContent=`${built.w}×${built.h}マス・${nx*ny}枚・${built.pal.length-1}色`;
-    $('sumNote').textContent=(note?note+' ':'')+(pxMode?`元のドット ${built.cw}×${built.ch} を1マスずつ読み、足りない分は背景で埋めています。`:(!$('pxRow').hidden?'画像を縮小して合わせているので、ドットが抜けたり混ざったりすることがあります。ドット絵なら「ドット絵としてそのまま読む」がおすすめです。':'画像を縮小してマス目に合わせています。'))+(isDark(built.bg)?' 黒いところ':' 白っぽいところ')+'が「塗らないマス」です。';
+    $('sumNote').textContent=(note?note+' ':'')+(lineMode?'マンガ・線画モード：明るさのムラをならして、線は黒、トーンはグレーにしています。':pxMode?`元のドット ${built.cw}×${built.ch} を1マスずつ読み、足りない分は背景で埋めています。`:(!$('pxRow').hidden?'画像を縮小して合わせているので、ドットが抜けたり混ざったりすることがあります。ドット絵なら「ドット絵としてそのまま読む」がおすすめです。':'画像を縮小してマス目に合わせています。'))+(isDark(built.bg)?' 黒いところ':' 白っぽいところ')+'が「塗らないマス」です。';
   });
 }
 function drawPreview(){
@@ -612,15 +674,21 @@ $('okBtn').onclick=()=>{
 
 /* ---------- library ---------- */
 let lib=[];
-function loadLib(){try{const a=JSON.parse(store.get(LIBKEY));return Array.isArray(a)?a:[]}catch(e){return[]}}
+function loadLib(){
+  // パネルを15×15にしたので、それより前（12×12区切り）に作ったパズルは進み具合ごと破棄する
+  let a=[];try{a=JSON.parse(store.get(LIBKEY));if(!Array.isArray(a))a=[]}catch(e){a=[]}
+  const keep=a.filter(e=>e&&e.t===T);
+  if(keep.length!==a.length){a.forEach(e=>{if(e&&e.id&&e.t!==T){store.del('cpk2-p-'+e.id);store.del('cpk2-bg-'+e.id)}});store.set(LIBKEY,JSON.stringify(keep))}
+  return keep;
+}
 function saveLib(){if(!store.set(LIBKEY,JSON.stringify(lib)))$('ovInfo').textContent='この端末には保存できませんでした（ページを閉じると消えます）。'}
-function entryFromP(P,name){return{id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,w:P.w,h:P.h,bg:P.bg,pal:P.pal.map(hex),cells:[...P.cells].map(v=>v.toString(36)).join(''),given:[...P.given].join(''),created:Date.now()}}
+function entryFromP(P,name){return{id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,t:T,w:P.w,h:P.h,bg:P.bg,pal:P.pal.map(hex),cells:[...P.cells].map(v=>v.toString(36)).join(''),given:[...P.given].join(''),created:Date.now()}}
 function PFromEntry(e){const P=mk(e.w,e.h,e.pal.map(unhex));if(/^#[0-9a-f]{6}$/i.test(e.bg||''))P.bg=e.bg;[...e.cells].forEach((ch,i)=>{if(i<P.cells.length)P.cells[i]=Math.min(parseInt(ch,36)||0,P.pal.length-1)});[...(e.given||'')].forEach((ch,i)=>{if(i<P.given.length)P.given[i]=ch==='1'?1:0});return P}
 function sampleEntry(){
-  // サンプル：オリジナルのりんご（12×12）
-  const rows=["......2.33..","......233...","...11121111.","..141111111.",".14111111111",".11111111111",".11111111111",".11111111111","..111111111.","..111111111.","...111.111..","............"];
-  const P=mk(12,12,[[246,243,234],[224,57,43],[122,74,36],[63,163,77],[255,255,255]]);
-  rows.forEach((s,r)=>[...s].forEach((ch,c)=>P.cells[r*12+c]=ch==='.'?0:+ch));
+  // サンプル：オリジナルのりんご（15×15）
+  const rows=["........2.33...", ".......2333....", ".......23......", "...1111211111..", "..14411111111..", ".1441111111111.", ".1411111111111.", ".1111111111111.", ".1111111111111.", ".1111111111111.", ".1111111111111.", "..11111111111..", "..11111111111..", "...111111111...", "....111.111...."];
+  const P=mk(15,15,[[246,243,234],[224,57,43],[122,74,36],[63,163,77],[255,255,255]]);
+  rows.forEach((s,r)=>[...s].forEach((ch,c)=>P.cells[r*15+c]=ch==='.'?0:+ch));
   for(let i=0;i<4;i++){suggestAll(P);if(analyzeAll(P).status==='ok')break}
   const e=entryFromP(P,'サンプル：りんご');e.checked=true;e.auto=[];return e;
 }
@@ -669,7 +737,7 @@ function openPuzzle(id){
 }
 function showOver(){document.body.classList.remove('playing');$('over').hidden=false;$('panelV').hidden=true;G=null;drawOver()}
 function drawOver(){
-  if(!cur)return;const P=cur.P,avail=$('ovWrap').clientWidth||340,s=Math.max(3,Math.floor(Math.min(avail/P.w,Math.max(260,innerHeight*.6)/P.h,28)));ovS=s;
+  if(!cur)return;const P=cur.P,avail=$('ovWrap').clientWidth||340,s0=Math.min((avail-2)/P.w,Math.max(260,innerHeight*.6)/P.h,28),s=s0>=4?Math.floor(s0):Math.max(1.5,Math.floor(s0*4)/4);ovS=s;
   const x=setupCanvas($('ov'),P.w*s+2,P.h*s+2),now=performance.now();let anim=false;
   const th=TH(P.bg);x.fillStyle=th.hid;x.fillRect(0,0,P.w*s+2,P.h*s+2);x.textAlign='center';x.textBaseline='middle';
   for(const Tl of cur.panels){
