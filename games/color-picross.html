@@ -177,7 +177,7 @@ canvas{display:block}
   body.playing main{padding-bottom:150px}
   html:has(body.playing),body.playing{overflow:hidden;overscroll-behavior:none}
   body.playing .bar{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:8px;padding-top:8px}
-  .tbrow{display:flex;gap:8px;justify-content:space-between;align-items:center}.tgrp{display:flex;gap:6px;align-items:center}.tbrow button{min-height:40px;font-size:14px;white-space:nowrap}
+  .tbrow{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:8px}body.playing .tbrow{padding:0 6px}.tgrp{display:flex;gap:6px;align-items:center}.tbrow button{min-height:40px;font-size:14px;white-space:nowrap}
   #pzBtn{flex:none;height:46px}
   @media (max-width:479px){.tl{display:none}.tbrow button{padding:0 9px}#chkBtn{font-size:13px!important;padding:0 7px!important}}
   .palrow{display:flex;gap:5px;align-items:center}.pal2{display:flex;gap:4px;flex:1;min-width:0}
@@ -203,10 +203,11 @@ canvas{display:block}
       <button id="backBtn">← 戻る</button>
       <span class="dot" id="pTitle" style="font-size:20px"></span>
     </div>
+    <!-- 押し間違い防止：チェック・背景・↺・戻す/進むは、色ボタンから離して「← 戻る」の下の段に置く -->
+    <div class="tbrow" id="tbRow"><div class="tgrp"><button id="chkBtn" class="dot" style="padding:0 10px;font-size:15px">チェック</button><button id="bgBtn" aria-label="背景の色を切り替える" style="padding:0 10px;min-height:40px;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px"><span id="bgSw" style="width:20px;height:20px;border-radius:5px;border:1.5px solid #8d8a80"></span>背景</button><button id="pReset" aria-label="このパネルをやり直す" style="padding:0 10px">↺</button></div><div class="tgrp"><button id="bUndo2" aria-label="一手戻す">↶<span class="tl"> 戻す</span></button><button id="bRedo2" aria-label="一手進む"><span class="tl">進む </span>↷</button></div></div>
     <div id="pwrap" style="margin-top:10px"><canvas id="pc"></canvas></div>
     <p id="pMsg"></p>
     <div class="bar" id="ctlBar">
-      <div class="tbrow" id="tbRow"><div class="tgrp"><button id="chkBtn" class="dot" style="padding:0 10px;font-size:15px">チェック</button><button id="bgBtn" aria-label="背景の色を切り替える" style="padding:0 10px;min-height:40px;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px"><span id="bgSw" style="width:20px;height:20px;border-radius:5px;border:1.5px solid #8d8a80"></span>背景</button><button id="pReset" aria-label="このパネルをやり直す" style="padding:0 10px">↺</button></div><div class="tgrp"><button id="bUndo2" aria-label="一手戻す">↶<span class="tl"> 戻す</span></button><button id="bRedo2" aria-label="一手進む"><span class="tl">進む </span>↷</button></div></div>
       <div class="palrow"><div id="ppal" class="pal2"></div><button id="pzBtn" aria-label="いちじ停止" style="padding:0 10px;min-height:40px;font-size:18px">⏸</button></div>
     </div>
   </div>
