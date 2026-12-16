@@ -30,6 +30,15 @@ select,input[type=text]{min-height:44px;border-radius:10px;border:1.5px solid va
 </head>
 <body>
 <style>
+/* 広告枠：高さは最初から固定（読み込みで画面がずれないように）。画面には固定しない。
+   幅728px以上は 728×90、それ未満は 幅100%×50px。枠の下は区切り線＋20px以上あけて、すぐ下にボタンが来ないようにする */
+#adWrap{padding:0 max(2vw,8px) 8px;border-bottom:1.5px solid var(--line);margin-bottom:20px}
+.adslot{box-sizing:border-box;width:100%;height:50px;margin:0 auto;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px dashed var(--line);border-radius:6px;background:light-dark(#fbfbf8,#1f1f24);color:var(--sub);font-size:12px;letter-spacing:.2em}
+@media (min-width:728px){.adslot{width:728px;height:90px}}
+body.playing.noPlayAd #adWrap{display:none}
+</style>
+<div id="adWrap"><div id="adSlot" class="adslot" aria-label="広告"><!-- AD SLOT: ここに広告コード --><span>広告</span></div></div>
+<style>
 header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:16px max(4vw,14px) 10px}
 header .homelink{font-size:14px;color:var(--blue)}
 header h1{font-size:clamp(26px,5vw,38px);line-height:1.05;margin:0}
@@ -158,7 +167,9 @@ canvas{display:block}
   body.playing main{padding-bottom:150px}
   html:has(body.playing),body.playing{overflow:hidden;overscroll-behavior:none}
   body.playing .bar{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:8px;padding-top:8px}
-  .tbrow{display:flex;gap:8px;justify-content:flex-end}.tbrow button{min-height:40px;font-size:14px}
+  .tbrow{display:flex;gap:8px;justify-content:space-between;align-items:center}.tgrp{display:flex;gap:6px;align-items:center}.tbrow button{min-height:40px;font-size:14px;white-space:nowrap}
+  #pzBtn{flex:none;height:46px}
+  @media (max-width:479px){.tl{display:none}.tbrow button{padding:0 9px}#chkBtn{font-size:13px!important;padding:0 7px!important}}
   .palrow{display:flex;gap:5px;align-items:center}.pal2{display:flex;gap:4px;flex:1;min-width:0}
   .pal2 .sw{flex:1 1 0;width:auto;max-width:58px;height:46px}
   #pMsg{font:24px "DotGothic16",monospace;color:var(--red);text-align:center;margin:8px 0 0;min-height:1.3em}
@@ -178,19 +189,15 @@ canvas{display:block}
   </div>
 
   <div class="card" id="panelV" hidden>
-    <div class="row between">
+    <div class="row" style="gap:14px">
       <button id="backBtn">← 戻る</button>
       <span class="dot" id="pTitle" style="font-size:20px"></span>
-      <button id="chkBtn" class="dot" style="padding:0 10px;font-size:15px">チェック</button>
-      <button id="bgBtn" aria-label="背景の色を切り替える" style="padding:0 10px;min-height:40px;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px"><span id="bgSw" style="width:20px;height:20px;border-radius:5px;border:1.5px solid #8d8a80"></span>背景</button>
-      <button id="pReset" aria-label="このパネルをやり直す" style="padding:0 10px">↺</button>
-      <button id="pzBtn" aria-label="いちじ停止" style="padding:0 10px;min-height:40px;font-size:18px">⏸</button>
     </div>
     <div id="pwrap" style="margin-top:10px"><canvas id="pc"></canvas></div>
     <p id="pMsg"></p>
     <div class="bar" id="ctlBar">
-      <div class="tbrow" id="tbRow"><button id="bUndo2" aria-label="一手戻す">↶ 戻す</button><button id="bRedo2" aria-label="一手進む">進む ↷</button></div>
-      <div class="palrow"><div id="ppal" class="pal2"></div></div>
+      <div class="tbrow" id="tbRow"><div class="tgrp"><button id="chkBtn" class="dot" style="padding:0 10px;font-size:15px">チェック</button><button id="bgBtn" aria-label="背景の色を切り替える" style="padding:0 10px;min-height:40px;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px"><span id="bgSw" style="width:20px;height:20px;border-radius:5px;border:1.5px solid #8d8a80"></span>背景</button><button id="pReset" aria-label="このパネルをやり直す" style="padding:0 10px">↺</button></div><div class="tgrp"><button id="bUndo2" aria-label="一手戻す">↶<span class="tl"> 戻す</span></button><button id="bRedo2" aria-label="一手進む"><span class="tl">進む </span>↷</button></div></div>
+      <div class="palrow"><div id="ppal" class="pal2"></div><button id="pzBtn" aria-label="いちじ停止" style="padding:0 10px;min-height:40px;font-size:18px">⏸</button></div>
     </div>
   </div>
 </section>
@@ -861,6 +868,12 @@ function playBg(){const v=store.get('cpk2-bg-'+cur.e.id);return v&&BGS.map(b=>b|
 function updBgBtn(){if(!cur)return;const b=playBg();$('bgSw').style.background=b;$('bgBtn').title=b===GRAY?'背景：グレー':isDark(b)?'背景：黒':'背景：白'}
 $('bgBtn').onclick=()=>{if(!G)return;const list=BGS.map(b=>b||PAPER),i=list.indexOf(playBg()),nx=list[(i+1)%list.length];
   store.set('cpk2-bg-'+cur.e.id,nx);updBgBtn();drawPlay()};
+
+/* ---------- 広告 ----------
+   パネル画面でも広告を出すかどうか。false にするとパネル画面だけ広告枠を消す（盤面がそのぶん大きくなる）。
+   ※本物の広告コードを入れるときも、取り込んだ画像・パズルデータ・遊んだ記録を外部へ送る処理は絶対に追加しないこと */
+const SHOW_AD_ON_PLAY=true;
+document.body.classList.toggle('noPlayAd',!SHOW_AD_ON_PLAY);
 
 /* ---------- tabs / boot ---------- */
 function show(w){const m=w==='make';document.body.classList.toggle('playing',!m&&!!G);$('make').classList.toggle('on',m);$('play').classList.toggle('on',!m);$('tMake').setAttribute('aria-selected',m);$('tPlay').setAttribute('aria-selected',!m);if(m){drawCrop();if(built)drawPreview()}else if(G)layoutPlay();else drawOver()}
