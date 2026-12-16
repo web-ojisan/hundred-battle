@@ -178,6 +178,8 @@ canvas{display:block}
   body.playing .bar{position:fixed;left:0;right:0;bottom:0;margin:0;border-radius:0;justify-content:center;box-shadow:0 -4px 16px rgba(0,0,0,.12)}
   body.playing main{padding-bottom:150px}
   html:has(body.playing),body.playing{overflow:hidden;overscroll-behavior:none}
+  /* iOS Safari はスクロールした位置のまま固まって「← 戻る」が画面の外に出ることがあるので、遊ぶ間は body ごと画面に固定する */
+  body.playing{position:fixed;top:0;left:0;right:0;bottom:0;box-sizing:border-box}
   body.playing .bar{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:8px;padding-top:8px}
   .tbrow{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:8px}body.playing .tbrow{padding:0 6px}.tgrp{display:flex;gap:6px;align-items:center}.tbrow button{min-height:40px;font-size:14px;white-space:nowrap}
   #pzBtn{flex:none;height:46px}
@@ -780,9 +782,9 @@ $('ov').addEventListener('click',e=>{
   const Tl=cur.panels.find(q=>c>=q.t.x&&c<q.t.x+q.t.w&&r>=q.t.y&&r<q.t.y+q.t.h);if(Tl&&!Tl.done)openPanel(Tl.k);
 });
 function openPanel(k){
-  G=cur.panels[k];document.body.classList.add('playing');$('over').hidden=true;$('panelV').hidden=false;$('pTitle').textContent=`パネル ${k+1}`;$('pMsg').textContent='';
+  G=cur.panels[k];window.scrollTo(0,0);document.body.classList.add('playing');$('over').hidden=true;$('panelV').hidden=false;$('pTitle').textContent=`パネル ${k+1}`;$('pMsg').textContent='';
   G.used=[...new Set(G.p.cells)].filter(v=>v).sort((a,b)=>a-b);if(!G.used.includes(ptool))ptool=G.used[0];
-  window.scrollTo(0,0);G.wrong=null;G.grp=null;if(G.sel===undefined)G.sel=-1;drawPPal();updBgBtn();layoutPlay();
+  window.scrollTo(0,0);requestAnimationFrame(()=>{if(scrollY){window.scrollTo(0,0);layoutPlay()}});G.wrong=null;G.grp=null;if(G.sel===undefined)G.sel=-1;drawPPal();updBgBtn();layoutPlay();
 }
 function drawPPal(){
   const el=$('ppal');el.innerHTML='';
