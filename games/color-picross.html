@@ -93,6 +93,8 @@ canvas{display:block}
 
   <div class="card" id="setCard" hidden>
     <h2>3. 大きさと色数</h2>
+    <span class="lbl">1パネルの大きさ</span>
+    <div class="seg" role="radiogroup" aria-label="1パネルの大きさ"><button data-t="10" aria-pressed="false">10×10（やさしい）</button><button data-t="15" aria-pressed="false">15×15（むずかしい）</button></div>
     <div class="setgrid">
       <div><span class="lbl">横のパネル数</span><div class="step"><button data-s="x-1" aria-label="横を減らす">−</button><output id="nxO">2</output><button data-s="x1" aria-label="横を増やす">＋</button></div></div>
       <div><span class="lbl">縦のパネル数</span><div class="step"><button data-s="y-1" aria-label="縦を減らす">−</button><output id="nyO">2</output><button data-s="y1" aria-label="縦を増やす">＋</button></div></div>
@@ -222,15 +224,18 @@ const unhex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const lum=c=>(0.299*c[0]+0.587*c[1]+0.114*c[2]);
 const pop=m=>{let n=0;while(m){m&=m-1;n++}return n};
 const bit=m=>31-Math.clz32(m);
-const T=15,PAPER='#fbfaf6',LIBKEY='cpk2-lib';
+const TS=[10,15]; // 1パネルの大きさ（マス）。パズルごとに覚える（e.t / P.t）
+let T=10; // 作る画面で選んでいる大きさ（前に選んだものを覚えておく：cpk2-t）
+const PAPER='#fbfaf6',LIBKEY='cpk2-lib';
 const isDark=bg=>lum(unhex(bg))<128;
 const GRAY='#8c8a86',BGS=[null,GRAY,'#000000']; // 遊ぶ盤面の背景の切り替え：白（PAPER）→グレー→黒
 const TH=bg=>bg===GRAY?{bold:'#3b3a40',thin:'#75736f',x:'#2b2a30',hid:GRAY,num:'#4a4950',frame:'#5d5b60'}:isDark(bg)?{bold:'#77737f',thin:'#34343b',x:'#9a96a3',hid:'#26262c',num:'#6f6b78',frame:'#55525c'}:{bold:'#8d8a80',thin:'#d6d3ca',x:'#8d8a80',hid:'#ffffff',num:'#aaa498',frame:'#cfcabd'};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 
 /* ---------- puzzle model ---------- */
+{const v=+store.get('cpk2-t');if(TS.includes(v))T=v}
 function mk(w,h,pal){return{w,h,bg:PAPER,pal:pal.map(c=>c.slice()),cells:new Uint8Array(w*h),given:new Uint8Array(w*h)}}
-function tiles(p){const out=[],nx=Math.ceil(p.w/T),ny=Math.ceil(p.h/T);for(let r=0;r<ny;r++)for(let c=0;c<nx;c++)out.push({x:c*T,y:r*T,w:Math.min(T,p.w-c*T),h:Math.min(T,p.h-r*T),r,c});return out}
+function tiles(p){const T=p.t||15,out=[],nx=Math.ceil(p.w/T),ny=Math.ceil(p.h/T);for(let r=0;r<ny;r++)for(let c=0;c<nx;c++)out.push({x:c*T,y:r*T,w:Math.min(T,p.w-c*T),h:Math.min(T,p.h-r*T),r,c});return out}
 function sub(p,t){const q=mk(t.w,t.h,p.pal);for(let r=0;r<t.h;r++)for(let c=0;c<t.w;c++){const i=(t.y+r)*p.w+t.x+c,j=r*t.w+c;q.cells[j]=p.cells[i];q.given[j]=p.given[i]}return q}
 
 /* ---------- solver ---------- */
@@ -357,7 +362,7 @@ function loadBlob(f){
 function setSubj(){if(lineMode){subj={x:crop.x,y:crop.y,w:crop.w,h:crop.h,bgs:null};det=null}else{subj=subjBox(crop);det=detectIn(subj)}}
 function onImage(){
   crop=autoCrop();setSubj();manual=null;pxOff=false;kUser=false;
-  pxMode=!!det&&fitPanels();if(!pxMode)aspectPanels(lineMode?6:2);
+  pxMode=!!det&&fitPanels();if(!pxMode)aspectPanels(Math.round((lineMode?90:30)/T));
   autoK();
   $('cropCard').hidden=$('setCard').hidden=false;
   $('loadMsg').textContent=`${imgData.width}×${imgData.height}px の画像を読み込みました。`;
@@ -413,12 +418,12 @@ function dots(){
   const j0=Math.ceil((subj.y-det.y0)/det.py-.5),j1=Math.floor((subj.y+subj.h-det.y0)/det.py-.5);
   return{i0,j0,cw:Math.max(1,i1-i0+1),ch:Math.max(1,j1-j0+1)};
 }
-const MAXD=240,MAXP=16; // 絵の大きさの上限：16枚×15マス＝240マス（ドット絵モードで読めるドット数も同じ）
+const MAXD=240,maxP=()=>Math.floor(MAXD/T); // 絵の大きさの上限：240マス（15マスなら16枚、10マスなら24枚。ドット絵モードで読めるドット数も同じ）
 function fitPanels(){const d=dots();if(d.cw>MAXD||d.ch>MAXD)return false;nx=Math.max(1,Math.ceil(d.cw/T));ny=Math.max(1,Math.ceil(d.ch/T));return true}
 function waste(a,b){const Gw=a*T,Gh=b*T,sc=Math.max(subj.w/Gw,subj.h/Gh);return Gw*Gh-Math.min(Gw,subj.w/sc)*Math.min(Gh,subj.h/sc)}
 function aspectPanels(base,fixed){
   // fixed: 'x' なら横を固定して縦を合わせる、'y' なら縦を固定
-  const a=subj.h/subj.w,cl=v=>Math.max(1,Math.min(MAXP,v));
+  const a=subj.h/subj.w,cl=v=>Math.max(1,Math.min(maxP(),v));
   if(!fixed)fixed=a>=1?'x':'y';
   if(fixed==='x'){if(base)nx=base;const c=[Math.floor(nx*a),Math.ceil(nx*a)].map(cl);ny=waste(nx,c[0])<=waste(nx,c[1])?c[0]:c[1]}
   else{if(base)ny=base;const c=[Math.floor(ny/a),Math.ceil(ny/a)].map(cl);nx=waste(c[0],ny)<=waste(c[1],ny)?c[0]:c[1]}
@@ -499,7 +504,7 @@ function syncSet(){
 }
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
   const[a,d]=[b.dataset.s[0],+b.dataset.s.slice(1)];
-  if(a==='x')nx=Math.max(1,Math.min(MAXP,nx+d));else ny=Math.max(1,Math.min(MAXP,ny+d));
+  if(a==='x')nx=Math.max(1,Math.min(maxP(),nx+d));else ny=Math.max(1,Math.min(maxP(),ny+d));
   let note='';if(pxMode){const q=dots();if(q.cw>nx*T||q.ch>ny*T){pxMode=false;note='ドット数より小さくしたので、縮小して合わせるモードにしました。'}}
   if(!pxMode&&lockAR)aspectPanels(0,a);
   if(!pxMode)manual={nx,ny};
@@ -507,9 +512,14 @@ document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{
 });
 document.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{bgMode=b.dataset.bg;document.querySelectorAll('[data-bg]').forEach(q=>q.setAttribute('aria-pressed',q===b));rebuild()});
 document.querySelectorAll('[data-mg]').forEach(b=>b.onclick=()=>{mergeLv=+b.dataset.mg;document.querySelectorAll('[data-mg]').forEach(q=>q.setAttribute('aria-pressed',q===b));rebuild()});
+const syncT=()=>document.querySelectorAll('[data-t]').forEach(q=>q.setAttribute('aria-pressed',+q.dataset.t===T));syncT();
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const old=T;T=+b.dataset.t;store.set('cpk2-t',String(T));syncT();if(!img||old===T)return;
+  // 絵の大きさ（マス数）がなるべく変わらないよう、パネル数を換算する
+  const cv=v=>Math.max(1,Math.min(maxP(),Math.round(v*old/T)));nx=cv(nx);ny=cv(ny);if(manual)manual={nx:cv(manual.nx),ny:cv(manual.ny)};
+  cropChanged()});
 document.querySelectorAll('[data-lm]').forEach(b=>b.onclick=()=>{lineMode=b.dataset.lm==='1';document.querySelectorAll('[data-lm]').forEach(q=>q.setAttribute('aria-pressed',q===b));
   if(!img){syncSet();return}
-  if(lineMode&&Math.max(nx,ny)<6){manual=null;setSubj();aspectPanels(6)} // マンガは細かいので、最初から大きめに
+  if(lineMode&&Math.max(nx,ny)*T<90){manual=null;setSubj();aspectPanels(Math.round(90/T))} // マンガは細かいので、最初から大きめに
   cropChanged()});
 document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{lineLv=+b.dataset.lv;document.querySelectorAll('[data-lv]').forEach(q=>q.setAttribute('aria-pressed',q===b));rebuild()});
 document.querySelectorAll('[data-lw]').forEach(b=>b.onclick=()=>{lineW=+b.dataset.lw;document.querySelectorAll('[data-lw]').forEach(q=>q.setAttribute('aria-pressed',q===b));rebuild()});
@@ -518,7 +528,7 @@ $('pxMode').onchange=()=>{
   let note='';
   pxOff=!$('pxMode').checked;
   if($('pxMode').checked&&det){manual={nx,ny};pxMode=fitPanels();if(!pxMode)note='ドットの数が多すぎる（240を超える）ため、ドット絵モードは使えません。'}
-  else{pxMode=false;if(manual){nx=manual.nx;ny=manual.ny}else aspectPanels(2)}
+  else{pxMode=false;if(manual){nx=manual.nx;ny=manual.ny}else aspectPanels(Math.round(30/T))}
   autoK();syncSet();drawCrop();rebuild(note);
 };
 $('lockAR').onchange=()=>{lockAR=$('lockAR').checked;if(lockAR&&!pxMode){aspectPanels(0,'x');manual={nx,ny}}syncSet();rebuild()};
@@ -662,7 +672,7 @@ function drawPreview(){
 $('okBtn').onclick=()=>{
   if(!built)return;const b=$('okBtn');b.disabled=true;b.textContent='問題を作っています…';
   setTimeout(()=>{
-    const P=mk(built.w,built.h,built.pal);P.cells=built.cells.slice();P.bg=built.bg;
+    const P=mk(built.w,built.h,built.pal);P.t=T;P.cells=built.cells.slice();P.bg=built.bg;
     let added=0,res=null;for(let i=0;i<4;i++){added+=suggestAll(P);res=analyzeAll(P);if(res.status==='ok')break}
     // 最終チェックで「推理だけで解ける」にならなかったパネルは、最初から完成済みにする
     const auto=res.per.map((q,i)=>q.status==='ok'?-1:i).filter(i=>i>=0);
@@ -678,18 +688,18 @@ let lib=[];
 function loadLib(){
   // パネルを15×15にしたので、それより前（12×12区切り）に作ったパズルは進み具合ごと破棄する
   let a=[];try{a=JSON.parse(store.get(LIBKEY));if(!Array.isArray(a))a=[]}catch(e){a=[]}
-  const keep=a.filter(e=>e&&e.t===T);
-  if(keep.length!==a.length){a.forEach(e=>{if(e&&e.id&&e.t!==T){store.del('cpk2-p-'+e.id);store.del('cpk2-bg-'+e.id)}});store.set(LIBKEY,JSON.stringify(keep))}
+  const keep=a.filter(e=>e&&TS.includes(e.t));
+  if(keep.length!==a.length){a.forEach(e=>{if(e&&e.id&&!TS.includes(e.t)){store.del('cpk2-p-'+e.id);store.del('cpk2-bg-'+e.id)}});store.set(LIBKEY,JSON.stringify(keep))}
   return keep;
 }
 function saveLib(){if(!store.set(LIBKEY,JSON.stringify(lib)))$('ovInfo').textContent='この端末には保存できませんでした（ページを閉じると消えます）。'}
-function entryFromP(P,name){return{id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,t:T,w:P.w,h:P.h,bg:P.bg,pal:P.pal.map(hex),cells:[...P.cells].map(v=>v.toString(36)).join(''),given:[...P.given].join(''),created:Date.now()}}
-function PFromEntry(e){const P=mk(e.w,e.h,e.pal.map(unhex));if(/^#[0-9a-f]{6}$/i.test(e.bg||''))P.bg=e.bg;[...e.cells].forEach((ch,i)=>{if(i<P.cells.length)P.cells[i]=Math.min(parseInt(ch,36)||0,P.pal.length-1)});[...(e.given||'')].forEach((ch,i)=>{if(i<P.given.length)P.given[i]=ch==='1'?1:0});return P}
+function entryFromP(P,name){return{id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,t:P.t,w:P.w,h:P.h,bg:P.bg,pal:P.pal.map(hex),cells:[...P.cells].map(v=>v.toString(36)).join(''),given:[...P.given].join(''),created:Date.now()}}
+function PFromEntry(e){const P=mk(e.w,e.h,e.pal.map(unhex));P.t=e.t;if(/^#[0-9a-f]{6}$/i.test(e.bg||''))P.bg=e.bg;[...e.cells].forEach((ch,i)=>{if(i<P.cells.length)P.cells[i]=Math.min(parseInt(ch,36)||0,P.pal.length-1)});[...(e.given||'')].forEach((ch,i)=>{if(i<P.given.length)P.given[i]=ch==='1'?1:0});return P}
 function sampleEntry(){
   // サンプル：オリジナルのりんご（15×15）
   const rows=["........2.33...", ".......2333....", ".......23......", "...1111211111..", "..14411111111..", ".1441111111111.", ".1411111111111.", ".1111111111111.", ".1111111111111.", ".1111111111111.", ".1111111111111.", "..11111111111..", "..11111111111..", "...111111111...", "....111.111...."];
   const P=mk(15,15,[[246,243,234],[224,57,43],[122,74,36],[63,163,77],[255,255,255]]);
-  rows.forEach((s,r)=>[...s].forEach((ch,c)=>P.cells[r*15+c]=ch==='.'?0:+ch));
+  P.t=15;rows.forEach((s,r)=>[...s].forEach((ch,c)=>P.cells[r*15+c]=ch==='.'?0:+ch));
   for(let i=0;i<4;i++){suggestAll(P);if(analyzeAll(P).status==='ok')break}
   const e=entryFromP(P,'サンプル：りんご');e.checked=true;e.auto=[];return e;
 }
@@ -697,7 +707,7 @@ function checkNote(e){
   if(!e.checked)return'';const n=(e.auto||[]).length;
   return n?` ${n}枚は推理だけで解けるか確認できなかったので、最初から完成済みにしています。`:' 全パネル、推理だけで解けることを確認済みです。';
 }
-function fillLib(){const s=$('lib');s.innerHTML='';lib.forEach(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=`${e.name}（${Math.ceil(e.w/T)*Math.ceil(e.h/T)}枚）`;s.appendChild(o)});if(cur)s.value=cur.e.id}
+function fillLib(){const s=$('lib');s.innerHTML='';lib.forEach(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=`${e.name}（${Math.ceil(e.w/e.t)*Math.ceil(e.h/e.t)}枚）`;s.appendChild(o)});if(cur)s.value=cur.e.id}
 $('lib').onchange=()=>openPuzzle($('lib').value);
 
 /* ---------- play ---------- */
