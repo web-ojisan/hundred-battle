@@ -184,7 +184,10 @@ canvas{display:block}
   @media (max-width:479px){.tl{display:none}.tbrow button{padding:0 9px}#chkBtn{font-size:13px!important;padding:0 7px!important}}
   .palrow{display:flex;gap:5px;align-items:center}.pal2{display:flex;gap:4px;flex:1;min-width:0}
   .pal2 .sw{flex:1 1 0;width:auto;max-width:58px;height:46px}
-  #pMsg{font:24px "DotGothic16",monospace;color:var(--red);text-align:center;margin:8px 0 0;min-height:1.3em}
+  #pMsg{font:18px/1.15 "DotGothic16",monospace;color:var(--red);text-align:right;margin:0;flex:1;min-width:0}
+  /* 全体図の下の四角い広告枠（高さは最初から固定。上のボタンとは区切り線＋余白で離す） */
+  #adBox{margin-top:24px;padding-top:24px;border-top:1.5px solid var(--line)}
+  #adBox .adslot{width:300px;max-width:100%;height:250px}
   </style>
   <div class="card" id="over">
     <div class="row"><select id="lib" aria-label="パズルを選ぶ"></select></div>
@@ -198,17 +201,18 @@ canvas{display:block}
       <button id="resetBtn">最初からやり直す</button>
       <button id="delBtn">このパズルを削除</button>
     </div>
+    <div id="adBox"><div id="adSlot2" class="adslot" aria-label="広告"><!-- AD SLOT: ここに広告コード --><span>広告</span></div></div>
   </div>
 
   <div class="card" id="panelV" hidden>
     <div class="row" style="gap:14px">
       <button id="backBtn">← 戻る</button>
-      <span class="dot" id="pTitle" style="font-size:20px"></span>
+      <span class="dot" id="pTitle" style="font-size:20px;white-space:nowrap"></span>
+      <p id="pMsg"></p>
     </div>
     <!-- 押し間違い防止：チェック・背景・↺・戻す/進むは、色ボタンから離して「← 戻る」の下の段に置く -->
     <div class="tbrow" id="tbRow"><div class="tgrp"><button id="chkBtn" class="dot" style="padding:0 10px;font-size:15px">チェック</button><button id="bgBtn" aria-label="背景の色を切り替える" style="padding:0 10px;min-height:40px;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px"><span id="bgSw" style="width:20px;height:20px;border-radius:5px;border:1.5px solid #8d8a80"></span>背景</button><button id="pReset" aria-label="このパネルをやり直す" style="padding:0 10px">↺</button></div><div class="tgrp"><button id="bUndo2" aria-label="一手戻す">↶<span class="tl"> 戻す</span></button><button id="bRedo2" aria-label="一手進む"><span class="tl">進む </span>↷</button></div></div>
     <div id="pwrap" style="margin-top:10px"><canvas id="pc"></canvas></div>
-    <p id="pMsg"></p>
     <div class="bar" id="ctlBar">
       <div class="palrow"><div id="ppal" class="pal2"></div><button id="pzBtn" aria-label="いちじ停止" style="padding:0 10px;min-height:40px;font-size:18px">⏸</button></div>
     </div>
@@ -794,14 +798,14 @@ function layoutPlay(){
   // 盤面とヒントが、画面（拡大していないときの見え方）の中に必ず収まる大きさを探す。
   // スクロールが要らないようにして、盤面を触ったらいつでも塗れるようにする
   const de=document.documentElement,avail=($('pwrap').clientWidth||de.clientWidth)-4,
-    top=$('pwrap').getBoundingClientRect().top+scrollY,below=($('pMsg').offsetHeight||32)+16+($('ctlBar').offsetHeight||110)+8,
+    top=$('pwrap').getBoundingClientRect().top+scrollY,below=10+($('ctlBar').offsetHeight||110)+8,
     availH=Math.max(160,de.clientHeight-top-below);
   const cw=f=>Math.round(f*1.25),gap=()=>2,tw=(f,t)=>{mctx.font=`700 ${f}px "M PLUS 1p",sans-serif`;return Math.max(cw(f),Math.ceil(mctx.measureText(t).width)+6)},
     rowW=f=>Math.max(cw(f),...G.cl.rows.map(rs=>rs.reduce((a,r)=>a+tw(f,String(r.l))+gap(),0))),colH=f=>mc*(cw(f)+gap());
   const fits=(s,f)=>rowW(f)+6+p.w*s+2<=avail&&colH(f)+6+p.h*s+2<=availH;
   // まずマスを優先して大きく。ヒントの文字はマスの半分を目安に、入りきらなければ文字だけ先に小さくする（最小9px）
   let s=64,f=0;
-  for(;s>=8;s--){let ff=Math.max(9,Math.round(s*.5));while(ff>9&&!fits(s,ff)&&ff>s*.38)ff--;if(fits(s,ff)){f=ff;break}}
+  for(;s>=8;s--){let ff=Math.max(9,Math.round(s*.5));while(ff>9&&!fits(s,ff)&&ff>s*.3)ff--;if(fits(s,ff)){f=ff;break}}
   if(!f){s=8;f=9}
   L={s,f,g:gap(),cw:cw(f),tw:t=>tw(f,t),ox:Math.ceil(rowW(f))+6,oy:colH(f)+6};$('pc').dataset.geo=[s,L.ox,L.oy].join(',');drawPlay();
 }
@@ -949,9 +953,10 @@ $('bgBtn').onclick=()=>{if(!G)return;const list=BGS.map(b=>b||PAPER),i=list.inde
   store.set('cpk2-bg-'+cur.e.id,nx);updBgBtn();drawPlay()};
 
 /* ---------- 広告 ----------
-   パネル画面でも広告を出すかどうか。false にするとパネル画面だけ広告枠を消す（盤面がそのぶん大きくなる）。
+   パネル画面でも上の広告を出すかどうか。false にするとパネル画面だけ広告枠を消す（盤面がそのぶん大きくなる）。
+   広告は「作る画面の上の帯」と「全体図の下の四角い枠（#adBox）」に置き、パネルを解いている間は出さない。
    ※本物の広告コードを入れるときも、取り込んだ画像・パズルデータ・遊んだ記録を外部へ送る処理は絶対に追加しないこと */
-const SHOW_AD_ON_PLAY=true;
+const SHOW_AD_ON_PLAY=false;
 document.body.classList.toggle('noPlayAd',!SHOW_AD_ON_PLAY);
 
 /* ---------- tabs / boot ---------- */
