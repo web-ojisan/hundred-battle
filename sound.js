@@ -32,7 +32,10 @@
   })();
   function resolve(src) { return /^(https?:|data:|blob:|\/)/.test(src) ? src : BASE + src; }
 
-  var ctx = null, master = null, buses = {}, enabled = { sfx: true, bgm: true };
+  var ctx = null, master = null, buses = {}, enabled = { sfx: true, bgm: true }, vols = {};
+
+  // iPad/iPhone：マナーモード（消音スイッチ）中でも効果音が鳴るようにする（対応している Safari だけ）
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
 
   function getCtx() {
     try {
@@ -44,29 +47,42 @@
         buses.master = master;
         buses.sfx = ctx.createGain(); buses.sfx.connect(master);
         buses.bgm = ctx.createGain(); buses.bgm.connect(master);
+        Object.keys(vols).forEach(function (k) { if (buses[k]) buses[k].gain.value = vols[k]; });
       }
-      if (ctx.state === 'suspended') ctx.resume();
+      // iOS は画面ロック・アプリ切り替え・通知音などのあと 'suspended' か 'interrupted' で止まるので、どちらでも再開を頼む
+      if (ctx.state !== 'running' && ctx.state !== 'closed') { var pr = ctx.resume(); if (pr && pr.catch) pr.catch(function () {}); }
       return ctx;
     } catch (e) { return null; }
   }
   function bus(name) { getCtx(); return buses[name] || buses.sfx; }
 
-  // iOS はユーザー操作の中で一度音を出さないと解禁されないので、無音を1サンプル鳴らす
-  var unlocked = false;
+  // iOS はユーザー操作の中でないと音を出させてくれない。最初の1回だけでなく、止まっていればタップのたびに
+  // その場で再開して無音を1サンプル鳴らす（途中で止められても、次のタップで戻る）
+  var unlocked = false, rebuildT = 0;
   function unlock() {
-    var c = getCtx(); if (!c || unlocked) return;
+    var c = getCtx(); if (!c) return;
+    if (unlocked && c.state === 'running') return;
     try {
       var b = c.createBuffer(1, 1, 22050), s = c.createBufferSource();
       s.buffer = b; s.connect(c.destination); s.start(0);
       unlocked = true;
     } catch (e) {}
+    // それでも動き出さないときは（iOS で中断のあと戻らなくなることがある）、BGM が鳴っていなければ作り直す
+    clearTimeout(rebuildT);
+    rebuildT = setTimeout(function () {
+      if (!ctx || ctx.state === 'running' || cur) return;
+      try { ctx.close(); } catch (e) {}
+      ctx = null; buses = {}; master = null; unlocked = false;
+    }, 600);
   }
   ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) {
-    document.addEventListener(ev, function h() {
-      unlock();
-      if (unlocked) document.removeEventListener(ev, h, true);
-    }, true);
+    document.addEventListener(ev, function () { if (!ctx || ctx.state !== 'running' || !unlocked) unlock(); }, true);
   });
+  // 画面に戻ってきたときも再開を試す（ここで戻らなくても、次のタップで戻る）
+  function wake() { if (ctx && document.visibilityState === 'visible') getCtx(); }
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('pageshow', wake);
+  window.addEventListener('focus', wake);
 
   // ---------- 音の部品 ----------
   // 単音（減衰する矩形波など）。delay は今からの秒数。
@@ -283,7 +299,7 @@
       if (which === 'bgm' && !on) bgmStop();
     },
     isEnabled: function (which) { return !!enabled[which]; },
-    volume: function (which, v) { var b = bus(which); if (b) b.gain.value = v; },
+    volume: function (which, v) { vols[which] = v; var b = bus(which); if (b) b.gain.value = v; },
   };
 
   // =====================================================================
