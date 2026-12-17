@@ -159,7 +159,13 @@ canvas{display:block}
   #over .ovwrap{display:flex;justify-content:center}
   #ov{cursor:pointer;touch-action:manipulation}
   #ovMsg{font:22px/1.3 "DotGothic16",monospace;margin:10px 0 0;text-align:center}
-  #lib{flex:1 1 200px;max-width:100%}
+  /* パズル一覧：サムネ（いまの全体図。クリアしたパネルだけ絵が見え、まだのパネルは「？」） */
+  #libGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:10px}
+  .lcard{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px 12px;min-height:0;height:auto;border-radius:14px;white-space:normal}
+  .lcard .lth{width:100%;height:170px;display:flex;align-items:center;justify-content:center}
+  .lcard .lname{font-weight:700;font-size:15px;line-height:1.3;word-break:break-all}
+  .lcard .lprog{font:15px "DotGothic16",monospace;color:var(--sub)}.lcard .lprog.done{color:var(--red)}
+  #ovName{font-weight:700;font-size:17px;flex:1;min-width:0;word-break:break-all}
   #pwrap{display:flex;justify-content:center;overflow:hidden;position:relative}
   #pmenu{position:absolute;top:0;left:0;display:flex;flex-direction:column;gap:5px;box-sizing:border-box}
   #pmenu button{min-height:40px;padding:0 4px;font-size:14px;white-space:nowrap;width:100%;display:flex;align-items:center;justify-content:center;gap:6px}
@@ -203,8 +209,13 @@ canvas{display:block}
   #adBox{margin-top:24px;padding-top:24px;border-top:1.5px solid var(--line)}
   #adBox .adslot{width:300px;max-width:100%;height:250px}
   </style>
-  <div class="card" id="over">
-    <div class="row"><select id="lib" aria-label="パズルを選ぶ"></select></div>
+  <div class="card" id="listV">
+    <h2 style="margin:0">パズルをえらぶ</h2>
+    <p class="small" style="margin:4px 0 0">絵はクリアしたパネルだけ見えます。新しいパズルは「作る」から。</p>
+    <div id="libGrid"></div>
+  </div>
+  <div class="card" id="over" hidden>
+    <div class="row"><button id="toList">← 一覧へ</button><span id="ovName"></span></div>
     <p class="small" id="ovInfo" style="margin:8px 0">番号のパネルをタップして遊びます。クリアすると絵が現れます。</p>
     <div class="ovwrap" id="ovWrap"><canvas id="ov"></canvas></div>
     <p id="ovMsg"></p>
@@ -730,8 +741,38 @@ function checkNote(e){
   if(!e.checked)return'';const n=(e.auto||[]).length;
   return n?` ${n}枚は推理だけで解けるか確認できなかったので、最初から完成済みにしています。`:' 全パネル、推理だけで解けることを確認済みです。';
 }
-function fillLib(){const s=$('lib');s.innerHTML='';lib.forEach(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=`${e.name}（${Math.ceil(e.w/e.t)*Math.ceil(e.h/e.t)}枚）`;s.appendChild(o)});if(cur)s.value=cur.e.id}
-$('lib').onchange=()=>openPuzzle($('lib').value);
+function fillLib(){if(cur)$('ovName').textContent=cur.e.name||''}
+// 一覧のサムネ用：保存した進み具合から、どのパネルが完成しているかだけを調べる（ヒント計算はしない）
+function thumbState(e){
+  const P=PFromEntry(e),pr=loadProg(e.id),autoSet=new Set(Array.isArray(e.auto)?e.auto:[]);
+  const panels=tiles(P).map((t,k)=>{const p=sub(P,t),fs=pr&&pr.f&&pr.f[k],empty=!p.cells.some(v=>v);
+    let done=empty||autoSet.has(k);
+    if(!done&&fs&&fs.length===p.cells.length)done=p.cells.every((v,i)=>{const ch=fs[i],f=ch==='x'?255:parseInt(ch,36)||0;return v?(f===v||!!p.given[i]):(f===0||f===255)});
+    return{t,done,empty}});
+  return{P,panels}}
+function drawThumb(cv,e,box){
+  const{P,panels}=thumbState(e),s=Math.min(box/P.w,box/P.h),W=Math.max(1,Math.round(P.w*s)),H=Math.max(1,Math.round(P.h*s)),x=setupCanvas(cv,W+2,H+2),th=TH(P.bg);
+  x.fillStyle=th.hid;x.fillRect(0,0,W+2,H+2);x.textAlign='center';x.textBaseline='middle';
+  for(const q of panels){const X=1+q.t.x*s,Y=1+q.t.y*s,w=q.t.w*s,h=q.t.h*s;
+    if(q.done){x.fillStyle=P.bg;x.fillRect(X,Y,w,h);for(let r=0;r<q.t.h;r++)for(let c=0;c<q.t.w;c++){const v=P.cells[(q.t.y+r)*P.w+q.t.x+c];if(v){x.fillStyle=hex(P.pal[v]);x.fillRect(X+c*s,Y+r*s,Math.ceil(s),Math.ceil(s))}}}
+    else{x.font=`${Math.max(9,Math.round(Math.min(w,h)*.5))}px "DotGothic16",monospace`;x.fillStyle=th.num;x.fillText('？',X+w/2,Y+h/2+1)}}
+  const all=panels.every(q=>q.done);
+  if(!all){x.strokeStyle=th.frame;x.lineWidth=1;for(const q of panels)if(!q.done)x.strokeRect(1+q.t.x*s,1+q.t.y*s,q.t.w*s,q.t.h*s)}
+  x.strokeStyle=th.bold;x.lineWidth=2;x.strokeRect(1,1,W,H);
+  const tot=panels.filter(q=>!q.empty).length,dn=panels.filter(q=>q.done&&!q.empty).length;return{all,tot,dn}}
+function showList(){
+  document.body.classList.remove('playing');G=null;$('over').hidden=true;$('panelV').hidden=true;$('listV').hidden=false;renderList()}
+function renderList(){
+  const g=$('libGrid');g.innerHTML='';
+  lib.forEach(e=>{const b=document.createElement('button');b.className='lcard';b.type='button';
+    const th=document.createElement('div');th.className='lth';const cv=document.createElement('canvas');th.appendChild(cv);b.appendChild(th);
+    const nm=document.createElement('div');nm.className='lname';nm.textContent=e.name||'';b.appendChild(nm);
+    const pg=document.createElement('div');pg.className='lprog';b.appendChild(pg);g.appendChild(b);
+    const r=drawThumb(cv,e,Math.min(170,b.clientWidth-20||170));
+    pg.textContent=r.all?'完成！':`クリア ${r.dn} / ${r.tot}`;pg.classList.toggle('done',r.all);
+    b.setAttribute('aria-label',`${e.name}　${pg.textContent}`);
+    b.onclick=()=>openPuzzle(e.id)})}
+$('toList').onclick=showList;
 
 /* ---------- play ---------- */
 let cur=null,G=null,ptool=1,pdrag=null,flash=-1,L={},reveal=null,ovS=8;
@@ -769,7 +810,7 @@ function openPuzzle(id){
     const Tl={k,t,p,cl,fill,empty:!p.cells.some(v=>v),auto:autoSet.has(k),m:pr&&Array.isArray(pr.m)?(pr.m[k]|0):0};Tl.done=Tl.empty||Tl.auto||isDone(Tl);return Tl})};
   store.set('cpk2-last',e.id);fillLib();$('ovInfo').textContent='番号のパネルをタップして遊びます。クリアすると絵が現れます。'+checkNote(e);showOver();
 }
-function showOver(){document.body.classList.remove('playing');$('over').hidden=false;$('panelV').hidden=true;G=null;drawOver()}
+function showOver(){document.body.classList.remove('playing');$('listV').hidden=true;$('over').hidden=false;$('panelV').hidden=true;G=null;drawOver()}
 function drawOver(){
   if(!cur)return;const P=cur.P,avail=$('ovWrap').clientWidth||340,s0=Math.min((avail-2)/P.w,Math.max(260,innerHeight*.6)/P.h,28),s=s0>=4?Math.floor(s0):Math.max(1.5,Math.floor(s0*4)/4);ovS=s;
   const x=setupCanvas($('ov'),P.w*s+2,P.h*s+2),now=performance.now();let anim=false;
@@ -783,14 +824,12 @@ function drawOver(){
       x.globalAlpha=1}
     if(a>0){x.globalAlpha=a;x.fillStyle=P.bg;x.fillRect(X,Y,W,H);for(let i=0;i<Tl.p.cells.length;i++){const v=Tl.p.cells[i];if(v){x.fillStyle=hex(P.pal[v]);x.fillRect(X+(i%Tl.t.w)*s,Y+((i/Tl.t.w)|0)*s,s,s)}}x.globalAlpha=1}
   }
-  if(!cur.panels.every(Tl=>Tl.done))for(const Tl of cur.panels)if(star(Tl)){const r=Math.max(6,Math.min(14,s*1.1)),cx=1+Tl.t.x*s+r+3,cy=1+Tl.t.y*s+r+3;
-    x.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;x.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}x.closePath();x.fillStyle='#ffd23f';x.fill();x.strokeStyle='#5a4300';x.lineWidth=1.2;x.stroke()}
   const all=cur.panels.every(Tl=>Tl.done);
   if(!all){x.strokeStyle=th.frame;x.lineWidth=1.5;for(const Tl of cur.panels)if(!Tl.done||(reveal&&reveal.k===Tl.k&&anim))x.strokeRect(1+Tl.t.x*s,1+Tl.t.y*s,Tl.t.w*s,Tl.t.h*s)}
   x.strokeStyle=th.bold;x.lineWidth=2;x.strokeRect(1,1,P.w*s,P.h*s);
   const tot=cur.panels.filter(Tl=>!Tl.empty).length,dn=cur.panels.filter(Tl=>Tl.done&&!Tl.empty).length;
   const st=cur.panels.filter(star).length,play=cur.panels.filter(Tl=>!Tl.empty&&!Tl.auto).length;
-  $('ovMsg').textContent=all?(st===play?'完成！ 全パネル チェックなし ★ パーフェクト！':`完成！ チェックなしでクリア ★ ${st} / ${play}`):`クリア ${dn} / ${tot}　★ ${st}`;
+  $('ovMsg').textContent=all?(st===play?'完成！ 全パネル チェックなし ★ パーフェクト！':'完成！'):`クリア ${dn} / ${tot}`;
   $('ovMsg').style.color=all?'var(--red)':'';
   if(anim)requestAnimationFrame(drawOver);else reveal=null;
 }
@@ -799,7 +838,7 @@ $('ov').addEventListener('click',e=>{
   const Tl=cur.panels.find(q=>c>=q.t.x&&c<q.t.x+q.t.w&&r>=q.t.y&&r<q.t.y+q.t.h);if(Tl&&!Tl.done)openPanel(Tl.k);
 });
 function openPanel(k){
-  G=cur.panels[k];window.scrollTo(0,0);document.body.classList.add('playing');$('over').hidden=true;$('panelV').hidden=false;$('pTitle').textContent=`パネル ${k+1}`;pmsg('');
+  G=cur.panels[k];window.scrollTo(0,0);document.body.classList.add('playing');$('listV').hidden=true;$('over').hidden=true;$('panelV').hidden=false;$('pTitle').textContent=`パネル ${k+1}`;pmsg('');
   G.used=[...new Set(G.p.cells)].filter(v=>v).sort((a,b)=>a-b);if(!G.used.includes(ptool))ptool=G.used[0];
   window.scrollTo(0,0);requestAnimationFrame(()=>{if(scrollY){window.scrollTo(0,0);layoutPlay()}});G.wrong=null;G.grp=null;if(G.sel===undefined)G.sel=-1;drawPPal();updBgBtn();layoutPlay();
 }
@@ -893,7 +932,7 @@ function checkDone(d){
   if(G&&!G.done&&isDone(G)){
     if(d)d.stop=true;endGrp();G.done=true;L.hl=-1;G.sel=-1;saveProg();drawPPal();updUR();const k=G.k,all=cur.panels.every(q=>q.done);
     if(window.Sound)setTimeout(()=>Sound.play(all?'boss-clear':'shakin'),120); // パネルクリア＝シャキーン、全部そろったら達成の和音
-    pmsg((all?'全パネル クリア！':`パネル ${k+1} クリア！`)+(G.m===0?' ★チェックなし':''));
+    pmsg((all?'全パネル クリア！':`パネル ${k+1} クリア！`));
     setTimeout(()=>{if(G&&G.k===k){reveal={k,t0:performance.now()};showOver();$('over').scrollIntoView({block:'start'});if(all)setTimeout(celebrate,1000)}},1200);
   }
 }
@@ -933,7 +972,7 @@ $('chkBtn').onclick=()=>{
 };
 twoStep($('pReset'),'↺ やり直し','もう一度押す',()=>{if(!G)return;G.fill=initFill(G.p,G.cl);G.m=0;G.done=false;G.wrong=null;G.hist=[];G.fut=[];pmsg('');drawPPal();drawPlay();saveProg()});
 twoStep($('resetBtn'),'最初からやり直す','もう一度押すとリセット',()=>{store.del('cpk2-p-'+cur.e.id);openPuzzle(cur.e.id)});
-twoStep($('delBtn'),'このパズルを削除','もう一度押すと削除',()=>{store.del('cpk2-p-'+cur.e.id);store.del('cpk2-bg-'+cur.e.id);lib=lib.filter(e=>e!==cur.e);if(!lib.length)lib.push(sampleEntry());saveLib();openPuzzle(lib[0].id)});
+twoStep($('delBtn'),'このパズルを削除','もう一度押すと削除',()=>{store.del('cpk2-p-'+cur.e.id);store.del('cpk2-bg-'+cur.e.id);lib=lib.filter(e=>e!==cur.e);if(!lib.length)lib.push(sampleEntry());saveLib();cur=null;showList()});
 
 
 /* ---------- 全パネル完成の演出：絵が波のように現れる＋花火と紙吹雪＋ファンファーレ ---------- */
@@ -941,7 +980,7 @@ let celeRaf=0;
 function celebrate(){
   if(!cur)return;const P=cur.P,el=$('cele');el.hidden=false;
   const st=cur.panels.filter(star).length,play=cur.panels.filter(Tl=>!Tl.empty&&!Tl.auto).length;
-  $('celeName').textContent=cur.e.name||'';$('celeStar').textContent=st===play?'★ チェックなしで パーフェクト！ ★':`チェックなしでクリア ★ ${st} / ${play}`;
+  $('celeName').textContent=cur.e.name||'';$('celeStar').textContent=st===play?'★ チェックなしで パーフェクト！ ★':'';
   const vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight,s=Math.max(2,Math.floor(Math.min(vw*.78/P.w,vh*.48/P.h)));
   const pc=setupCanvas($('celePic'),P.w*s,P.h*s),fx=$('celeFx'),fw=fx.clientWidth,fh=fx.clientHeight,x=setupCanvas(fx,fw,fh);
   fx.style.width=fx.style.height='';
@@ -988,12 +1027,12 @@ const SHOW_AD_ON_PLAY=false;
 document.body.classList.toggle('noPlayAd',!SHOW_AD_ON_PLAY);
 
 /* ---------- tabs / boot ---------- */
-function show(w){const m=w==='make';document.body.classList.toggle('playing',!m&&!!G);$('make').classList.toggle('on',m);$('play').classList.toggle('on',!m);$('tMake').setAttribute('aria-selected',m);$('tPlay').setAttribute('aria-selected',!m);if(m){drawCrop();if(built)drawPreview()}else if(G)layoutPlay();else drawOver()}
-$('tMake').onclick=()=>show('make');$('tPlay').onclick=()=>show('play');
+function show(w){const m=w==='make';document.body.classList.toggle('playing',!m&&!!G);$('make').classList.toggle('on',m);$('play').classList.toggle('on',!m);$('tMake').setAttribute('aria-selected',m);$('tPlay').setAttribute('aria-selected',!m);if(m){drawCrop();if(built)drawPreview()}else if(G)layoutPlay();else if(!$('listV').hidden)renderList();else drawOver()}
+$('tMake').onclick=()=>show('make');$('tPlay').onclick=()=>{show('play');showList()};
 applyPref();
 lib=loadLib();if(!lib.length){lib.push(sampleEntry());saveLib()}
-openPuzzle(store.get('cpk2-last')||lib[0].id);
-let rsT=0;new ResizeObserver(()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if($('make').classList.contains('on')){drawCrop();if(built)drawPreview()}else if(G)layoutPlay();else drawOver()},80)}).observe(document.querySelector('main'));
+showList();
+let rsT=0;new ResizeObserver(()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if($('make').classList.contains('on')){drawCrop();if(built)drawPreview()}else if(G)layoutPlay();else if(!$('listV').hidden)renderList();else drawOver()},80)}).observe(document.querySelector('main'));
 }
 </script>
 <span id="pauseTrigger" hidden></span>
