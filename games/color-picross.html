@@ -203,7 +203,9 @@ canvas{display:block}
   .tbrow{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:8px}body.playing .tbrow{padding:0 6px}.tgrp{display:flex;gap:6px;align-items:center}.tbrow button{min-height:40px;font-size:14px;white-space:nowrap}
   #pzBtn{flex:none;height:46px}
   @media (max-width:479px){.tl{display:none}.tbrow button{padding:0 9px}#chkBtn{font-size:13px!important;padding:0 7px!important}}
-  .palrow{display:flex;gap:5px;align-items:center}.pal2{display:flex;gap:4px;flex:1;min-width:0}
+  /* 色ボタンは画面の真ん中に寄せる（右手でも左手でも親指が届きやすい）。左に ⏸ と同じ幅の空きを置いて中心をそろえる */
+  .palrow{display:flex;gap:5px;align-items:center}.pal2{display:flex;gap:4px;flex:1;min-width:0;justify-content:center}
+  .palrow .pzsp,#pzBtn{width:44px;flex:none}
   .pal2 .sw{flex:1 1 0;width:auto;max-width:58px;height:46px}
   /* 全体図の下の四角い広告枠（高さは最初から固定。上のボタンとは区切り線＋余白で離す） */
   #adBox{margin-top:24px;padding-top:24px;border-top:1.5px solid var(--line)}
@@ -244,7 +246,7 @@ canvas{display:block}
     <button id="pMsg" type="button" hidden aria-live="polite"><span id="pMsgT"></span><span class="mx">✕ タップでとじる</span></button>
     <div id="rotMsg"><div class="ri">📱</div><p>画面を たてに してください</p><p class="small">このパズルは たて向き専用です</p></div>
     <div class="bar" id="ctlBar">
-      <div class="palrow"><div id="ppal" class="pal2"></div><button id="pzBtn" aria-label="いちじ停止" style="padding:0 10px;min-height:40px;font-size:18px">⏸</button></div>
+      <div class="palrow"><span class="pzsp" aria-hidden="true"></span><div id="ppal" class="pal2"></div><button id="pzBtn" aria-label="いちじ停止" style="padding:0 10px;min-height:40px;font-size:18px">⏸</button></div>
     </div>
   </div>
 </section>
