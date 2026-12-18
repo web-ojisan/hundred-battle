@@ -178,6 +178,10 @@ canvas{display:block}
   /* 一覧に戻るボタンは ⏸ のメニューの中。パネルを遊んでいる間だけ出す */
   #pzExtra{display:none}body.playing #pzExtra{display:block}
   #pauseOverlay #pzBack{background:#2b3252;color:#EDF1FF;border:1.5px solid #FFD34D}
+  /* クリア表示：盤面の真ん中に大きく出す */
+  #pClear{position:absolute;z-index:5;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;padding:14px 28px;border-radius:22px;background:rgba(255,255,255,.94);border:4px solid var(--red);color:var(--red);font:700 clamp(30px,8vw,56px)/1.15 "DotGothic16",monospace;box-shadow:0 8px 28px rgba(0,0,0,.25);animation:pClearIn .45s cubic-bezier(.2,1.6,.4,1) both}
+  #pClear[hidden]{display:none}
+  @keyframes pClearIn{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
   /* メッセージ：自分では消えない。タップで閉じる */
   #pMsg{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;z-index:30;display:flex;align-items:center;gap:12px;max-width:94vw;min-height:44px;padding:6px 8px 6px 16px;border-radius:24px;border:2px solid var(--red);background:var(--card,#fff);color:var(--red);font:17px/1.2 "DotGothic16",monospace;box-shadow:0 4px 14px rgba(0,0,0,.22);cursor:pointer}
   #pMsg[hidden]{display:none}
@@ -245,6 +249,7 @@ canvas{display:block}
         <button id="pReset" aria-label="このパネルをやり直す">↺ やり直し</button>
       </div>
       <canvas id="pc"></canvas>
+      <div id="pClear" hidden aria-live="polite"></div>
     </div>
     <button id="pMsg" type="button" hidden aria-live="polite"><span id="pMsgT"></span><span class="mx">✕ タップでとじる</span></button>
     <div id="rotMsg"><div class="ri">📱</div><p>画面を たてに してください</p><p class="small">このパズルは たて向き専用です</p></div>
@@ -844,7 +849,7 @@ $('ov').addEventListener('click',e=>{
   const Tl=cur.panels.find(q=>c>=q.t.x&&c<q.t.x+q.t.w&&r>=q.t.y&&r<q.t.y+q.t.h);if(Tl&&!Tl.done)openPanel(Tl.k);
 });
 function openPanel(k){
-  G=cur.panels[k];window.scrollTo(0,0);document.body.classList.add('playing');$('listV').hidden=true;$('over').hidden=true;$('panelV').hidden=false;pmsg('');
+  G=cur.panels[k];window.scrollTo(0,0);document.body.classList.add('playing');$('listV').hidden=true;$('over').hidden=true;$('panelV').hidden=false;pmsg('');$('pClear').hidden=true;
   G.used=[...new Set(G.p.cells)].filter(v=>v).sort((a,b)=>a-b);if(!G.used.includes(ptool))ptool=G.used[0];
   window.scrollTo(0,0);requestAnimationFrame(()=>{if(scrollY){window.scrollTo(0,0);layoutPlay()}});G.wrong=null;G.grp=null;if(G.sel===undefined)G.sel=-1;drawPPal();updBgBtn();layoutPlay();
 }
@@ -940,7 +945,7 @@ function checkDone(d){
   if(G&&!G.done&&isDone(G)){
     if(d)d.stop=true;endGrp();G.done=true;L.hl=-1;G.sel=-1;saveProg();drawPPal();updUR();const k=G.k,all=cur.panels.every(q=>q.done);
     if(window.Sound)setTimeout(()=>Sound.play(all?'boss-clear':'shakin'),120); // パネルクリア＝シャキーン、全部そろったら達成の和音
-    pmsg((all?'全パネル クリア！':`パネル ${k+1} クリア！`));
+    pmsg('');showClear(all?'全パネル クリア！':`パネル ${k+1} クリア！`);
     setTimeout(()=>{if(G&&G.k===k){reveal={k,t0:performance.now()};showOver();$('over').scrollIntoView({block:'start'});if(all)setTimeout(celebrate,1000)}},1200);
   }
 }
@@ -965,6 +970,8 @@ $('autoX').onchange=()=>{pref.autoX=$('autoX').checked;store.set('cpk2-autox',pr
 addEventListener('keydown',e=>{if(!G||$('panelV').hidden)return;
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();e.shiftKey?redo():undo()}});
 function backToOver(){if(window.PauseUI)PauseUI.close();if(G)saveProg();showOver()}
+// 盤面（ヒントを除いたマスの部分）の真ん中に大きく出す
+function showClear(t){const e=$('pClear'),c=$('pc');e.textContent=t;e.style.left=(c.offsetLeft+L.ox+G.p.w*L.s/2)+'px';e.style.top=(c.offsetTop+L.oy+G.p.h*L.s/2)+'px';e.hidden=false}
 function pmsg(t){$('pMsgT').textContent=t||'';$('pMsg').hidden=!t}
 $('pMsg').onclick=()=>pmsg('');
 function twoStep(btn,label,ask,fn){btn.onclick=()=>{if(btn.dataset.arm){delete btn.dataset.arm;btn.textContent=label;fn()}else{btn.dataset.arm=1;btn.textContent=ask;setTimeout(()=>{delete btn.dataset.arm;btn.textContent=label},3000)}}}
