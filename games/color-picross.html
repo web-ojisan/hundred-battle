@@ -904,11 +904,12 @@ function drawPlay(){
   // 選んでいる色のヒントは、黒＋白の二重フチで目立たせる（似た色が多い絵でも、いま塗る色のヒントがわかる）。
   // そろって薄くなった列には付けない。チップが小さいときは数字がつぶれないよう黒フチだけにする
   // ピクロス（黒1色）のパズルは、普通のピクロスと同じく黒い数字だけ
-  const mono=!!cur.P.mono,ink=getComputedStyle(document.body).color;
-  // dim：0＝ふつう、1＝その色の数だけ塗った（やや薄く）、2＝行・列がヒントどおり完成（すごく薄く）
-  const chip=(t,cx,cy,w,c,dim,hl)=>{x.globalAlpha=dim===2?.28:dim===1?.5:1;if(mono){x.fillStyle=ink;x.fillText(t,cx,cy+1);x.globalAlpha=1;return}const R=Math.min(6,ch*.22);rr(cx-w/2,cy-ch/2,w,ch,R);x.fillStyle=hex(c);x.fill();x.lineWidth=1;x.strokeStyle='rgba(0,0,0,.28)';x.stroke();
+  const mono=!!cur.P.mono,ink=getComputedStyle(document.body).color,inkHalo=(ink.match(/\d+/g)||[0,0,0]).slice(0,3).reduce((a,v)=>a+ +v,0)<384?'#fff':'#000';
+  // dim：0＝ふつう、1＝その色の数だけ塗った（斜線。色の濃淡に頼らないので、グラデーションの盤面でも見分けられる）、2＝行・列がヒントどおり完成（すごく薄く）
+  const slash=(cx,cy,w,fg,halo)=>{const a=w/2-2,b=ch/2-2;x.lineCap='round';x.beginPath();x.moveTo(cx-a,cy-b);x.lineTo(cx+a,cy+b);x.lineWidth=Math.max(2.6,ch*.13);x.strokeStyle=halo;x.stroke();x.lineWidth=Math.max(1.2,ch*.06);x.strokeStyle=fg;x.stroke();x.lineCap='butt'};
+  const chip=(t,cx,cy,w,c,dim,hl)=>{x.globalAlpha=dim===2?.28:1;if(mono){x.fillStyle=ink;x.fillText(t,cx,cy+1);if(dim===1)slash(cx,cy,w,ink,inkHalo);x.globalAlpha=1;return}const R=Math.min(6,ch*.22);rr(cx-w/2,cy-ch/2,w,ch,R);x.fillStyle=hex(c);x.fill();x.lineWidth=1;x.strokeStyle='rgba(0,0,0,.28)';x.stroke();
     if(hl&&!dim){x.lineWidth=2.4;x.strokeStyle='#000';x.stroke();if(ch>=18){rr(cx-w/2+1.8,cy-ch/2+1.8,w-3.6,ch-3.6,Math.max(1,R-1.5));x.lineWidth=1.3;x.strokeStyle='#fff';x.stroke()}}
-    x.fillStyle=lum(c)>165?'#1b1b1f':'#fff';x.fillText(t,cx,cy+1);x.globalAlpha=1};
+    const fg=lum(c)>165?'#1b1b1f':'#fff';x.fillStyle=fg;x.fillText(t,cx,cy+1);if(dim===1)slash(cx,cy,w,fg,lum(c)>165?'#fff':'#1b1b1f');x.globalAlpha=1};
   G.cl.rows.forEach((rs,r)=>{const d=lineDone(true,r),cd=d?null:colorDone(true,r,rs),Y=oy+r*s+s/2;let X=ox-4;
     if(!rs.length){x.fillStyle='#8d8a80';x.fillText('0',X-ch/2,Y+1);return}
     for(let k=rs.length-1;k>=0;k--){const t=String(rs[k].l),w=L.tw(t);chip(t,X-w/2,Y,w,pal[rs[k].c],d?2:cd.has(rs[k].c)?1:0,hlc===rs[k].c);X-=w+L.g}});
