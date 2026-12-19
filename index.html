@@ -111,6 +111,8 @@
     padding:6px 14px;cursor:pointer;
   }
   .qrBtn:active{transform:translateY(2px);box-shadow:0 0 0 #000;}
+  /* QRボタンの下に置く外部リンク */
+  .extLink{top:52px;text-decoration:none;}
   .qrModal{
     position:fixed;inset:0;z-index:20;display:none;
     align-items:center;justify-content:center;background:rgba(0,0,0,.7);padding:16px;
@@ -137,6 +139,7 @@
 <body>
 
 <button class="qrBtn" id="qrBtn" type="button">📱 QRコード</button>
+<a class="qrBtn extLink" href="https://color-nonogram.northern-cedar-house.workers.dev/" target="_blank" rel="noopener">🖼️ 美術館</a>
 <div class="qrModal" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
   <div class="qrBox">
     <h2 id="qrTitle">📱 スマホで ひらく</h2>
