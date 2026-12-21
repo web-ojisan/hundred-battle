@@ -2987,8 +2987,8 @@ function waveNext(){
     return true;
   }
   S.over='win'; S.fever=0; S.flv=0; if(S.tr) trSeen(1);
-  if(MODE==='story'&&!S.bk) storyAt(Math.max(storyAt(),S.stage+1));
-  if(S.sel) selSave(S.sel.d,S.sel.k,starN());   // ステージせんたく：クリアと★をおぼえる（いちばん良い★）   // ストーリー：クリアしたら次のステージから続けられる
+  if(MODE==='story'&&!S.bk) storyAt(Math.max(storyAt(),S.stage+1));   // ストーリー：クリアしたら次のステージから続けられる
+  if(S.sel) selSave(S.sel.d,S.sel.k,starN());   // ステージせんたく：クリアと★をおぼえる（いちばん良い★）
   return false;
 }
 function advance(){ if(!waveNext()) return; var p=S.bossIn; S.bossIn=null; return p||wait(500); }
