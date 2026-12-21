@@ -918,6 +918,35 @@ body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin 
 #title #tDebug{font-size:clamp(14px,2.4vmin,18px);padding:10px;background:#2b3252;color:#EDF1FF;border:1.5px dashed #4a5480}
 #title .back{font-size:13px;color:var(--muted);text-decoration:underline;padding:4px}
 body.story #pmenu .dbg{display:none}
+/* ステージせんたく: むずかしさ（初級 Lv10／中級 Lv20／上級 Lv30、前のむずかしさを全部クリアで開く）→ 属性ごとの5ステージ（★をおぼえる） */
+#title #tSel{background:var(--panel);color:var(--ink);border:2px solid var(--gold)}
+#title #tSel small{display:block;font-size:.6em;font-weight:700;color:var(--muted)}
+#sel{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.2vmin,18px);
+  padding:16px;text-align:center;background:radial-gradient(ellipse 80% 60% at 50% 35%,#1f3a52,var(--bg) 70%);overflow:auto}
+#sel.show{display:flex}
+#sel h2{font-family:var(--display);font-weight:800;font-size:clamp(26px,6vmin,48px);color:var(--gold);line-height:1.1}
+#sel .sub{font-size:clamp(13px,2.4vmin,18px);color:var(--muted);font-weight:700;margin-top:-4px}
+#sel .list{display:flex;flex-direction:column;gap:12px;width:min(420px,100%)}
+#sel .dif{display:flex;align-items:center;gap:12px;padding:clamp(12px,2.2vmin,18px) 16px;border-radius:16px;background:var(--panel);color:var(--ink);
+  border:2px solid var(--dc,var(--line));text-align:left;font-weight:800}
+#sel .dif b{font-size:clamp(22px,4vmin,32px);color:var(--dc)}
+#sel .dif .dlv{font-size:clamp(14px,2.4vmin,18px);color:var(--muted)}
+#sel .dif .pr{margin-left:auto;text-align:right;font-size:clamp(12px,2.2vmin,16px);line-height:1.35}
+#sel .dif .pr .st{color:var(--gold);display:block}
+#sel .dif.lock{opacity:.5;border-style:dashed}
+#sel .dif.lock .pr{color:var(--muted)}
+#sel .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;width:min(680px,100%)}
+#sel .stg{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;border-radius:16px;background:var(--panel);color:var(--ink);
+  border:2px solid var(--sc);font-weight:800}
+#sel .stg .im{width:100%;aspect-ratio:2/1;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle,var(--sc),transparent 75%)}
+#sel .stg .im img{width:100%;height:100%;object-fit:cover}
+#sel .stg .im svg{height:80%;width:auto}
+#sel .stg .nm{font-size:clamp(16px,2.8vmin,20px)}
+#sel .stg .st{font-size:clamp(16px,2.8vmin,22px);color:var(--gold);letter-spacing:.05em}
+#sel .stg .st.no{font-size:13px;color:var(--muted);letter-spacing:0}
+#sel .bk{padding:10px 18px;border-radius:12px;font-size:15px;font-weight:800;background:none;color:var(--muted);border:1.5px solid var(--line)}
+#sel .back{font-size:13px;color:var(--muted);text-decoration:underline;padding:4px}
 #bossinfo li .fire{grid-column:1/-1;justify-self:end;font-size:11px;padding:4px 10px;margin-top:2px}
 </style>
 </head>
@@ -993,11 +1022,13 @@ body.story #pmenu .dbg{display:none}
   <div class="tbtn">
     <button id="tStory" type="button">📖 ストーリーモード<small id="tStoryS"></small></button>
     <button id="tNew" type="button">はじめから（修行から）</button>
+    <button id="tSel" type="button">⚔️ ステージせんたく<small>初級・中級・上級　属性の王と たたかう</small></button>
     <button id="tTrain" type="button">🥋 修行モード<small>なぞりかた・スキルを れんしゅう</small></button>
     <button id="tDebug" type="button">🛠 デバッグモード<small style="display:block;font-size:.7em;font-weight:700;color:#aab3d6">ステージ・ボスを えらんで あそぶ</small></button>
   </div>
   <a class="back" href="../index.html">← ゲームせんたくにもどる</a>
 </div>
+<div id="sel" role="dialog" aria-modal="true" aria-label="ステージせんたく"></div>
 <div id="vname" role="status"></div>
 <div id="cutin" aria-hidden="true"></div><div id="bossin" aria-hidden="true"></div><div id="bigart" aria-hidden="true"></div>
 <div id="bossinfo" role="dialog" aria-modal="true" aria-label="ボスの技"><div class="card" id="bossinfoC"></div></div>
@@ -1182,10 +1213,10 @@ function giveBoss(e,n,kit){
   e.cyc=k?BOSSES[k].cyc.map(function(x){return [x[0],x[1]<=1?1:Math.max(2,x[1]-cut)]}):[['hit',n===1?3:2]];
   e.ci=0; e.cd=e.cdMax=e.cyc[0][1];
 }
-function makeStage(n){
+function makeStage(n,kit){
   var pal=n<=3?[0,1,2]:[0,1,2,3,4], W=n<=3?3:5;
   // the boss color is decided first: its gems (barrier / bombs) and its weakness gems must always be on the board
-  var bc=n<=3?pal[Math.random()*3|0]:Math.random()*5|0;
+  var bc=kit&&n>3?BOSSES[kit].color:n<=3?pal[Math.random()*3|0]:Math.random()*5|0;   // kit: ステージせんたく（ボスの属性を決めて作る）
   if(n>3){ var drop=pal.filter(function(c){ return c!==bc&&c!==WEAK[bc]; }); pal.splice(pal.indexOf(drop[Math.random()*drop.length|0]),1); }
   var nc=pal.length, ec=[0,1,2,3,4].filter(function(c){ return pal.indexOf(c)>=0&&pal.indexOf(WEAK[c])>=0; });
   var base=n<=5?[300,380,460,520,600][n-1]:600*Math.pow(1.12,n-5);
@@ -1194,7 +1225,7 @@ function makeStage(n){
   for(var w=0;w<W;w++){
     var list=[], k=1+0.15*w, c=-1, i;
     if(w===W-1){
-      var bo=E(bc,r10(base*BOSS_TUNE.hp*(1+BOSS_TUNE.hpGrow*Math.max(0,n-10))),n===1?3:2,true); giveBoss(bo,n); list.push(bo);
+      var bo=E(bc,r10(base*BOSS_TUNE.hp*(1+BOSS_TUNE.hpGrow*Math.max(0,n-10))),n===1?3:2,true); giveBoss(bo,n,kit); list.push(bo);
     }else if(n>=2&&w===W-2){
       for(i=0;i<5;i++){ c=pickColor(ec,c); var m=E(c,r10(base*0.22*k),5); m.mob=true; list.push(m); }
       var nch=1+(Math.random()*2|0), slots=[0,1,2,3,4].sort(function(){return Math.random()-.5}).slice(0,nch);
@@ -1219,7 +1250,7 @@ function makeBossStage(bk){
   giveBoss(bo,n,BOSS_ORDER[bk-1]);
   return {nc:pal.length,pal:pal,waves:[[bo]]};
 }
-function stName(){ return S.tr?'修行':S.bk?'BOSS'+S.bk:'ステージ'+S.stage; }
+function stName(){ return S.tr?'修行':S.bk?'BOSS'+S.bk:S.sel?selName(S.sel):'ステージ'+S.stage; }
 var FMULT=[1,2,2.5,3];
 function liveRows(){ return S.lock?ROWS-1:ROWS; }   // the bottom row is shut while fever runs
 function showLock(){
@@ -1264,6 +1295,7 @@ function fixTarget(){
   var e=S.enemies[S.target];
   if(!e||e.hp<=0){ var a=alive(); if(a.length) S.target=a[0]; }
 }
+function starN(){ return S.hits===0?3:S.hits<=S.waves.length-1?2:1; }
 function stars(){ return S.hits===0?'★★★':S.hits<=S.waves.length-1?'★★☆':'★☆☆'; }
 
 /* ---------- enemies view ---------- */
@@ -2288,7 +2320,7 @@ function refresh(){
 }
 function hud(){
   $('stage').textContent=S.tr?'修行':S.bk?'BOSS'+S.bk:S.stage;
-  $('stageN').textContent=S.tr?'修行':S.bk?'BOSS'+S.bk:S.stage; $('stageL').firstChild.nodeValue=S.bk||S.tr?'':'ステージ';
+  $('stageN').textContent=S.tr?'修行':S.bk?'BOSS'+S.bk:S.sel?selName(S.sel):S.stage; $('stageL').firstChild.nodeValue=S.bk||S.tr||S.sel?'':'ステージ';
   $('stw').style.display=S.bk||S.tr?'none':''; $('stage').classList.toggle('bk',!!S.bk||!!S.tr);
   $('bossSel').value=S.bk||0;
   $('nextSt').disabled=!!S.bk&&S.bk>=BOSS_ORDER.length;
@@ -2318,6 +2350,7 @@ function hud(){
     $('overP').textContent=lose?'HPが0になった…　'+stName():stName()+' クリア';
     $('overB').style.display=lose?'none':'';
     if(MODE==='train') $('overB').textContent='タイトルへ';
+    if(S.sel){ $('overB').textContent='ステージせんたくへ'; $('overB').style.display=''; }
     $('overD').innerHTML='<dt>のこりHP</dt><dd>'+Math.max(0,MAXHITS-S.hits)+' / '+MAXHITS+'</dd>'
       +'<dt>ウェーブ別に へったHP</dt><dd>'+S.whits.join(' · ')+'</dd>'
       +'<dt>手数</dt><dd>'+S.used+' 手</dd>'
@@ -2949,7 +2982,8 @@ function waveNext(){
     return true;
   }
   S.over='win'; S.fever=0; S.flv=0; if(S.tr) trSeen(1);
-  if(MODE==='story'&&!S.bk) storyAt(Math.max(storyAt(),S.stage+1));   // ストーリー：クリアしたら次のステージから続けられる
+  if(MODE==='story'&&!S.bk) storyAt(Math.max(storyAt(),S.stage+1));
+  if(S.sel) selSave(S.sel.d,S.sel.k,starN());   // ステージせんたく：クリアと★をおぼえる（いちばん良い★）   // ストーリー：クリアしたら次のステージから続けられる
   return false;
 }
 function advance(){ if(!waveNext()) return; var p=S.bossIn; S.bossIn=null; return p||wait(500); }
@@ -3101,14 +3135,14 @@ function trDemo(){
 
 /* ---------- stage flow ---------- */
 function heartStart(){ newStamp(); }   // the boss's bubble explains the heart after its intro
-function startStage(n,bk){
+function startStage(n,bk,sel){
   trStop(); clearTimeout(trIdle);
-  var tr=!bk&&n===0, d=bk?makeBossStage(bk):tr?makeTraining():makeStage(n);
-  if(bk) n=BOSS_RUSH_LV; else lastStage=n;
+  var tr=!bk&&!sel&&n===0, d=bk?makeBossStage(bk):tr?makeTraining():makeStage(n,sel&&sel.k);
+  if(bk) n=BOSS_RUSH_LV; else if(!sel) lastStage=n;
   if(!tr) trSeen(1);
   PAL=d.pal; NC=PAL.length;
   S={stage:n,nc:d.nc,pal:d.pal,waves:d.waves,wave:0,enemies:d.waves[0],target:0,hits:0,whits:d.waves.map(function(){return 0}),
-     used:0,fever:0,flv:0,best:0,c18:0,charge:7,stock:0,bar:0,seal:0,over:null,bk:bk||0,tr:tr?1:0,leader:tr?'':leadPref()};
+     used:0,fever:0,flv:0,best:0,c18:0,charge:7,stock:0,bar:0,seal:0,over:null,bk:bk||0,sel:sel||null,tr:tr?1:0,leader:tr?'':leadPref()};
   setMarks();
   chain=[]; dragging=false; skill=null; pick=null; grp=null; busy=false;
   build(null); newQueue(null); buildEnemies(); hud(); refresh();
@@ -3180,11 +3214,11 @@ var lastStage=1;   // the normal stage to go back to when leaving boss mode
 /* タイトル画面とモード。story … ステージを順に進める（ステージ・ボス選択はポーズに出さない、進みは localStorage に残る）／
    debug … いままでどおり、ポーズのパネルで好きなステージ・ボスに飛べる */
 var MODE='';
-function setMode(m){ MODE=m; document.body.classList.toggle('story',m==='story'||m==='train'); document.body.classList.toggle('debug',m==='debug'); }
+function setMode(m){ MODE=m; document.body.classList.toggle('story',m==='story'||m==='train'||m==='select'); document.body.classList.toggle('debug',m==='debug'); }
 function storyAt(v){ try{ if(v!=null) localStorage.setItem('chain18-story',''+v); var n=+localStorage.getItem('chain18-story'); return n>0?n:0; }catch(e){ return v||0; } }
 function storyNext(){ var n=storyAt(); return n>0?n:trSeen()?1:0; }   // 0 = 修行
 function titleShow(){
-  trStop(); clearTimeout(trIdle); leadShow(false); closeMenu();
+  trStop(); clearTimeout(trIdle); leadShow(false); closeMenu(); $('sel').classList.remove('show');
   var n=storyNext();
   $('tStoryS').textContent=n?'つづきから　ステージ'+n:'修行から はじめる';
   $('tNew').classList.toggle('show',n>1);
@@ -3192,18 +3226,69 @@ function titleShow(){
 }
 function titleGo(m,n){ audio(); tone(6); setTimeout(function(){tone(10)},70); $('title').classList.remove('show'); setMode(m); startStage(n); }
 // ストーリーモードは キャラ（リーダー）を えらんでから スタート
-function storyPick(n){
+function storyPick(n){ pickThen(function(){ titleGo('story',n); }); }
+function pickThen(go){
   audio(); tone(4,true);
   leadTitle=true; document.body.classList.add('tpick');
-  leadShow(true,function(){ titleGo('story',n); });
+  leadShow(true,go);
 }
 function leadTitleEnd(){ leadTitle=false; document.body.classList.remove('tpick'); }
 $('tStory').addEventListener('click',function(){ storyPick(storyNext()); });
 $('tNew').addEventListener('click',function(){ if(!confirm('はじめから（修行から）あそびますか？\nつづきの きろくは そのままです')) return; storyPick(0); });
+$('tSel').addEventListener('click',function(){ audio(); tone(4,true); selShow(); });
 $('tTrain').addEventListener('click',function(){ titleGo('train',0); });   // 修行だけ（終わったらタイトルへ）
 $('tDebug').addEventListener('click',function(){ titleGo('debug',lastStage); });
 $('toTitle').addEventListener('click',function(){ titleShow(); });
+/* ステージせんたく。むずかしさ（SEL）× 属性の王（BOSS_ORDER）。むずかしさのレベルは5ステージ共通。
+   記録は localStorage 'chain18-sel' = {easy:{water:3,...},...}（いちばん良い★の数。クリアしていない王は無し） */
+var SEL=[{d:'easy',name:'初級',lv:10,col:'var(--g2)'},{d:'mid',name:'中級',lv:20,col:'var(--g1)'},{d:'hard',name:'上級',lv:30,col:'var(--g0)'}];
+var selCur='';
+var ATTR={fire:'炎',water:'水',green:'緑',light:'光',dark:'闇'};
+function selOf(d){ return SEL.filter(function(x){ return x.d===d; })[0]; }
+function selName(s){ var x=selOf(s.d); return (x?x.name:'')+'・'+(BOSSES[s.k]?BOSSES[s.k].name:''); }
+function selRec(){ try{ var r=JSON.parse(localStorage.getItem('chain18-sel')||'{}'); return r&&typeof r==='object'?r:{}; }catch(e){ return {}; } }
+function selSave(d,k,n){ var r=selRec(); r[d]=r[d]||{}; if(!(r[d][k]>=n)) r[d][k]=n; try{ localStorage.setItem('chain18-sel',JSON.stringify(r)); }catch(e){} }
+function selCleared(d){ var c=selRec()[d]||{}; return BOSS_ORDER.filter(function(k){ return c[k]>0; }).length; }
+function selOpen(i){ return i===0||selCleared(SEL[i-1].d)>=BOSS_ORDER.length; }
+function selStars(n){ return '★★★'.slice(0,n)+'☆☆☆'.slice(n); }
+function selShow(d){
+  trStop(); clearTimeout(trIdle); leadShow(false); closeMenu();
+  var el=$('sel'), r=selRec(), x=d&&selOf(d), h; selCur=x?x.d:'';
+  if(!x){
+    h='<h2>むずかしさを えらぼう</h2><p class="sub">ぜんぶの王を たおすと つぎの むずかしさが ひらく</p><div class="list">'
+      +SEL.map(function(s,i){
+        var open=selOpen(i), n=selCleared(s.d), c=r[s.d]||{}, st=BOSS_ORDER.reduce(function(a,k){ return a+(c[k]||0); },0);
+        return '<button class="dif'+(open?'':' lock')+'" type="button" data-d="'+s.d+'" style="--dc:'+s.col+'"'+(open?'':' disabled')+'>'
+          +'<span><b>'+(open?'':'🔒 ')+s.name+'</b> <span class="dlv">Lv'+s.lv+'</span></span>'
+          +'<span class="pr">'+(open?n+' / '+BOSS_ORDER.length+' クリア<span class="st">★ '+st+' / '+BOSS_ORDER.length*3+'</span>'
+            :SEL[i-1].name+'を<br>ぜんぶ クリアで ひらく')+'</span></button>';
+      }).join('')+'</div><button class="bk" type="button" data-b="title">← タイトルへ</button>';
+  }else{
+    var c=r[x.d]||{};
+    h='<h2 style="color:'+x.col+'">'+x.name+' <small style="font-size:.5em">Lv'+x.lv+'</small></h2><p class="sub">たたかう 王を えらぼう（5ウェーブ）</p><div class="grid">'
+      +BOSS_ORDER.map(function(k){
+        var b=BOSSES[k], a=BOSS_ART[k], n=c[k]||0;
+        return '<button class="stg" type="button" data-k="'+k+'" style="--sc:'+COLVAR[b.color]+'">'
+          +'<span class="im">'+(a&&a.eyes?'<img src="'+a.eyes+'" alt="">':'<span class="c'+b.color+'" style="display:inline-block;height:70%;aspect-ratio:1">'+SHAPE[b.color]+'</span>')+'</span>'
+          +'<span class="nm">'+ATTR[k]+'の王</span>'
+          +(n?'<span class="st">'+selStars(n)+'</span>':'<span class="st no">みクリア</span>')+'</button>';
+      }).join('')+'</div><button class="bk" type="button" data-b="dif">← むずかしさへ</button>';
+  }
+  el.innerHTML=h+'<a class="back" href="../index.html">← ゲームせんたくにもどる</a>';
+  $('title').classList.remove('show'); el.classList.add('show'); el.scrollTop=0;
+}
+$('sel').addEventListener('click',function(e){
+  var t=e.target.closest('button'); if(!t||t.disabled) return; audio();
+  var b=t.getAttribute('data-b');
+  if(b==='title'){ tone(4,true); titleShow(); return; }
+  if(b==='dif'){ tone(4,true); selShow(); return; }
+  var d=t.getAttribute('data-d'); if(d){ tone(4,true); selShow(d); return; }
+  var k=t.getAttribute('data-k'), dd=selCur; if(!k||!dd) return;
+  var sel={d:dd,k:k};
+  pickThen(function(){ $('sel').classList.remove('show'); $('title').classList.remove('show'); setMode('select'); startStage(selOf(dd).lv,0,sel); });
+});
 function goStage(d){
+  if(S.sel){ if(d===0) startStage(S.stage,0,S.sel); else selShow(S.sel.d); return; }   // ステージせんたく：もう一度／せんたくへ
   if(S.bk){ var k=S.bk+d; if(k>=1&&k<=BOSS_ORDER.length) startStage(0,k); }
   else if(S.stage+d>=0) startStage(S.stage+d);
 }
@@ -3240,7 +3325,7 @@ function start(d){
     (d.bombs||[]).forEach(function(b){ var g=grid[b[0]]&&grid[b[0]][b[1]]; if(g&&g.color!==RAINBOW){ g.bomb=b[2]; g.bcol=b[3]; g.nod=!!b[4]; drawBomb(g); } });
     (d.frz||[]).forEach(function(f){ var g=grid[f[0]]&&grid[f[0]][f[1]]; if(g){ g.frz=f[2]; drawFrz(g); } });
     newQueue(d.queue); buildEnemies(); hud(); refresh(); if(S.tr){ trSay(); trArm(1200); }
-    setMode(d.mode==='story'||d.mode==='train'?d.mode:'debug');
+    setMode(d.mode==='story'||d.mode==='train'||d.mode==='select'?d.mode:'debug');
   }else{
     lastStage=storyNext()||1; titleShow();   // まずタイトル画面（ストーリー／デバッグを えらぶ）
   }
