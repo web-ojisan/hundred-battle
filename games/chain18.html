@@ -930,7 +930,8 @@ body.story #pmenu .dbg{display:none}
 #sel .dif{display:flex;align-items:center;gap:12px;padding:clamp(12px,2.2vmin,18px) 16px;border-radius:16px;background:var(--panel);color:var(--ink);
   border:2px solid var(--dc,var(--line));text-align:left;font-weight:800}
 #sel .dif b{font-size:clamp(22px,4vmin,32px);color:var(--dc)}
-#sel .dif .dlv{font-size:clamp(14px,2.4vmin,18px);color:var(--muted)}
+#sel .dif>span:first-child{white-space:nowrap}
+#sel .dif .dlv{font-size:clamp(12px,2.2vmin,16px);color:var(--muted)}
 #sel .dif .pr{margin-left:auto;text-align:right;font-size:clamp(12px,2.2vmin,16px);line-height:1.35}
 #sel .dif .pr .st{color:var(--gold);display:block}
 #sel .dif.lock{opacity:.5;border-style:dashed}
@@ -1205,19 +1206,23 @@ var MOVE_NAME={hit:'こうげき',weak:'弱点ボム',scatter:'ばらまきボ�
 /* ボスだけと戦うステージ（デバッグ兼用）: BOSS1〜 は BOSS_ORDER の順。強さは BOSS_RUSH_LV ステージ相当 */
 var BOSS_ORDER=['water','green','fire','dark','light'], BOSS_RUSH_LV=10;
 // stage 1-2: a plain boss that only hits. from stage 3 the boss of its color
-function giveBoss(e,n,kit){
+function giveBoss(e,n,kit,cutAt){
   var k=kit&&BOSSES[kit]?kit:(n<3?null:KING[e.color]);
   e.kit=k; e.bname=k?BOSSES[k].name:'ボス'; if(k&&BOSSES[k].heart) e.heart=true;
-  var cut=bossCut(n);
+  var cut=cutAt!=null?cutAt:bossCut(n);
   // moves that come right after the one before (count 1) stay at 1
   e.cyc=k?BOSSES[k].cyc.map(function(x){return [x[0],x[1]<=1?1:Math.max(2,x[1]-cut)]}):[['hit',n===1?3:2]];
   e.ci=0; e.cd=e.cdMax=e.cyc[0][1];
 }
-function makeStage(n,kit){
-  var pal=n<=3?[0,1,2]:[0,1,2,3,4], W=n<=3?3:5;
+/* sc: ステージせんたくの設定 {k:王, nc:色の数 3/4/5, cut:ボスの技を何手早めるか（−1＝1手おそい）}。n は体力のレベル */
+function makeStage(n,sc){
+  var kit=sc&&sc.k, pal=n<=3&&!sc?[0,1,2]:[0,1,2,3,4], W=n<=3&&!sc?3:5;
   // the boss color is decided first: its gems (barrier / bombs) and its weakness gems must always be on the board
-  var bc=kit&&n>3?BOSSES[kit].color:n<=3?pal[Math.random()*3|0]:Math.random()*5|0;   // kit: ステージせんたく（ボスの属性を決めて作る）
-  if(n>3){ var drop=pal.filter(function(c){ return c!==bc&&c!==WEAK[bc]; }); pal.splice(pal.indexOf(drop[Math.random()*drop.length|0]),1); }
+  var bc=kit?BOSSES[kit].color:n<=3?pal[Math.random()*3|0]:Math.random()*5|0;
+  var want=sc?sc.nc:n<=3?3:4;
+  // 3色: 炎・水・緑は3すくみ。光・闇の王は 光・闇＋炎水緑のどれか1色
+  if(sc&&want===3) pal=bc<3?[0,1,2]:[3,4,Math.random()*3|0];
+  while(pal.length>want){ var drop=pal.filter(function(c){ return c!==bc&&c!==WEAK[bc]; }); pal.splice(pal.indexOf(drop[Math.random()*drop.length|0]),1); }
   var nc=pal.length, ec=[0,1,2,3,4].filter(function(c){ return pal.indexOf(c)>=0&&pal.indexOf(WEAK[c])>=0; });
   var base=n<=5?[300,380,460,520,600][n-1]:600*Math.pow(1.12,n-5);
   var r10=function(v){return Math.round(v/10)*10};
@@ -1225,7 +1230,7 @@ function makeStage(n,kit){
   for(var w=0;w<W;w++){
     var list=[], k=1+0.15*w, c=-1, i;
     if(w===W-1){
-      var bo=E(bc,r10(base*BOSS_TUNE.hp*(1+BOSS_TUNE.hpGrow*Math.max(0,n-10))),n===1?3:2,true); giveBoss(bo,n,kit); list.push(bo);
+      var bo=E(bc,r10(base*BOSS_TUNE.hp*(1+BOSS_TUNE.hpGrow*Math.max(0,n-10))),n===1?3:2,true); giveBoss(bo,n,kit,sc?sc.cut:null); list.push(bo);
     }else if(n>=2&&w===W-2){
       for(i=0;i<5;i++){ c=pickColor(ec,c); var m=E(c,r10(base*0.22*k),5); m.mob=true; list.push(m); }
       var nch=1+(Math.random()*2|0), slots=[0,1,2,3,4].sort(function(){return Math.random()-.5}).slice(0,nch);
@@ -3137,7 +3142,7 @@ function trDemo(){
 function heartStart(){ newStamp(); }   // the boss's bubble explains the heart after its intro
 function startStage(n,bk,sel){
   trStop(); clearTimeout(trIdle);
-  var tr=!bk&&!sel&&n===0, d=bk?makeBossStage(bk):tr?makeTraining():makeStage(n,sel&&sel.k);
+  var tr=!bk&&!sel&&n===0, d=bk?makeBossStage(bk):tr?makeTraining():makeStage(n,sel&&{k:sel.k,nc:selOf(sel.d).nc,cut:selOf(sel.d).cut});
   if(bk) n=BOSS_RUSH_LV; else if(!sel) lastStage=n;
   if(!tr) trSeen(1);
   PAL=d.pal; NC=PAL.length;
@@ -3241,7 +3246,11 @@ $('tDebug').addEventListener('click',function(){ titleGo('debug',lastStage); });
 $('toTitle').addEventListener('click',function(){ titleShow(); });
 /* ステージせんたく。むずかしさ（SEL）× 属性の王（BOSS_ORDER）。むずかしさのレベルは5ステージ共通。
    記録は localStorage 'chain18-sel' = {easy:{water:3,...},...}（いちばん良い★の数。クリアしていない王は無し） */
-var SEL=[{d:'easy',name:'初級',lv:10,col:'var(--g2)'},{d:'mid',name:'中級',lv:20,col:'var(--g1)'},{d:'hard',name:'上級',lv:30,col:'var(--g0)'}];
+/* lv: 敵の体力のレベル / nc: 色の数 / cut: ボスの技を何手早めるか（−1＝1手おそい。1手で続けてくる技は1手のまま、ほかは2手より短くしない） */
+var SEL=[{d:'easy',name:'初級',lv:10,nc:3,cut:-1,sp:'ゆっくり',col:'var(--g2)'},
+         {d:'mid',name:'中級',lv:15,nc:4,cut:0,sp:'ふつう',col:'var(--g1)'},
+         {d:'hard',name:'上級',lv:25,nc:5,cut:1,sp:'はやい',col:'var(--g0)'}];
+function selTag(s){ return s.nc+'色・ボス '+s.sp; }
 var selCur='';
 var ATTR={fire:'炎',water:'水',green:'緑',light:'光',dark:'闇'};
 function selOf(d){ return SEL.filter(function(x){ return x.d===d; })[0]; }
@@ -3259,13 +3268,13 @@ function selShow(d){
       +SEL.map(function(s,i){
         var open=selOpen(i), n=selCleared(s.d), c=r[s.d]||{}, st=BOSS_ORDER.reduce(function(a,k){ return a+(c[k]||0); },0);
         return '<button class="dif'+(open?'':' lock')+'" type="button" data-d="'+s.d+'" style="--dc:'+s.col+'"'+(open?'':' disabled')+'>'
-          +'<span><b>'+(open?'':'🔒 ')+s.name+'</b> <span class="dlv">Lv'+s.lv+'</span></span>'
+          +'<span><b>'+(open?'':'🔒 ')+s.name+'</b> <span class="dlv">'+selTag(s)+'</span></span>'
           +'<span class="pr">'+(open?n+' / '+BOSS_ORDER.length+' クリア<span class="st">★ '+st+' / '+BOSS_ORDER.length*3+'</span>'
             :SEL[i-1].name+'を<br>ぜんぶ クリアで ひらく')+'</span></button>';
       }).join('')+'</div><button class="bk" type="button" data-b="title">← タイトルへ</button>';
   }else{
     var c=r[x.d]||{};
-    h='<h2 style="color:'+x.col+'">'+x.name+' <small style="font-size:.5em">Lv'+x.lv+'</small></h2><p class="sub">たたかう 王を えらぼう（5ウェーブ）</p><div class="grid">'
+    h='<h2 style="color:'+x.col+'">'+x.name+' <small style="font-size:.45em">'+selTag(x)+'</small></h2><p class="sub">たたかう 王を えらぼう（5ウェーブ）</p><div class="grid">'
       +BOSS_ORDER.map(function(k){
         var b=BOSSES[k], a=BOSS_ART[k], n=c[k]||0;
         return '<button class="stg" type="button" data-k="'+k+'" style="--sc:'+COLVAR[b.color]+'">'
