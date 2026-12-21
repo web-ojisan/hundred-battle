@@ -3249,7 +3249,7 @@ $('toTitle').addEventListener('click',function(){ titleShow(); });
 /* lv: 敵の体力のレベル / nc: 色の数 / cut: ボスの技を何手早めるか（−1＝1手おそい。1手で続けてくる技は1手のまま、ほかは2手より短くしない） */
 var SEL=[{d:'easy',name:'初級',lv:10,nc:3,cut:-1,sp:'ゆっくり',col:'var(--g2)'},
          {d:'mid',name:'中級',lv:15,nc:4,cut:0,sp:'ふつう',col:'var(--g1)'},
-         {d:'hard',name:'上級',lv:25,nc:5,cut:1,sp:'はやい',col:'var(--g0)'}];
+         {d:'hard',name:'上級',lv:20,nc:5,cut:1,sp:'はやい',col:'var(--g0)'}];
 function selTag(s){ return s.nc+'色・ボス '+s.sp; }
 var selCur='';
 var ATTR={fire:'炎',water:'水',green:'緑',light:'光',dark:'闇'};
