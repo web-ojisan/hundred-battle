@@ -3363,29 +3363,30 @@ $('prevSt').addEventListener('click',function(){ if(busy&&!S.over) return; goSta
 $('nextSt').addEventListener('click',function(){ if(busy&&!S.over) return; goStage(1); });
 window.addEventListener('resize',function(){ layout(); if(msgCur) showMsg(); });
 
-/* オープニング（プロローグ。文は素案、絵は仮）: 1ページ＝ bg（全面の絵）＋ t（その上に流れる文。\n で改行、\n\n で段落）。ページを足す・絵を差しかえるのは ここだけ。
+/* オープニング（プロローグ。文は素案、絵は仮）: 1場面＝ bg（全面の絵）＋ t（その上に流れる文のページ。\n で改行、\n\n で段落）。
+   絵がフェードイン → 暗転して t[0] が流れる → タップで t[1] …… → 次の場面の絵。ページを足す・絵を差しかえるのは ここだけ。
    はじめて「はじめる」を押したときに流れる（localStorage 'chain18-op'）。タイトルの「オープニングを みる」で いつでも */
 var OPENING=[
-  {bg:'img/chain18/bg1.jpg',t:'ここは サッポーロの国……\n\n精霊の加護のもと、人々は平和に暮らしていた……'},
-  {bg:'img/chain18/bg3.jpg',t:'ある日、精霊たちが暴走してしまい、\nサッポーロは荒れ果ててしまった……'},
-  {bg:'img/chain18/bg3.jpg',t:'君は、荒れ果てたサッポーロで暮らしている子ども。\n\n大人はみんな「どうしよう、どうしよう」「あーでもない、こーでもない」と、手をこまねいているばかりだ。'},
-  {bg:'img/chain18/bg3.jpg',t:'大人は なんにもできないじゃないか……\n\n自分が なんとかしないと！'},
-  {bg:'img/chain18/bg2.jpg',t:'ある日、学校が終わって帰ろうとしたとき。\n\n放課後の教室に ひとり、謎の老人が佇んでいるのを見つけた。'},
-  {bg:'img/chain18/bg2.jpg',t:'「おお、わしのことが見えるのか？\nそなたは、精霊と対話をする力を持っているのかもしれん。\n精霊たちと直接対話をし、鎮めてくれないか？」'},
-  {bg:'img/chain18/bg2.jpg',t:'「ミャの さゎす ずぅらん――\n古代語で〈西の果ての都〉と呼ばれる場所に、精霊界への入り口がある……\n頼んだぞ……」\n\n老人は そう言って、君に地図を手渡した。'},
-  {bg:'img/chain18/bg4.jpg',t:'君は 地図を頼りに進む。\n\nついた……ここか……\n\nどうしようかと思案していると、向こうから友達がふたり やってきた。\nふたりとも、自分が老人から受け取った地図と 同じものを持っている。'},
-  {bg:'img/chain18/bg4.jpg',t:'「あれ？ 久しぶり。君たちも 老人から頼まれたのかい？」\n\n友達たちは、こくりとうなずく。\n\n「じゃあ、一緒に行こうか」'},
-  {bg:'img/chain18/bg4.jpg',t:'なぜ3人が 同じ老人に同時に出会い、同じ地図をもらったのか……\n\n謎は深まるばかりだ。'},
-  {bg:'img/chain18/bg1.jpg',t:'中に入ると、五色の魔法陣が 五芒星の形に並んでいる……\n\n君は 勇気を出して言った。\n\n「さぁ、出発だ！」'}
+  {bg:'img/chain18/bg1.jpg',t:[
+    'ここは サッポーロの国……\n精霊の加護のもと、人々は平和に暮らしていた。\n\nところが ある日、精霊たちが暴走し、\nサッポーロは荒れ果ててしまった……',
+    '君は、荒れ果てたサッポーロで暮らしている子ども。\n大人はみんな「どうしよう、どうしよう」「あーでもない、こーでもない」と、手をこまねいているばかりだ。\n\n大人は なんにもできないじゃないか……\n自分が なんとかしないと！']},
+  {bg:'img/chain18/bg2.jpg',t:[
+    'ある日の放課後。帰ろうとすると、教室に ひとり、謎の老人が佇んでいた。\n\n「おお、わしのことが見えるのか？\nそなたは、精霊と対話をする力を持っているのかもしれん」',
+    '「精霊たちには 5人の王がおる。大人たちは だれも知らんことじゃがな。\nその王たちと直接対話をし、精霊を鎮めてくれんか？\n\nミャの さゎす ずぅらん――〈西の果ての都〉に、精霊界への入り口がある……頼んだぞ」\n\n老人は そう言って、君に地図を手渡した。']},
+  {bg:'img/chain18/bg4.jpg',t:[
+    '地図を頼りに進むと……ついた、ここか。\n\n向こうから、友達がふたり やってきた。ふたりとも、同じ地図を持っている。\n\n「あれ？ 久しぶり。君たちも 老人から頼まれたのかい？」\nふたりは、こくりとうなずく。',
+    '「じゃあ、一緒に行こうか」\n\nなぜ3人が 同じ老人に同時に出会い、同じ地図をもらったのか……\n謎は深まるばかりだ。']},
+  {bg:'img/chain18/bg3.jpg',t:[
+    '中に入ると、五色の魔法陣が 五芒星の形に並んでいる……\n\n君は 勇気を出して言った。\n\n「さぁ、出発だ！」']}
 ];
 var OP_WAIT=1500, OP_CH=45;   // 絵だけを見せる時間 / 1文字の間隔（ms）
-var opI=0, opThen=null, opPh=0, opTm=0, opIv=0, opN=0;
+var opI=0, opJ=0, opThen=null, opPh=0, opTm=0, opIv=0, opN=0;   // opI: 場面 / opJ: その場面の文のページ
 function opSeen(v){ try{ if(v) localStorage.setItem('chain18-op','1'); return !!localStorage.getItem('chain18-op'); }catch(e){ return true; } }
 function opShow(then){ opI=0; opThen=then||null; $('op').classList.add('show'); opPage(); }
 function opClear(){ clearTimeout(opTm); clearInterval(opIv); }
 // 0: 絵のフェードイン
 function opPage(){
-  opClear(); opPh=0;
+  opClear(); opPh=0; opJ=0;
   var p=OPENING[opI], b=$('opBg'), t=$('opT');
   $('opDim').classList.remove('on'); t.innerHTML='';
   b.classList.remove('on'); b.style.transition='none'; b.style.backgroundImage=p.bg?'url('+p.bg+')':'none'; void b.offsetWidth; b.style.transition=''; b.classList.add('on');
@@ -3396,7 +3397,7 @@ function opPage(){
 function opText(){
   opClear(); opPh=1;
   $('opDim').classList.add('on');
-  var t=$('opT'), s=OPENING[opI].t;
+  var t=$('opT'), s=OPENING[opI].t[opJ];
   t.innerHTML=Array.from(s).map(function(ch){ return ch==='\n'?'\n':'<span>'+ch.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>'; }).join('')+'<span class="nx">▼</span>';
   var sp=t.querySelectorAll('span:not(.nx)'); opN=0;
   opTm=setTimeout(function(){ opIv=setInterval(function(){ if(opN<sp.length) sp[opN++].classList.add('v'); else opDone(); },OP_CH); },500);
@@ -3409,6 +3410,7 @@ $('op').addEventListener('click',function(e){
   if(e.target.closest('#opSkip')){ tone(3,true); opEnd(); return; }
   if(opPh===0){ opText(); return; }
   if(opPh===1){ opDone(); return; }
+  if(opJ<OPENING[opI].t.length-1){ opJ++; tone(4,true); opText(); return; }   // 同じ絵のまま つぎの文
   if(++opI>=OPENING.length){ tone(6); opEnd(); return; }
   tone(4,true); opPage();
 });
