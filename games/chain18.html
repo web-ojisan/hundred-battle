@@ -919,7 +919,33 @@ body.fxfast #bigart,body.fxfast #bigart *,body.fxfast #cutin,body.fxfast #cutin 
 #title .back{font-size:13px;color:var(--muted);text-decoration:underline;padding:4px}
 body.story #pmenu .dbg{display:none}
 /* ステージせんたく: むずかしさ（初級 Lv10／中級 Lv20／上級 Lv30、前のむずかしさを全部クリアで開く）→ 属性ごとの5ステージ（★をおぼえる） */
-#title #tSel{background:var(--panel);color:var(--ink);border:2px solid var(--gold)}
+/* ストーリーモードは いまは かくす（コードと記録は残す） */
+#title #tStory,#title #tNew{display:none!important}
+#title #tSel{background:var(--gold);color:#0d1b26;border-color:var(--gold)}
+#title #tOp{font-size:13px;padding:8px;border-radius:12px;background:none;color:var(--muted);border-color:var(--line)}
+#sel .who{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:999px;background:var(--panel);color:var(--ink);
+  border:2px solid var(--lc,var(--line));font-weight:800;font-size:clamp(13px,2.4vmin,16px)}
+#sel .who .fc{width:36px;height:36px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:24px;background:#0d1b26}
+#sel .who .fc img{width:100%;height:100%;object-fit:cover}
+#sel .who small{color:var(--muted);font-weight:700}
+/* オープニング: 背景の絵＋下にテキスト。タップでつぎ、スキップで とばす。中身は OPENING（いまは仮） */
+#op{position:fixed;inset:0;z-index:47;display:none;background:#05090d;cursor:pointer;user-select:none;-webkit-user-select:none}
+#op.show{display:block}
+#op .opbg{position:absolute;inset:0;background:#05090d 50% 50%/cover no-repeat}
+#op .opbg.in{animation:opIn .8s ease-out both}
+@keyframes opIn{from{opacity:0;transform:scale(1.06)}to{opacity:1;transform:scale(1)}}
+#op .optx{position:absolute;left:0;right:0;bottom:0;padding:clamp(18px,4vmin,40px) clamp(16px,5vw,60px) max(clamp(18px,4vmin,36px),env(safe-area-inset-bottom));
+  background:linear-gradient(to bottom,rgba(5,9,13,0),rgba(5,9,13,.82) 28%,rgba(5,9,13,.92));color:#fff}
+#op #opT{max-width:900px;margin:0 auto;font-size:clamp(18px,3.6vmin,30px);font-weight:800;line-height:1.7;white-space:pre-line;text-shadow:0 2px 6px #000;min-height:3.4em}
+#op #opT.in{animation:opTx .6s ease-out both}
+@keyframes opTx{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#op .opnx{display:block;max-width:900px;margin:6px auto 0;text-align:right;font-size:13px;color:var(--muted);animation:opBlink 1.2s ease-in-out infinite}
+@keyframes opBlink{50%{opacity:.35}}
+#op .opdots{position:absolute;top:max(14px,env(safe-area-inset-top));left:16px;display:flex;gap:6px}
+#op .opdots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.3)}
+#op .opdots i.on{background:var(--gold)}
+#op #opSkip{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:800;
+  background:rgba(5,9,13,.6);color:#fff;border:1.5px solid rgba(255,255,255,.4)}
 #title #tSel small{display:block;font-size:.6em;font-weight:700;color:var(--muted)}
 #sel{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.2vmin,18px);
   padding:16px;text-align:center;background:radial-gradient(ellipse 80% 60% at 50% 35%,#1f3a52,var(--bg) 70%);overflow:auto}
@@ -1023,13 +1049,16 @@ body.story #pmenu .dbg{display:none}
   <div class="tbtn">
     <button id="tStory" type="button">📖 ストーリーモード<small id="tStoryS"></small></button>
     <button id="tNew" type="button">はじめから（修行から）</button>
-    <button id="tSel" type="button">⚔️ ステージせんたく<small>初級・中級・上級　属性の王と たたかう</small></button>
+    <button id="tSel" type="button">▶ はじめる<small>キャラを えらんで 属性の王と たたかう</small></button>
+    <button id="tOp" type="button">📜 オープニングを みる</button>
     <button id="tTrain" type="button">🥋 修行モード<small>なぞりかた・スキルを れんしゅう</small></button>
     <button id="tDebug" type="button">🛠 デバッグモード<small style="display:block;font-size:.7em;font-weight:700;color:#aab3d6">ステージ・ボスを えらんで あそぶ</small></button>
   </div>
   <a class="back" href="../index.html">← ゲームせんたくにもどる</a>
 </div>
 <div id="sel" role="dialog" aria-modal="true" aria-label="ステージせんたく"></div>
+<div id="op" role="dialog" aria-modal="true" aria-label="オープニング"><div class="opbg" id="opBg"></div><div class="opdots" id="opD"></div>
+  <button id="opSkip" type="button">スキップ ▶▶</button><div class="optx"><p id="opT"></p><span class="opnx">▼ タップで つぎへ</span></div></div>
 <div id="vname" role="status"></div>
 <div id="cutin" aria-hidden="true"></div><div id="bossin" aria-hidden="true"></div><div id="bigart" aria-hidden="true"></div>
 <div id="bossinfo" role="dialog" aria-modal="true" aria-label="ボスの技"><div class="card" id="bossinfoC"></div></div>
@@ -3242,7 +3271,9 @@ function pickThen(go){
 function leadTitleEnd(){ leadTitle=false; document.body.classList.remove('tpick'); }
 $('tStory').addEventListener('click',function(){ storyPick(storyNext()); });
 $('tNew').addEventListener('click',function(){ if(!confirm('はじめから（修行から）あそびますか？\nつづきの きろくは そのままです')) return; storyPick(0); });
-$('tSel').addEventListener('click',function(){ audio(); tone(4,true); selShow(); });
+// はじめる: （はじめてなら オープニング）→ キャラえらび → むずかしさ → 王
+$('tSel').addEventListener('click',function(){ audio(); tone(4,true); var go=function(){ pickThen(function(){ selShow(); }); }; if(opSeen()) go(); else opShow(go); });
+$('tOp').addEventListener('click',function(){ audio(); tone(4,true); opShow(null); });
 $('tTrain').addEventListener('click',function(){ titleGo('train',0); });   // 修行だけ（終わったらタイトルへ）
 $('tDebug').addEventListener('click',function(){ titleGo('debug',lastStage); });
 $('toTitle').addEventListener('click',function(){ titleShow(); });
@@ -3285,6 +3316,8 @@ function selShow(d){
           +(n?'<span class="st">'+selStars(n)+'</span>':'<span class="st no">みクリア</span>')+'</button>';
       }).join('')+'</div><button class="bk" type="button" data-b="dif">← むずかしさへ</button>';
   }
+  var ld=leaderOf(leadPref());
+  if(ld) h='<button class="who" type="button" data-b="who" style="--lc:'+ld.col+'"><span class="fc">'+ldFace(ld)+'</span>'+ld.name+' <small>（かえる）</small></button>'+h;
   el.innerHTML=h+'<a class="back" href="../index.html">← ゲームせんたくにもどる</a>';
   $('title').classList.remove('show'); el.classList.add('show'); el.scrollTop=0;
 }
@@ -3293,10 +3326,12 @@ $('sel').addEventListener('click',function(e){
   var b=t.getAttribute('data-b');
   if(b==='title'){ tone(4,true); titleShow(); return; }
   if(b==='dif'){ tone(4,true); selShow(); return; }
+  if(b==='who'){ var at=selCur; pickThen(function(){ selShow(at); }); return; }
   var d=t.getAttribute('data-d'); if(d){ tone(4,true); selShow(d); return; }
   var k=t.getAttribute('data-k'), dd=selCur; if(!k||!dd) return;
   var sel={d:dd,k:k};
-  pickThen(function(){ $('sel').classList.remove('show'); $('title').classList.remove('show'); setMode('select'); startStage(selOf(dd).lv,0,sel); });
+  tone(6); setTimeout(function(){tone(10)},70);
+  $('sel').classList.remove('show'); $('title').classList.remove('show'); setMode('select'); startStage(selOf(dd).lv,0,sel);   // キャラは もう えらんである
 });
 function goStage(d){
   if(S.sel){ if(d===0) startStage(S.stage,0,S.sel); else selShow(S.sel.d); return; }   // ステージせんたく：もう一度／せんたくへ
@@ -3323,6 +3358,31 @@ $('reset').addEventListener('click',function(){ if(busy&&!S.over) return; goStag
 $('prevSt').addEventListener('click',function(){ if(busy&&!S.over) return; goStage(-1); });
 $('nextSt').addEventListener('click',function(){ if(busy&&!S.over) return; goStage(1); });
 window.addEventListener('resize',function(){ layout(); if(msgCur) showMsg(); });
+
+/* オープニング（仮）: bg＝背景の絵、t＝テキスト（\n で改行）。ページを足す・絵を差しかえるのは ここだけ。
+   はじめて「はじめる」を押したときに流れる（localStorage 'chain18-op'）。タイトルの「オープニングを みる」で いつでも */
+var OPENING=[
+  {bg:'img/chain18/bg1.jpg',t:'むかしむかし、5つの いろの ジェムが\nせかいを あかるく てらしていました。'},
+  {bg:'img/chain18/bg2.jpg',t:'ところが ある日、ほのお・みず・みどり・ひかり・やみの\n5人の 王が ジェムを ひとりじめ してしまった！'},
+  {bg:'img/chain18/bg3.jpg',t:'このままでは せかいが まっくらに なってしまう……'},
+  {bg:'img/chain18/bg4.jpg',t:'たちあがったのは なかよし3人ぐみ。\nジェムを 18こ つなげて、王たちを たおしに いこう！'}
+];
+var opI=0, opThen=null;
+function opSeen(v){ try{ if(v) localStorage.setItem('chain18-op','1'); return !!localStorage.getItem('chain18-op'); }catch(e){ return true; } }
+function opShow(then){ opI=0; opThen=then||null; $('op').classList.add('show'); opDraw(); }
+function opDraw(){
+  var p=OPENING[opI], b=$('opBg'), t=$('opT');
+  b.style.backgroundImage=p.bg?'url('+p.bg+')':'none'; t.textContent=p.t;
+  b.classList.remove('in'); t.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); t.classList.add('in');
+  $('opD').innerHTML=OPENING.map(function(x,i){ return '<i class="'+(i===opI?'on':'')+'"></i>'; }).join('');
+}
+function opEnd(){ opSeen(1); $('op').classList.remove('show'); var t=opThen; opThen=null; if(t) t(); }
+$('op').addEventListener('click',function(e){
+  audio();
+  if(e.target.closest('#opSkip')){ tone(3,true); opEnd(); return; }
+  if(++opI>=OPENING.length){ tone(6); opEnd(); return; }
+  tone(4,true); opDraw();
+});
 
 /* ---------- boot (keeps the game across a republish) ---------- */
 function start(d){
