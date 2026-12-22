@@ -928,24 +928,28 @@ body.story #pmenu .dbg{display:none}
 #sel .who .fc{width:36px;height:36px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:24px;background:#0d1b26}
 #sel .who .fc img{width:100%;height:100%;object-fit:cover}
 #sel .who small{color:var(--muted);font-weight:700}
-/* オープニング: 背景の絵＋下にテキスト。タップでつぎ、スキップで とばす。中身は OPENING（いまは仮） */
-#op{position:fixed;inset:0;z-index:47;display:none;background:#05090d;cursor:pointer;user-select:none;-webkit-user-select:none}
+/* オープニング（ノベル風）: 1ページごとに 絵がフェードイン → 暗くなって 画面いっぱいに テキストが 1文字ずつ流れる。
+   タップ: 絵のあいだ→すぐ文字へ／文字が流れている→全部出す／出おわった→つぎのページ。中身は OPENING（いまは仮） */
+#op{position:fixed;inset:0;z-index:47;display:none;background:#000;cursor:pointer;user-select:none;-webkit-user-select:none;overflow:hidden}
 #op.show{display:block}
-#op .opbg{position:absolute;inset:0;background:#05090d 50% 50%/cover no-repeat}
-#op .opbg.in{animation:opIn .8s ease-out both}
-@keyframes opIn{from{opacity:0;transform:scale(1.06)}to{opacity:1;transform:scale(1)}}
-#op .optx{position:absolute;left:0;right:0;bottom:0;padding:clamp(18px,4vmin,40px) clamp(16px,5vw,60px) max(clamp(18px,4vmin,36px),env(safe-area-inset-bottom));
-  background:linear-gradient(to bottom,rgba(5,9,13,0),rgba(5,9,13,.82) 28%,rgba(5,9,13,.92));color:#fff}
-#op #opT{max-width:900px;margin:0 auto;font-size:clamp(18px,3.6vmin,30px);font-weight:800;line-height:1.7;white-space:pre-line;text-shadow:0 2px 6px #000;min-height:3.4em}
-#op #opT.in{animation:opTx .6s ease-out both}
-@keyframes opTx{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-#op .opnx{display:block;max-width:900px;margin:6px auto 0;text-align:right;font-size:13px;color:var(--muted);animation:opBlink 1.2s ease-in-out infinite}
-@keyframes opBlink{50%{opacity:.35}}
-#op .opdots{position:absolute;top:max(14px,env(safe-area-inset-top));left:16px;display:flex;gap:6px}
+#op .opbg{position:absolute;inset:0;background:#000 50% 50%/cover no-repeat;opacity:0;transform:scale(1.04);transition:opacity 1.2s ease-out,transform 6s ease-out}
+#op .opbg.on{opacity:1;transform:scale(1)}
+#op .opdim{position:absolute;inset:0;background:rgba(0,0,0,.66);opacity:0;transition:opacity .9s ease}
+#op .opdim.on{opacity:1}
+#op .optx{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  padding:max(56px,env(safe-area-inset-top)) clamp(20px,7vw,90px) max(40px,env(safe-area-inset-bottom))}
+#op #opT{width:100%;max-width:860px;margin:0;color:#fff;font-size:clamp(17px,3.3vmin,28px);font-weight:700;line-height:1.95;letter-spacing:.04em;
+  white-space:pre-line;text-shadow:0 1px 4px #000,0 0 12px rgba(0,0,0,.8)}
+#op #opT span{opacity:0;transition:opacity .25s}
+#op #opT span.v{opacity:1}
+#op #opT .nx{display:inline-block;margin-left:.3em;color:var(--gold);opacity:0;transform:translateY(-.1em)}
+#op #opT .nx.v{opacity:1;animation:opBlink 1.1s ease-in-out infinite}
+@keyframes opBlink{50%{opacity:.25}}
+#op .opdots{position:absolute;top:max(14px,env(safe-area-inset-top));left:16px;display:flex;gap:6px;z-index:1}
 #op .opdots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.3)}
 #op .opdots i.on{background:var(--gold)}
-#op #opSkip{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:800;
-  background:rgba(5,9,13,.6);color:#fff;border:1.5px solid rgba(255,255,255,.4)}
+#op #opSkip{position:absolute;z-index:1;top:max(10px,env(safe-area-inset-top));right:12px;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:800;
+  background:rgba(0,0,0,.5);color:#fff;border:1.5px solid rgba(255,255,255,.4)}
 #title #tSel small{display:block;font-size:.6em;font-weight:700;color:var(--muted)}
 #sel{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2.2vmin,18px);
   padding:16px;text-align:center;background:radial-gradient(ellipse 80% 60% at 50% 35%,#1f3a52,var(--bg) 70%);overflow:auto}
@@ -1057,8 +1061,8 @@ body.story #pmenu .dbg{display:none}
   <a class="back" href="../index.html">← ゲームせんたくにもどる</a>
 </div>
 <div id="sel" role="dialog" aria-modal="true" aria-label="ステージせんたく"></div>
-<div id="op" role="dialog" aria-modal="true" aria-label="オープニング"><div class="opbg" id="opBg"></div><div class="opdots" id="opD"></div>
-  <button id="opSkip" type="button">スキップ ▶▶</button><div class="optx"><p id="opT"></p><span class="opnx">▼ タップで つぎへ</span></div></div>
+<div id="op" role="dialog" aria-modal="true" aria-label="オープニング"><div class="opbg" id="opBg"></div><div class="opdim" id="opDim"></div>
+  <div class="optx"><p id="opT" aria-live="polite"></p></div><div class="opdots" id="opD"></div><button id="opSkip" type="button">スキップ ▶▶</button></div>
 <div id="vname" role="status"></div>
 <div id="cutin" aria-hidden="true"></div><div id="bossin" aria-hidden="true"></div><div id="bigart" aria-hidden="true"></div>
 <div id="bossinfo" role="dialog" aria-modal="true" aria-label="ボスの技"><div class="card" id="bossinfoC"></div></div>
@@ -3359,29 +3363,48 @@ $('prevSt').addEventListener('click',function(){ if(busy&&!S.over) return; goSta
 $('nextSt').addEventListener('click',function(){ if(busy&&!S.over) return; goStage(1); });
 window.addEventListener('resize',function(){ layout(); if(msgCur) showMsg(); });
 
-/* オープニング（仮）: bg＝背景の絵、t＝テキスト（\n で改行）。ページを足す・絵を差しかえるのは ここだけ。
+/* オープニング（仮）: 1ページ＝ bg（全面の絵）＋ t（その上に流れる文。\n で改行、\n\n で段落）。ページを足す・絵を差しかえるのは ここだけ。
    はじめて「はじめる」を押したときに流れる（localStorage 'chain18-op'）。タイトルの「オープニングを みる」で いつでも */
 var OPENING=[
-  {bg:'img/chain18/bg1.jpg',t:'むかしむかし、5つの いろの ジェムが\nせかいを あかるく てらしていました。'},
-  {bg:'img/chain18/bg2.jpg',t:'ところが ある日、ほのお・みず・みどり・ひかり・やみの\n5人の 王が ジェムを ひとりじめ してしまった！'},
-  {bg:'img/chain18/bg3.jpg',t:'このままでは せかいが まっくらに なってしまう……'},
-  {bg:'img/chain18/bg4.jpg',t:'たちあがったのは なかよし3人ぐみ。\nジェムを 18こ つなげて、王たちを たおしに いこう！'}
+  {bg:'img/chain18/bg1.jpg',t:'　むかしむかし、せかいには 5つの いろの ジェムが ありました。\n　ほのおの あか、みずの あお、みどりの もり、ひかりの きいろ、そして やみの むらさき。\n　5つの ジェムは なかよく ならんで、せかいを あかるく てらしていたのです。'},
+  {bg:'img/chain18/bg2.jpg',t:'　ところが ある日のこと。\n　ジェムの ちからに 目が くらんだ 5人の 王が、それぞれの いろの ジェムを ひとりじめ してしまいました。\n\n　「この ちからは ぜんぶ わたしの ものだ！」'},
+  {bg:'img/chain18/bg3.jpg',t:'　ジェムを うばわれた 町からは、すこしずつ ひかりが きえていきました。\n　もりは しずまりかえり、川の ながれも とまり、よるが どんどん ながくなっていく……。\n\n　このままでは、せかいが まっくらに なってしまう。'},
+  {bg:'img/chain18/bg4.jpg',t:'　そのとき、たちあがった 3人が いました。\n　ねっけつの けいすけ、くいしんぼうの まさみ、さくせんがかりの ようすけ。\n\n　「おなじ いろの ジェムを 18こ つなげれば、王たちにも かてるはずだ！」'},
+  {bg:'img/chain18/bg1.jpg',t:'　こうして 3人の ぼうけんが はじまりました。\n\n　さあ、いっしょに ジェムを つなげて、5人の 王から せかいの ひかりを とりもどそう！'}
 ];
-var opI=0, opThen=null;
+var OP_WAIT=1500, OP_CH=45;   // 絵だけを見せる時間 / 1文字の間隔（ms）
+var opI=0, opThen=null, opPh=0, opTm=0, opIv=0, opN=0;
 function opSeen(v){ try{ if(v) localStorage.setItem('chain18-op','1'); return !!localStorage.getItem('chain18-op'); }catch(e){ return true; } }
-function opShow(then){ opI=0; opThen=then||null; $('op').classList.add('show'); opDraw(); }
-function opDraw(){
+function opShow(then){ opI=0; opThen=then||null; $('op').classList.add('show'); opPage(); }
+function opClear(){ clearTimeout(opTm); clearInterval(opIv); }
+// 0: 絵のフェードイン
+function opPage(){
+  opClear(); opPh=0;
   var p=OPENING[opI], b=$('opBg'), t=$('opT');
-  b.style.backgroundImage=p.bg?'url('+p.bg+')':'none'; t.textContent=p.t;
-  b.classList.remove('in'); t.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); t.classList.add('in');
-  $('opD').innerHTML=OPENING.map(function(x,i){ return '<i class="'+(i===opI?'on':'')+'"></i>'; }).join('');
+  $('opDim').classList.remove('on'); t.innerHTML='';
+  b.classList.remove('on'); b.style.transition='none'; b.style.backgroundImage=p.bg?'url('+p.bg+')':'none'; void b.offsetWidth; b.style.transition=''; b.classList.add('on');
+  $('opD').innerHTML=OPENING.map(function(x,i){ return '<i class="'+(i<=opI?'on':'')+'"></i>'; }).join('');
+  opTm=setTimeout(opText,OP_WAIT);
 }
-function opEnd(){ opSeen(1); $('op').classList.remove('show'); var t=opThen; opThen=null; if(t) t(); }
+// 1: 暗くして文字を流す（先に全部の文字を透明で置いておくので、流れても行がずれない）
+function opText(){
+  opClear(); opPh=1;
+  $('opDim').classList.add('on');
+  var t=$('opT'), s=OPENING[opI].t;
+  t.innerHTML=Array.from(s).map(function(ch){ return ch==='\n'?'\n':'<span>'+ch.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span>'; }).join('')+'<span class="nx">▼</span>';
+  var sp=t.querySelectorAll('span:not(.nx)'); opN=0;
+  opTm=setTimeout(function(){ opIv=setInterval(function(){ if(opN<sp.length) sp[opN++].classList.add('v'); else opDone(); },OP_CH); },500);
+}
+// 2: 出おわり（▼が点滅、タップでつぎ）
+function opDone(){ opClear(); opPh=2; Array.prototype.forEach.call($('opT').querySelectorAll('span'),function(x){ x.classList.add('v'); }); }
+function opEnd(){ opClear(); opSeen(1); $('op').classList.remove('show'); var t=opThen; opThen=null; if(t) t(); }
 $('op').addEventListener('click',function(e){
   audio();
   if(e.target.closest('#opSkip')){ tone(3,true); opEnd(); return; }
+  if(opPh===0){ opText(); return; }
+  if(opPh===1){ opDone(); return; }
   if(++opI>=OPENING.length){ tone(6); opEnd(); return; }
-  tone(4,true); opDraw();
+  tone(4,true); opPage();
 });
 
 /* ---------- boot (keeps the game across a republish) ---------- */
