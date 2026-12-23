@@ -384,6 +384,31 @@ const HINTS=[['なし','✕は つかない。じぶんで かんがえよう'],
 let HINT=2,xPrev=new Set();
 try{const v=localStorage.getItem('otakara-hint');if(v==='0'||v==='1'||v==='2')HINT=+v;}catch(e){}
 function setHint(v){HINT=v;try{localStorage.setItem('otakara-hint',String(v));}catch(e){}}
+/* BGM（不思議な森。18パズルの オープニングと おなじ ファイル）。さいしょに がめんを さわった ときから くり返し流す。あり/なしは 端末に保存。
+   iPad は audio.volume が きかないので、WebAudio の gain で 音量を 下げる（だめなら volume で） */
+const BGM_SRC='img/chain18/op-bgm.mp3',BGM_VOL=.35;
+let BGM=true,bgmA=null,bgmWired=false;
+try{if(localStorage.getItem('otakara-bgm')==='0')BGM=false;}catch(e){}
+function bgmSync(){
+  try{
+    if(!BGM||document.hidden){if(bgmA)bgmA.pause();return;}
+    if(!bgmA){bgmA=new Audio(BGM_SRC);bgmA.loop=true;bgmA.preload='auto';}
+    if(!bgmWired){
+      bgmWired=true;
+      try{
+        ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+        const g=ac.createGain();g.gain.value=BGM_VOL;
+        ac.createMediaElementSource(bgmA).connect(g);g.connect(ac.destination);
+      }catch(e){bgmA.volume=BGM_VOL;}
+    }
+    if(ac&&ac.state==='suspended')ac.resume();
+    if(bgmA.paused){const pr=bgmA.play();if(pr&&pr.catch)pr.catch(()=>{});}
+  }catch(e){}
+}
+function setBgm(v){BGM=v;try{localStorage.setItem('otakara-bgm',v?'1':'0');}catch(e){}bgmSync();}
+document.addEventListener('pointerdown',bgmSync,true);
+document.addEventListener('visibilitychange',bgmSync);
+window.addEventListener('pagehide',()=>{if(bgmA)bgmA.pause();});
 /* みんなに 見えている 情報(ほった すうじ と みつかった たから)だけから、たからが ない マスを 出す */
 function xCells(){
   const out=new Set();
@@ -748,6 +773,9 @@ function render(){
         el('div',{class:'pick',role:'group','aria-label':'ヒント'},HINTS.map((h,v)=>
           el('button',{type:'button',id:'hint'+v,'aria-pressed':String(HINT===v),on:()=>{setHint(v);render();}},h[0]))),
         el('span',{id:'hintdesc'},HINTS[HINT][1])),
+      el('div',{class:'hintrow'},el('span',null,'おんがく'),
+        el('div',{class:'pick',role:'group','aria-label':'おんがく'},[['あり',true],['なし',false]].map(o=>
+          el('button',{type:'button',id:'bgm'+(o[1]?1:0),'aria-pressed':String(BGM===o[1]),on:()=>{setBgm(o[1]);render();}},o[0])))),
       el('div',{class:'row',style:'justify-content:flex-start'},
         el('button',{class:'btn',type:'button',id:'start',on:()=>{S.seat=[];S.phase='seat';beep([523]);render();}},'はじめる'),
         el('button',{class:'btn alt',type:'button',id:'how',on:()=>{S.hp=0;S.phase='how';beep([523]);render();}},'あそびかた')),
