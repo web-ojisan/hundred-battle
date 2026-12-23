@@ -3363,14 +3363,15 @@ $('prevSt').addEventListener('click',function(){ if(busy&&!S.over) return; goSta
 $('nextSt').addEventListener('click',function(){ if(busy&&!S.over) return; goStage(1); });
 window.addEventListener('resize',function(){ layout(); if(msgCur) showMsg(); });
 
-/* オープニング（プロローグ。文は素案、絵は仮）: 1場面＝ bg（全面の絵）＋ t（その上に流れる文のページ。\n で改行、\n\n で段落）。
+/* オープニング（プロローグ。文は素案、絵は仮）: 1場面＝ bg（全面の絵。pos で見せる位置、縦長の絵は顔が切れないように）＋ t（その上に流れる文のページ。\n で改行、\n\n で段落）。
    絵がフェードイン → 暗転して t[0] が流れる → タップで t[1] …… → 次の場面の絵。ページを足す・絵を差しかえるのは ここだけ。
    はじめて「はじめる」を押したときに流れる（localStorage 'chain18-op'）。タイトルの「オープニングを みる」で いつでも */
 var OPENING=[
   {bg:'img/chain18/op1.jpg',t:[
-    'ここは サッポーロの国……\n精霊の加護のもと、人々は平和に暮らしていた。\n\nところが ある日、精霊たちが暴走し、\nサッポーロは荒れ果ててしまった……',
-    '君は、荒れ果てたサッポーロで暮らしている子ども。\n大人はみんな「どうしよう、どうしよう」「あーでもない、こーでもない」と、手をこまねいているばかりだ。\n\n大人は なんにもできないじゃないか……\n自分が なんとかしないと！']},
+    'ここは サッポーロの国……\n精霊の加護のもと、人々は平和に暮らしていた。\n\nところが ある日、精霊たちが暴走し、\nサッポーロは荒れ果ててしまった……']},
   {bg:'img/chain18/op2.jpg',t:[
+    '君は、荒れ果てたサッポーロで暮らしている子ども。\n大人はみんな「どうしよう、どうしよう」「あーでもない、こーでもない」と、手をこまねいているばかりだ。\n\n大人は なんにもできないじゃないか……\n自分が なんとかしないと！']},
+  {bg:'img/chain18/op3.jpg',pos:'50% 62%',t:[
     'ある日の放課後。帰ろうとすると、教室に ひとり、謎の老人が佇んでいた。\n\n「おお、わしのことが見えるのか？\nそなたは、精霊と対話をする力を持っているのかもしれん」',
     '「精霊たちには 5人の王がおる。大人たちは だれも知らんことじゃがな。\nその王たちと直接対話をし、精霊を鎮めてくれんか？\n\nミャの さゎす ずぅらん――〈西の果ての都〉に、精霊界への入り口がある……頼んだぞ」\n\n老人は そう言って、君に地図を手渡した。']},
   {bg:'img/chain18/bg4.jpg',t:[
@@ -3389,7 +3390,7 @@ function opPage(){
   opClear(); opPh=0; opJ=0;
   var p=OPENING[opI], b=$('opBg'), t=$('opT');
   $('opDim').classList.remove('on'); t.innerHTML='';
-  b.classList.remove('on'); b.style.transition='none'; b.style.backgroundImage=p.bg?'url('+p.bg+')':'none'; void b.offsetWidth; b.style.transition=''; b.classList.add('on');
+  b.classList.remove('on'); b.style.transition='none'; b.style.backgroundImage=p.bg?'url('+p.bg+')':'none'; b.style.backgroundPosition=p.pos||''; void b.offsetWidth; b.style.transition=''; b.classList.add('on');
   $('opD').innerHTML=OPENING.map(function(x,i){ return '<i class="'+(i<=opI?'on':'')+'"></i>'; }).join('');
   opTm=setTimeout(opText,OP_WAIT);
 }
