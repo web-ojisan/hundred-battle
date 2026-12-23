@@ -46,7 +46,7 @@ button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
 .stat{display:flex;align-items:baseline;gap:8px}
 .stat b{font-family:var(--display);font-weight:400;font-size:20px;font-variant-numeric:tabular-nums}
 .spacer{flex:1}
-#sound,#quit{background:none;border:1.5px solid rgba(196,210,207,.4);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700}
+#sound,#bgm,#quit{background:none;border:1.5px solid rgba(196,210,207,.4);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700}
 
 /* main */
 main{display:grid;grid-template-columns:96px minmax(0,1fr) 96px;min-height:0}
@@ -202,6 +202,7 @@ body.norail .rail{visibility:hidden}
   <div class="stat"><span class="label">SCORE</span><b id="score">0</b><span id="chain"></span></div>
   <button id="quit" type="button" hidden>中断</button>
   <button id="sound" type="button" aria-pressed="true">音 ON</button>
+  <button id="bgm" type="button" aria-pressed="true">曲 ON</button>
   <button id="pauseTrigger" type="button" aria-label="一時停止">ポーズ</button>
 </header>
 <div class="say" id="sayBox" role="status"><span id="face"></span><span class="who" id="who">助手</span><p id="say">準備ができたら「執刀開始」を押してください。</p></div>
@@ -479,6 +480,24 @@ function noiseBuf(){
   if(!NB){const n=AC.sampleRate*2;NB=AC.createBuffer(1,n,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;}
   return NB;
 }
+/* 治療中のBGM：効果音の邪魔にならないよう小さめ。治療していない画面・ポーズ中・画面を閉じている間は止める */
+const BGM_SRC='img/shittou/bgm.mp3',BGM_VOL=.16;
+let bgmOn=true,bgmA=null,bgmWired=false;
+try{if(localStorage.getItem('shittou-bgm')==='0')bgmOn=false;}catch(e){}
+function bgmSync(paused){
+  try{
+    if(!bgmOn||paused||document.hidden||!(S.mode==='play'||S.mode==='ending')){if(bgmA&&!bgmA.paused)bgmA.pause();return;}
+    if(!AC)return;
+    if(!bgmA){bgmA=new Audio(BGM_SRC);bgmA.loop=true;bgmA.preload='auto';}
+    if(!bgmWired){
+      bgmWired=true;
+      try{const g=AC.createGain();g.gain.value=BGM_VOL;AC.createMediaElementSource(bgmA).connect(g);g.connect(AC.destination);}catch(e){bgmA.volume=BGM_VOL;}
+    }
+    if(bgmA.paused){const pr=bgmA.play();if(pr&&pr.catch)pr.catch(()=>{});}
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>bgmSync());
+addEventListener('pagehide',()=>{if(bgmA)bgmA.pause();});
 /* ノイズの一発音：フィルターの周波数を f0→f1 に滑らせながら減衰させる */
 function nz(type,f0,f1,q,d,g,when,atk){
   if(!AC||!soundOn)return;
@@ -589,6 +608,8 @@ function setTool(t){tool=t;document.querySelectorAll('.tool').forEach(b=>b.setAt
 document.querySelectorAll('.tool').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();setTool(b.dataset.tool);}));
 document.querySelectorAll('.tool').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
 addEventListener('keydown',e=>{const k=+e.key;if(k>=1&&k<=TOOL_ORDER.length)setTool(TOOL_ORDER[k-1]);});
+{const bb=$('bgm'),lab=()=>{bb.textContent=bgmOn?'曲 ON':'曲 OFF';bb.setAttribute('aria-pressed',String(bgmOn));};lab();
+  bb.addEventListener('click',()=>{bgmOn=!bgmOn;try{localStorage.setItem('shittou-bgm',bgmOn?'1':'0');}catch(e){}lab();bgmSync();});}
 $('sound').addEventListener('click',function(){soundOn=!soundOn;this.textContent=soundOn?'音 ON':'音 OFF';this.setAttribute('aria-pressed',String(soundOn));});
 
 function hint(msg){S.hint=msg;S.hintT=2.6;}
@@ -1888,6 +1909,7 @@ function start(){
   if(AC&&AC.state==='suspended'){try{AC.resume();}catch(e){}}
   reset();S.mode='play';overlay.hidden=true;document.body.classList.remove('norail');
   if(caseId===0)setupLesson(tutFrom);else if(caseId===3)startField();else setTool('gel');
+  bgmSync();
 }
 $('quit').addEventListener('click',()=>{reset();showBrief();});
 const syrBtn=document.querySelector('[data-tool="syringe"]'),elGauge=$('syrGauge'),elStock=$('syrStock');
@@ -2216,8 +2238,10 @@ function frame(now){
   const dt=Math.min(.05,(now-prev)/1000);prev=now;
   // 共通ポーズUIを開いている間は時間もバイタルも止める
   const po=document.getElementById('pauseOverlay');
-  if(po&&po.classList.contains('show')){if(S.field)S.field.paused=true;}
+  const paused=!!(po&&po.classList.contains('show'));
+  if(paused){if(S.field)S.field.paused=true;}
   else update(dt);
+  bgmSync(paused);
   draw();hud();requestAnimationFrame(frame);
 }
 loadPref();loadTrophies();reset();showBrief();requestAnimationFrame(frame);
