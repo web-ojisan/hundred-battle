@@ -248,6 +248,8 @@ header{display:flex;align-items:center;gap:12px;padding:6px 16px;border-bottom:1
 .prof .seg button{min-height:48px;border-radius:8px;border:2px solid #b9ae95;background:#fffaf0;color:#4a4336;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25}
 .prof .seg button b{font-family:var(--display);font-size:17px}
 .prof .seg button span{font-size:11px;font-weight:700}
+.prof .seg.bgm button{min-height:40px}
+.prof .seg.bgm button span{font-size:13px}
 .prof .seg button[aria-pressed="true"]{border-color:var(--sumi);background:var(--sumi);color:#fff}
 .homelink{align-self:center;font-size:14px;font-weight:700;color:#6b6252;padding:4px 8px}
 #pauseTrigger{flex:none;min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:700;color:var(--muted)}
@@ -601,6 +603,31 @@ let queue=[],onDone=null,typing=null,full='',sel='',busy=false,recOpen=false;
 
 /* ---------- 音 ---------- */
 let AC=null;
+/* BGM（うさぎのひみつ）。さいしょに がめんを さわった ときから くり返し流す。あり/なしは 端末に保存。
+   iPad は audio.volume が きかないので、WebAudio の gain で 音量を 下げる（だめなら volume で） */
+const BGM_SRC='img/jinmon/bgm.mp3',BGM_VOL=.3;
+let BGM=true,bgmA=null,bgmWired=false;
+try{if(localStorage.getItem('jinmon-bgm')==='0')BGM=false;}catch(e){}
+function bgmSync(){
+  try{
+    if(!BGM||document.hidden){if(bgmA)bgmA.pause();return;}
+    if(!bgmA){bgmA=new Audio(BGM_SRC);bgmA.loop=true;bgmA.preload='auto';}
+    if(!bgmWired){
+      bgmWired=true;
+      try{
+        if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();
+        const g=AC.createGain();g.gain.value=BGM_VOL;
+        AC.createMediaElementSource(bgmA).connect(g);g.connect(AC.destination);
+      }catch(e){bgmA.volume=BGM_VOL;}
+    }
+    if(AC&&AC.state==='suspended')AC.resume();
+    if(bgmA.paused){const pr=bgmA.play();if(pr&&pr.catch)pr.catch(()=>{});}
+  }catch(e){}
+}
+function setBgm(v){BGM=v;try{localStorage.setItem('jinmon-bgm',v?'1':'0');}catch(e){}bgmSync();}
+document.addEventListener('pointerdown',bgmSync,true);
+document.addEventListener('visibilitychange',bgmSync);
+addEventListener('pagehide',()=>{if(bgmA)bgmA.pause();});
 function beep(f,d,type,v){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.value=f;g.gain.value=v||.04;g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d);}catch(e){}}
 const sfx={tick:()=>beep(520,.05,'square',.025),hit:()=>{beep(140,.35,'sawtooth',.08);setTimeout(()=>beep(90,.4,'sawtooth',.08),90);},bad:()=>beep(110,.4,'square',.06),slam:()=>beep(70,.22,'sawtooth',.1),start:()=>{beep(95,.3,'sawtooth',.09);setTimeout(()=>beep(150,.26,'sawtooth',.07),70);setTimeout(()=>beep(784,.12,'triangle',.05),190);setTimeout(()=>beep(1175,.2,'triangle',.05),300);},reveal:()=>{beep(110,.22,'sawtooth',.07);setTimeout(()=>beep(784,.1,'triangle',.055),140);setTimeout(()=>beep(1046,.18,'triangle',.055),240);}};
 
@@ -829,7 +856,8 @@ function showSelect(msg){
   let h='<p class="eyebrow">じんもん ゲーム</p><h1>ステージを えらぶ</h1>';
   h+='<div class="prof"><label for="pname">なまえ<input id="pname" type="text" maxlength="'+NAMEMAX+'" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="'+NAMEMAX+'もじ まで" value="'+esc(PROF.name)+'"></label>'+
    '<small>'+NAMEMAX+'もじ まで。ながい なまえは かんじで いれてね。</small>'+
-   '<div class="seg" role="group" aria-label="かたがき">'+[['lawyer','弁護人','べんごにん'],['detective','名探偵','めいたんてい']].map(r=>'<button type="button" data-role="'+r[0]+'" aria-pressed="'+(PROF.role===r[0])+'"><b>'+r[1]+'</b><span>'+r[2]+'</span></button>').join('')+'</div></div>';
+   '<div class="seg" role="group" aria-label="かたがき">'+[['lawyer','弁護人','べんごにん'],['detective','名探偵','めいたんてい']].map(r=>'<button type="button" data-role="'+r[0]+'" aria-pressed="'+(PROF.role===r[0])+'"><b>'+r[1]+'</b><span>'+r[2]+'</span></button>').join('')+'</div>'+
+   '<div class="seg bgm" role="group" aria-label="おんがく">'+[[1,'♪ おんがく あり'],[0,'おんがく なし']].map(r=>'<button type="button" data-bgm="'+r[0]+'" aria-pressed="'+(BGM===!!r[0])+'"><span>'+r[1]+'</span></button>').join('')+'</div></div>';
   ORDERED.forEach(id=>{h+=row(id);});
   if(USER.length){h+='<p class="eyebrow">読み込んだ事件</p>';USER.forEach(j=>{h+='<div class="urow">'+row(j.id)+'<button class="del" type="button" data-del="'+esc(j.id)+'" aria-label="'+esc(j.title)+' を消す">×</button></div>';});}
   if(SHOW_IMPORT)h+=(msg||'')+'<button class="back" id="pickjson" type="button">事件のJSONを読み込む</button><input type="file" id="jsonfile" accept=".json,application/json" hidden>';
@@ -839,6 +867,7 @@ function showSelect(msg){
   pn.addEventListener('compositionstart',()=>{comp=true;});pn.addEventListener('compositionend',()=>{comp=false;keep();});
   pn.oninput=keep;pn.onchange=()=>{comp=false;keep();};pn.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)pn.blur();};
   $('card').querySelectorAll('[data-role]').forEach(b=>{b.onclick=()=>{PROF.role=b.dataset.role;saveProf();$('card').querySelectorAll('[data-role]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));deskTags();idle();};});
+  $('card').querySelectorAll('[data-bgm]').forEach(b=>{b.onclick=()=>{setBgm(b.dataset.bgm==='1');$('card').querySelectorAll('[data-bgm]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));};});
   $('card').querySelectorAll('.stage[data-id]').forEach(b=>{b.onclick=()=>{load(b.dataset.id);idle();showBrief();};});
   $('card').querySelectorAll('[data-del]').forEach(b=>{b.onclick=()=>{const id=b.dataset.del;USER=USER.filter(j=>j.id!==id);delete CASES[id];saveUser();if(C&&C.id===id){load(ORDERED[0]);idle();}showSelect();};});
   if(SHOW_IMPORT){$('pickjson').onclick=()=>$('jsonfile').click();$('jsonfile').onchange=e=>{const f=e.target.files&&e.target.files[0];if(f)readJson(f);};}
