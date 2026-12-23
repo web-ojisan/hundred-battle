@@ -360,11 +360,10 @@ function applyInsideGel(p){
   S.gdabs.push({x:p.x,y:p.y,t:0});if(S.gdabs.length>70)S.gdabs.shift();
   let n=0;
   S.wounds.forEach(w=>{if(w.closed)return;if(dist({x:w.cx,y:w.cy},p)<62){if(!(w.sealT>0))n++;w.sealT=SEAL;}});
-  if(n)sfx.tick();
   const tu=tumorAt(p);
   if(tu&&tu.ph==='gel'){
     let got=0;tu.nodes.forEach(o=>{if(o.st===2&&dist(o,p)<30){o.st=3;got++;}});
-    if(got){sfx.tick();tumorStep(tu);}
+    if(got)tumorStep(tu);
   }
 }
 function bleedUpd(dt){
@@ -384,10 +383,9 @@ function updDrain(dt){
   const pl=poolAt(S.ptr);
   if(!pl){if(S.pools.length&&!S.hintT)hint('ドレーンの先を血だまりに当ててください。');return;}
   pl.r-=34*dt;
-  S.lz+=dt;if(S.lz>.13){S.lz=0;tone(170+Math.random()*70,.06,'sine',.028);}
   if(pl.r<=8){
     S.pools.splice(S.pools.indexOf(pl),1);
-    S.score+=40;pop('GOOD',{x:pl.x,y:pl.y-18},'吸引');sfx.GOOD();
+    S.score+=40;pop('GOOD',{x:pl.x,y:pl.y-18},'吸引');wet.slurp();sfx.GOOD();
   }
 }
 function updTumors(dt,wdt){
@@ -480,6 +478,67 @@ let NB=null;
 function noiseBuf(){
   if(!NB){const n=AC.sampleRate*2;NB=AC.createBuffer(1,n,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;}
   return NB;
+}
+/* ノイズの一発音：フィルターの周波数を f0→f1 に滑らせながら減衰させる */
+function nz(type,f0,f1,q,d,g,when,atk){
+  if(!AC||!soundOn)return;
+  try{const t0=AC.currentTime+(when||0),n=AC.createBufferSource(),f=AC.createBiquadFilter(),ga=AC.createGain();
+    n.buffer=noiseBuf();f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,t0);f.frequency.exponentialRampToValueAtTime(f1,t0+d);
+    ga.gain.setValueAtTime(.0001,t0);ga.gain.linearRampToValueAtTime(g,t0+(atk||.004));ga.gain.exponentialRampToValueAtTime(.0001,t0+d);
+    n.connect(f);f.connect(ga);ga.connect(AC.destination);n.start(t0,Math.random());n.stop(t0+d+.03);}catch(e){}
+}
+const wet={
+  squelch(){nz('bandpass',1700,380,5,.09,.5);nz('bandpass',560,1500,6,.07,.3,.05);},      /* ジェル「くちゅ」 */
+  slurp(){nz('bandpass',480,2500,4,.24,.6,0,.06);nz('lowpass',700,240,2,.16,.4,.02);},    /* 吸い切り「ジュルッ」 */
+  prick(){nz('lowpass',950,200,1,.04,.5);nz('highpass',3200,3200,.7,.012,.08);},          /* 針が通る「プツッ」 */
+  thread(){nz('bandpass',1300,4200,3,.14,.2,.025,.03);},                                  /* 糸を引く「シュルッ」 */
+  knot(){nz('bandpass',900,2700,9,.1,.3);                                                 /* 結んで「キュッ」、切って「パチン」 */
+    nz('highpass',4200,6000,.7,.022,.2,.16);tone(3100,.045,'triangle',.03,.16);
+    nz('highpass',3600,5200,.7,.03,.14,.2);tone(2350,.05,'triangle',.022,.2);}
+};
+/* 消毒ジェル：こもったノイズがうねる「ぬちゅ…」。塗る速さで強弱がつき、ときどき「くちゅ」が混ざる */
+let GL=null,glLast=null,glV=0,glQ=0;
+function gelSnd(dt){
+  if(!AC)return;
+  const on=soundOn&&S.mode==='play'&&A&&(A.type==='gel'||A.type==='igel')&&S.ptr&&S.ptr.down;
+  try{
+    if(!on){glLast=null;glV=0;if(GL)GL.g.gain.setTargetAtTime(0,AC.currentTime,.04);return;}
+    if(!GL){
+      const src=AC.createBufferSource(),bp=AC.createBiquadFilter(),g=AC.createGain();
+      src.buffer=noiseBuf();src.loop=true;bp.type='bandpass';bp.frequency.value=600;bp.Q.value=3.2;g.gain.value=0;
+      src.connect(bp);bp.connect(g);g.connect(AC.destination);src.start();GL={g:g,bp:bp};
+    }
+    const now=AC.currentTime;
+    if(!glLast){glLast={x:S.ptr.x,y:S.ptr.y};glQ=0;wet.squelch();}
+    const v=dist(glLast,S.ptr)/Math.max(dt,.004);glLast={x:S.ptr.x,y:S.ptr.y};
+    glV+=(v-glV)*Math.min(1,dt*10);
+    const k=Math.min(1,glV/420);
+    GL.g.gain.setTargetAtTime(.3*Math.pow(k,.8),now,.05);
+    GL.bp.frequency.setTargetAtTime(420+520*k+240*Math.sin(S.t*9)+Math.random()*160,now,.03);
+    glQ-=dt*k;if(glQ<=0){glQ=.1+Math.random()*.16;if(k>.12)wet.squelch();}
+  }catch(e){}
+}
+/* ドレーン：空気を吸う「シュー」＋血だまりに当たると不規則に震える「ズズズズ」 */
+let DR=null;
+function drainSnd(){
+  if(!AC)return;
+  const on=soundOn&&S.mode==='play'&&A&&A.type==='drain'&&S.ptr&&S.ptr.down;
+  try{
+    if(!on){if(DR){DR.air.gain.setTargetAtTime(0,AC.currentTime,.03);DR.gur.gain.setTargetAtTime(0,AC.currentTime,.03);}return;}
+    if(!DR){
+      const src=AC.createBufferSource(),b1=AC.createBiquadFilter(),air=AC.createGain(),b2=AC.createBiquadFilter(),am=AC.createGain(),gur=AC.createGain(),lfo=AC.createOscillator(),lg=AC.createGain();
+      src.buffer=noiseBuf();src.loop=true;b1.type='bandpass';b1.frequency.value=1700;b1.Q.value=.9;air.gain.value=0;
+      b2.type='bandpass';b2.frequency.value=480;b2.Q.value=2.4;am.gain.value=.5;gur.gain.value=0;
+      lfo.type='sawtooth';lfo.frequency.value=22;lg.gain.value=.5;lfo.connect(lg);lg.connect(am.gain);
+      src.connect(b1);b1.connect(air);air.connect(AC.destination);src.connect(b2);b2.connect(am);am.connect(gur);gur.connect(AC.destination);
+      src.start();lfo.start();DR={air:air,gur:gur,lfo:lfo,b2:b2};
+    }
+    const now=AC.currentTime,wetOn=!!poolAt(S.ptr);
+    DR.air.gain.setTargetAtTime(wetOn?.05:.09,now,.04);
+    DR.gur.gain.setTargetAtTime(wetOn?.55:0,now,.04);
+    DR.lfo.frequency.setTargetAtTime(15+Math.random()*16,now,.03);
+    DR.b2.frequency.setTargetAtTime(360+Math.random()*300,now,.03);
+  }catch(e){}
 }
 /* メス：高域の細いノイズ「スーッ」＋組織を裂く低めの成分。刃の速さで音量と明るさが変わる */
 let SC=null,scLast=null,scV=0;
@@ -708,7 +767,7 @@ function onDown(p){
   else if(tool==='suture'){
     const targets=S.step==='close'?[S.inc]:S.wounds.filter(w=>!w.closed);
     if(!targets.length){hint(caseId===1?'縫う傷がありません。先にガラス片を摘出してください。':'いまは縫う傷がありません。');return;}
-    A={type:'suture',pts:[p],tr:targets.map(w=>({w:w,last:0,cross:[]}))};
+    A={type:'suture',pts:[p],tr:targets.map(w=>({w:w,last:0,cross:[]}))};wet.prick();
   }
   else if(S.step==='bandage'){
     if(p.x<LINE[0].x+18&&nearest(LINE,p).d<60){A={type:'band',dev:0,n:0};S.bandX=p.x;}
@@ -754,7 +813,7 @@ function onMove(p){
       const n=nearest(tr.w.poly,p);if(n.d>58)return;
       const sd=signedDist(tr.w.poly,n.i,p);if(Math.abs(sd)<7)return;
       const sg=sd>0?1:-1;
-      if(tr.last&&sg!==tr.last){tr.cross.push(n.i);sfx.tick();}
+      if(tr.last&&sg!==tr.last){tr.cross.push(n.i);wet.prick();wet.thread();}
       tr.last=sg;
     });
   }
@@ -798,7 +857,7 @@ function onUp(p){
       if(c.length&&tr.w===S.inc&&S.field&&S.cur)S.cur.st.incTry++;
       const spanOK=!tr.w.span||(Math.min.apply(null,c)<=N*.28&&Math.max.apply(null,c)>=N*.72);
       if(c.length>=tr.w.need&&spanOK){
-        tr.w.closed=true;tr.w.stitches=c.slice();ok=true;
+        tr.w.closed=true;tr.w.stitches=c.slice();if(!ok)wet.knot();ok=true;
         const mid=tr.w.poly[tr.w.poly.length>>1];rate(c.length>=tr.w.need+2?'COOL':'GOOD',{x:mid.x,y:mid.y-30});
         if(tr.w===S.inc){if(S.field)fieldSaved();else S.step='gel2';}
       }else if(c.length>=tr.w.need&&!spanOK)hint('切開部の端から端まで縫ってください。');
@@ -834,7 +893,7 @@ function update(dt){
   const wdt=frozen?0:S.slow>0?dt*FOCUS_RATE:dt;
   const bpm=S.mode==='fail'?0:62+(99-Math.max(0,S.vit))*.75;
   beat+=wdt*bpm/60;if(beat>=1){beat-=1;if(S.mode==='play')beep(ecgPitch()*(S.slow>0?.75:1),.085,.04);}
-  scalpelSnd(dt);
+  scalpelSnd(dt);gelSnd(dt);drainSnd();
   ecgBuf.push(bpm?ecgVal(beat):0);ecgBuf.shift();
   if(S.mode==='ending'){S.endT-=dt;if(S.endT<=0)showResult();return;}
   if(S.mode!=='play')return;
@@ -1131,14 +1190,12 @@ function tube(g,o){
     g.quadraticCurveTo(p.x+(q.x-p.x)*.5,p.y+(q.y-p.y)*.5,p.x+nx*w*.4,p.y+ny*w*.4);g.stroke();
   }
 }
-let insideLayer=null,insideAt=0;
-function buildInside(){
-  const s=layerScale();insideAt=scale;
-  insideLayer=offc(Math.round(W*s),Math.round(H*s),g=>{
-    g.scale(s,s);
-    const bg=g.createRadialGradient(400,300,60,400,300,520);
-    bg.addColorStop(0,'#bf4a57');bg.addColorStop(1,'#5a1320');g.fillStyle=bg;g.fillRect(0,0,W,H);
-    ORGANS.forEach((o,oi)=>{
+/* 内臓は臓器ごとの絵に分けて焼き、描くときに1枚ずつわずかに伸縮させて蠢かせる */
+let insideLayer=null,insideAt=0,filmLayer=null,organSpr=[];
+function sprite(s,cx,cy,R,ax,f){
+  return{cx:cx,cy:cy,R:R,ax:ax,img:offc(Math.ceil(R*2*s),Math.ceil(R*2*s),g=>{g.scale(s,s);g.translate(R-cx,R-cy);f(g);})};
+}
+function drawOrgan(g,o){
       g.save();
       organPath(g,o,1);g.clip();
       // body of the organ: lit from the upper left
@@ -1186,9 +1243,19 @@ function buildInside(){
         g.fillStyle='rgba(255,246,214,.22)';
         g.beginPath();g.arc(px-1.5,py-1.5,1.6+rnd(o.sd+k*7.1)*1.8,0,7);g.fill();
       }
-    });
-    // a loop of bowel along the floor of the cavity
-    LOOPS.forEach(o=>tube(g,o));
+}
+function buildInside(){
+  const s=layerScale();insideAt=scale;
+  insideLayer=offc(Math.round(W*s),Math.round(H*s),g=>{
+    g.scale(s,s);
+    const bg=g.createRadialGradient(400,300,60,400,300,520);
+    bg.addColorStop(0,'#bf4a57');bg.addColorStop(1,'#5a1320');g.fillStyle=bg;g.fillRect(0,0,W,H);
+  });
+  organSpr=ORGANS.map((o,i)=>{const q=sprite(s,o.x,o.y,Math.max(o.rx,o.ry)*1.2+18,o.rot,g=>drawOrgan(g,o));q.ph=o.sd*.7;q.sq=.011;q.sp=.62+i*.07;q.hb=.005;return q;});
+  // a loop of bowel along the floor of the cavity
+  LOOPS.forEach((o,i)=>{const q=sprite(s,o[0]+Math.cos(o[2])*o[3]/2,o[1]+Math.sin(o[2])*o[3]/2,o[3]/2+o[4]+34,o[2],g=>tube(g,o));q.ph=i*1.9;q.sq=.02;q.sp=1.25;q.hb=.002;organSpr.push(q);});
+  filmLayer=offc(Math.round(W*s),Math.round(H*s),g=>{
+    g.scale(s,s);
     // peritoneum: a thin wet film over everything
     g.strokeStyle='rgba(255,230,226,.04)';g.lineWidth=26;g.lineCap='round';
     for(let k=0;k<4;k++){
@@ -1206,7 +1273,19 @@ function drawInside(c){
   if(!insideLayer||insideAt!==scale)buildInside();
   const b=reduce?1:1.004+.004*Math.sin(S.t*1.1);
   c.save();c.translate(400,300);c.scale(b,b);c.translate(-400,-300);
-  c.drawImage(insideLayer,0,0,W,H);c.restore();
+  c.drawImage(insideLayer,0,0,W,H);
+  /* 心拍に合わせた小さな「ドクッ」（R波の直後に立ち上がってすぐ引く） */
+  const hp=(beat-.17+1)%1,hb=reduce?0:Math.exp(-hp*7)*Math.min(1,hp*40);
+  organSpr.forEach(q=>{
+    c.save();c.translate(q.cx,q.cy);
+    if(!reduce){
+      const t=S.t,w=Math.sin(t*q.sp+q.ph),k=1+q.hb*hb+.004*Math.sin(t*.9+q.ph*2);
+      c.translate(1.3*Math.sin(t*.47+q.ph*3),1.1*Math.cos(t*.39+q.ph));
+      c.rotate(q.ax+.006*Math.sin(t*.33+q.ph*1.7));c.scale(k*(1+q.sq*w),k*(1-q.sq*w));c.rotate(-q.ax);
+    }
+    c.drawImage(q.img,-q.R,-q.R,q.R*2,q.R*2);c.restore();
+  });
+  c.drawImage(filmLayer,0,0,W,H);c.restore();
   const v=c.createRadialGradient(400,300,260,400,300,520);v.addColorStop(0,'rgba(20,2,6,0)');v.addColorStop(1,'rgba(20,2,6,.75)');c.fillStyle=v;c.fillRect(0,0,W,H);
   // tray
   rr(c,TRAY.x,TRAY.y,TRAY.w,TRAY.h,12);const tg=c.createLinearGradient(0,TRAY.y,0,TRAY.y+TRAY.h);tg.addColorStop(0,'#dfe8e6');tg.addColorStop(1,'#9fb0ad');c.fillStyle=tg;c.fill();
