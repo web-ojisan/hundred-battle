@@ -3380,10 +3380,29 @@ var OPENING=[
   {bg:'img/chain18/op5.jpg',pos:'50% 70%',t:[
     '中に入ると、五色の魔法陣が 五芒星の形に並んでいる……\n\n君は 勇気を出して言った。\n\n「さぁ、出発だ！」']}
 ];
-var OP_WAIT=1500, OP_CH=45;   // 絵だけを見せる時間 / 1文字の間隔（ms）
+var OP_WAIT=1500, OP_CH=45;
+/* オープニングの曲（不思議な森）。音 ON のときだけ、くり返し流す。ゲームの BGM はそのあいだ止める。おわりは 0.5秒でフェードアウト */
+var OP_BGM='img/chain18/op-bgm.mp3', OP_VOL=0.7, opAud=null, opFade=0;
+function opMusic(on){
+  clearInterval(opFade);
+  if(on){
+    if(bgmGain) bgmGain.gain.value=0;
+    if(soundMode!==0) return;
+    try{
+      if(!opAud){ opAud=new Audio(OP_BGM); opAud.loop=true; opAud.preload='auto'; }
+      opAud.volume=OP_VOL; opAud.currentTime=0;
+      var pr=opAud.play(); if(pr&&pr.catch) pr.catch(function(){});
+    }catch(e){}
+    return;
+  }
+  setGains();
+  if(!opAud||opAud.paused) return;
+  var a=opAud, n=0;   // iPad は volume を変えられないので、10段のあとは必ず止める
+  opFade=setInterval(function(){ if(++n>=10){ clearInterval(opFade); a.pause(); a.volume=OP_VOL; } else { try{ a.volume=OP_VOL*(1-n/10); }catch(e){} } },50);
+}   // 絵だけを見せる時間 / 1文字の間隔（ms）
 var opI=0, opJ=0, opThen=null, opPh=0, opTm=0, opIv=0, opN=0;   // opI: 場面 / opJ: その場面の文のページ
 function opSeen(v){ try{ if(v) localStorage.setItem('chain18-op','1'); return !!localStorage.getItem('chain18-op'); }catch(e){ return true; } }
-function opShow(then){ opI=0; opThen=then||null; $('op').classList.add('show'); opPage(); }
+function opShow(then){ opI=0; opThen=then||null; $('op').classList.add('show'); opMusic(true); opPage(); }
 function opClear(){ clearTimeout(opTm); clearInterval(opIv); }
 // 0: 絵のフェードイン
 function opPage(){
@@ -3405,7 +3424,7 @@ function opText(){
 }
 // 2: 出おわり（▼が点滅、タップでつぎ）
 function opDone(){ opClear(); opPh=2; Array.prototype.forEach.call($('opT').querySelectorAll('span'),function(x){ x.classList.add('v'); }); }
-function opEnd(){ opClear(); opSeen(1); $('op').classList.remove('show'); var t=opThen; opThen=null; if(t) t(); }
+function opEnd(){ opClear(); opMusic(false); opSeen(1); $('op').classList.remove('show'); var t=opThen; opThen=null; if(t) t(); }
 $('op').addEventListener('click',function(e){
   audio();
   if(e.target.closest('#opSkip')){ tone(3,true); opEnd(); return; }
