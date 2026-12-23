@@ -142,7 +142,8 @@ main{display:grid;grid-template-columns:96px minmax(0,1fr) 96px;min-height:0}
 .card.menu .go{flex:none}
 body.attop .monitor,body.attop .say,body.attop .rail{visibility:hidden}
 .face{border-radius:50%;flex:none;display:block}
-#face{flex:none;display:block;width:40px;height:40px}
+#face{flex:none;display:block;width:72px;height:72px}
+#face .face{width:100%;height:100%}
 #face.swap{animation:faceswap .7s cubic-bezier(.2,1.6,.4,1)}
 @keyframes faceswap{0%{transform:scale(0) rotate(-90deg)}60%{transform:scale(1.7)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){#face.swap{animation:none}}
@@ -166,9 +167,9 @@ body.norail .rail{visibility:hidden}
 #tutProg{font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--amber)}
 
 /* assistant */
-.say{display:flex;gap:12px;align-items:center;padding:9px 16px;background:#0a3034;border-bottom:2px solid #06191b;min-height:48px}
-.say .who{flex:none;font-size:11px;font-weight:700;letter-spacing:.1em;background:var(--bone);color:#10282b;padding:3px 8px;border-radius:4px}
-.say p{font-size:15px;line-height:1.45}
+.say{display:flex;gap:14px;align-items:center;padding:8px 16px;background:#0a3034;border-bottom:2px solid #06191b;min-height:90px}
+.say .who{flex:none;font-size:14px;font-weight:700;letter-spacing:.1em;background:var(--bone);color:#10282b;padding:3px 8px;border-radius:4px}
+.say p{font-size:22px;font-weight:700;line-height:1.4}
 .say.warn p{color:var(--amber)}
 .say.alert{background:#5a1018;animation:alert .7s steps(2,jump-none) infinite}
 .say.alert p{color:#fff;font-weight:700}
@@ -183,7 +184,9 @@ body.norail .rail{visibility:hidden}
   .tool{padding:8px 2px;font-size:10px}
 }
 @media (max-width:560px){#ecg,.bar{display:none}.monitor{gap:6px 12px;padding:6px 16px}.phases li{padding:3px 7px;font-size:11px}}
-@media (max-height:430px){.tool span{display:none}.say{min-height:0;padding:5px 16px}.say p{font-size:13px}}
+/* 小さい画面では助手の帯を控えめにして、手術野を確保する */
+@media (max-width:700px),(max-height:600px){.say{min-height:64px;gap:10px}#face{width:52px;height:52px}.say .who{font-size:12px}.say p{font-size:17px}}
+@media (max-height:430px){.tool span{display:none}.say{min-height:0;padding:5px 16px}#face{width:40px;height:40px}.say .who{font-size:11px}.say p{font-size:13px;font-weight:500}}
 </style>
 </head>
 <body>
@@ -1718,7 +1721,7 @@ function hud(){
   if(alertOn&&S.t>=alertT){alertT=S.t+4;alarm();}
   const chat=S.mode==='play'&&S.field&&S.field.chat&&S.field.elapsed<S.field.chat.until?S.field.chat:null;
   const mood=(alertOn||S.mode==='fail')?'alert':chat?chat.mood:(S.mode==='result'||S.mode==='tutend'||(S.tut&&S.tut.ph==='ok')||S.t<S.praiseT)?'praise':'normal';
-  const fk=curWho()+mood;if(fk!==lastFace){lastFace=fk;$('face').innerHTML=faceSvg(curWho(),mood,40);}
+  const fk=curWho()+mood;if(fk!==lastFace){lastFace=fk;$('face').innerHTML=faceSvg(curWho(),mood,72);}
   const g=Math.round(S.syr*100);if(g!==lastG){lastG=g;elGauge.style.height=g+'%';}
   const on=S.slow>0,rdy=!on&&S.focus>=1&&S.mode==='play';
   const fv=(on?'on':rdy?'rdy':'')+Math.round((on?S.slow/FOCUS_T:S.focus)*100);
