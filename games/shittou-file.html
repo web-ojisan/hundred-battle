@@ -1975,7 +1975,7 @@ const CH={
 };
 function curWho(){return caseId===0?'doc':caseId===3?NURSES[(S&&S.field?S.field.nurse:0)%NURSES.length].key:'asst';}
 /* イラストのあるキャラは画像で出す（表情は normal / praise / alert の3枚）。先に読み込んで切り替えのちらつきを防ぐ */
-const FACE_IMG={asst:'img/shittou/asst-'};
+const FACE_IMG={asst:'img/shittou/asst-',nurse:'img/shittou/nurse-'};
 Object.keys(FACE_IMG).forEach(k=>['normal','praise','alert'].forEach(m=>{const i=new Image();i.src=FACE_IMG[k]+m+'.webp';}));
 function faceSvg(k,mood,size){
   if(FACE_IMG[k])return '<img class="face" width="'+size+'" height="'+size+'" alt="" src="'+FACE_IMG[k]+(mood==='alert'||mood==='praise'?mood:'normal')+'.webp">';
