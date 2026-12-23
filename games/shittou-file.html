@@ -92,6 +92,24 @@ main{display:grid;grid-template-columns:96px minmax(0,1fr) 96px;min-height:0}
 /* overlay */
 #overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,20,22,.72);overflow:auto}
 #overlay[hidden]{display:none}
+/* 「中断」はポーズのパネルの中に入れる（下のスクリプトで移動） */
+#pauseOverlay #quit{background:#2b3252;color:#EDF1FF;border:1.5px solid rgba(196,210,207,.4);font-size:15px;padding:14px}
+#pauseOverlay #quit[hidden]{display:none}
+/* 開始のカットイン */
+#cutin{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;pointer-events:none;background:rgba(4,20,22,.5);animation:ciBg 1.4s ease both}
+#cutin[hidden]{display:none}
+#cutin .band{width:100%;padding:18px 0;text-align:center;overflow:hidden;background:linear-gradient(90deg,rgba(14,59,64,0),#0e3b40 16%,#0e3b40 84%,rgba(14,59,64,0));border-top:3px solid var(--amber);border-bottom:3px solid var(--amber);animation:ciBand 1.4s cubic-bezier(.2,.9,.3,1) both}
+#cutin b{display:inline-block;font-family:var(--display);font-weight:400;font-size:clamp(40px,9vw,84px);line-height:1.2;color:var(--bone);letter-spacing:.12em;text-shadow:0 4px 0 rgba(0,0,0,.35);animation:ciTxt 1.4s cubic-bezier(.2,.9,.3,1) both}
+@keyframes ciBg{0%{opacity:0}12%,80%{opacity:1}100%{opacity:0}}
+@keyframes ciBand{0%{transform:scaleY(0)}14%,82%{transform:scaleY(1)}100%{transform:scaleY(0)}}
+@keyframes ciTxt{0%{transform:translateX(-35%);opacity:0;letter-spacing:.5em}24%,78%{transform:none;opacity:1;letter-spacing:.12em}100%{transform:translateX(30%);opacity:0;letter-spacing:.12em}}
+@media (prefers-reduced-motion:reduce){#cutin .band,#cutin b{animation:none}}
+/* 手術失敗：まず画面が暗転し、そのあと結果がじわっと浮かぶ（浮かびきるまでボタンは押せない） */
+#overlay.failin{animation:failBg 1.5s ease both}
+#overlay.failin .card{animation:failCard 1.6s ease 1.3s both}
+#overlay.failin:not(.ready) .card{pointer-events:none}
+@keyframes failBg{0%{background:rgba(2,6,8,0)}100%{background:rgba(2,6,8,.94)}}
+@keyframes failCard{0%{opacity:0;transform:translateY(12px)}100%{opacity:1;transform:none}}
 .card{width:min(460px,100%);margin:auto;background:var(--bone);color:#10282b;border-radius:6px;padding:22px 24px;display:flex;flex-direction:column;gap:12px;
   border-top:10px solid var(--amber);box-shadow:0 18px 50px rgba(0,0,0,.5)}
 .card .eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;color:#3d6064}
@@ -208,7 +226,7 @@ body.norail .rail{visibility:hidden}
   <span class="spacer"></span>
   <div class="stat"><span class="label">TIME</span><b id="time">3:00</b></div>
   <div class="stat"><span class="label">SCORE</span><b id="score">0</b><span id="chain"></span></div>
-  <button id="quit" type="button" hidden>中断</button>
+  <button id="quit" type="button" hidden>手術を中断する</button>
   <button id="sound" type="button" aria-pressed="true">音 ON</button>
   <button id="bgm" type="button" aria-pressed="true">曲 ON</button>
   <button id="pauseTrigger" type="button" aria-label="一時停止">ポーズ</button>
@@ -225,6 +243,7 @@ body.norail .rail{visibility:hidden}
   </nav>
   <div id="stage">
     <canvas id="field" aria-label="手術野"></canvas>
+    <div id="cutin" hidden aria-hidden="true"><div class="band"><b></b></div></div>
     <div id="overlay">
       <div class="card" id="card"></div>
     </div>
@@ -440,7 +459,7 @@ const ER_CASES=[1,2,4,5],CASENO={1:'01',2:'02',4:'03',5:'04'},NEXTCASE={1:2,2:4,
 function D(){return S&&S.tut?DIFF.tut:S&&S.field?DIFF.field:DIFF[diff];}
 function bugMode(){return caseId===2||caseId===5||!!S.field||!!(S.tut&&/^(laser|focus|echo)$/.test(LESSONS[S.tut.i].id));}
 function mkBug(x,y,big){return{x:x,y:y,ang:Math.random()*6.28,w:0,wt:0,r:big?32:20,big:big,hp:big?1.8:.9,max:big?1.8:.9,state:'alive',biteT:(6+Math.random()*5)*D().bite,hitT:0,ph:Math.random()*6};}
-function reset(){flatStop();
+function reset(){flatStop();introClear();
   if(S){S.tut=null;S.field=null;}
   S={mode:'brief',step:'gel1',view:'skin',vit:75,time:CASES[caseId].limit,score:0,counts:{COOL:0,GOOD:0,BAD:0},
     gel:new Array(N).fill(false),dabs:[],cutIdx:0,
@@ -478,7 +497,16 @@ function beep(f,d,g,when){
     [[1,1],[2,.2],[3,.07]].forEach(h=>{const o=AC.createOscillator(),hg=AC.createGain();o.frequency.value=f*h[0];hg.gain.value=h[1];o.connect(hg);hg.connect(ga);o.start(t0);o.stop(t0+d+.02);});
     ga.connect(AC.destination);return ga;}catch(e){}
 }
-var flat=null;
+var flat=null,failTm=0;
+/* 開始カットインと失敗演出の後始末（やり直し・中断・メニューへ戻るとき） */
+function introClear(){
+  const c=document.getElementById('cutin'),o=document.getElementById('overlay');
+  if(c)c.hidden=true;if(o)o.classList.remove('failin','ready');clearTimeout(failTm);
+}
+function cutIn(text){
+  const c=$('cutin');c.querySelector('b').textContent=text;c.hidden=true;void c.offsetWidth;c.hidden=false;S.intro=1.4;
+  nz('bandpass',380,3200,2,.4,.3,0,.18);tone(196,.6,'triangle',.08,.2);tone(392,.6,'triangle',.06,.2);tone(587,.5,'triangle',.04,.26);
+}
 function flatStop(){if(flat&&AC){try{flat.gain.cancelScheduledValues(AC.currentTime);flat.gain.setTargetAtTime(0,AC.currentTime,.02);}catch(e){}}flat=null;}
 /* 心拍音の高さはバイタルに連動（本物のモニターも酸素飽和度が下がると音が低くなる） */
 function ecgPitch(){return 540+4.2*clamp(S.vit,0,99);}
@@ -742,7 +770,7 @@ function expected(){
   return[];
 }
 function onDown(p){
-  if(S.mode!=='play')return;
+  if(S.mode!=='play'||S.intro>0)return;
   if(S.tut){
     const ph=S.tut.ph;
     if(ph==='eq0'){if(inTray(p)){S.tut.ph='eq2';pop('OK',p);sfx.GOOD();}return;}
@@ -1782,6 +1810,7 @@ function savePref(){try{localStorage.setItem('shittou-menu',JSON.stringify({c:er
 function bestFor(id,d){try{return JSON.parse(localStorage.getItem('shittou0'+id+'-best'+(d==='vet'?'-vet':''))||'null');}catch(e){return null;}}
 function tile(key,name,desc,meta){return '<button type="button" class="tile" data-menu="'+key+'"><b>'+name+'</b><span>'+desc+'</span><small>'+meta+'</small></button>';}
 function showBrief(){
+  introClear();
   if(menu!=='top')menu=caseId===0?'tut':caseId===3?'field':'er';
   let h='';
   if(menu==='top'){
@@ -1860,6 +1889,7 @@ function fail(reason){
   card.className='card';card.innerHTML='<p class="eyebrow">'+caseLabel()+'</p><h1>手術失敗</h1><p>'+reason+'</p>'+
    '<p class="note">出血中の傷は早めに縫合を。バイタルが30を切る前に安定剤を打つと立て直せます。</p>'+
    '<button class="go" id="start" type="button">最初からやり直す</button><button class="go alt" id="menu" type="button">症例選択へ</button>';
+  overlay.classList.add('failin');overlay.classList.remove('ready');clearTimeout(failTm);failTm=setTimeout(()=>overlay.classList.add('ready'),2600);
   overlay.hidden=false;$('start').addEventListener('click',start);menuBtn(null);cardFace('alert');
 }
 /* ---------- tutorial ---------- */
@@ -1917,9 +1947,10 @@ function start(){
   if(AC&&AC.state==='suspended'){try{AC.resume();}catch(e){}}
   reset();S.mode='play';overlay.hidden=true;document.body.classList.remove('norail');
   if(caseId===0)setupLesson(tutFrom);else if(caseId===3)startField();else setTool('gel');
+  cutIn(caseId===0?'実習開始':caseId===3?'出動':'執刀開始');
   bgmSync();
 }
-$('quit').addEventListener('click',()=>{reset();showBrief();});
+$('quit').addEventListener('click',()=>{if(window.PauseUI)window.PauseUI.close();reset();showBrief();});
 const syrBtn=document.querySelector('[data-tool="syringe"]'),elGauge=$('syrGauge'),elStock=$('syrStock');
 syrBtn.addEventListener('pointerdown',e=>{fill.on=true;fill.paid=false;fill.warned=false;try{syrBtn.setPointerCapture(e.pointerId);}catch(_){}});
 ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>syrBtn.addEventListener(ev,()=>{fill.on=false;}));
@@ -2252,6 +2283,7 @@ function frame(now){
   const po=document.getElementById('pauseOverlay');
   const paused=!!(po&&po.classList.contains('show'));
   if(paused){if(S.field)S.field.paused=true;}
+  else if(S.intro>0){S.intro-=dt;if(S.intro<=0)$('cutin').hidden=true;} /* カットイン中は時間を進めない */
   else update(dt);
   bgmSync(paused);
   draw();hud();requestAnimationFrame(frame);
@@ -2261,5 +2293,12 @@ loadPref();loadTrophies();reset();showBrief();requestAnimationFrame(frame);
 </script>
 <script>window.PAUSE_UI_CONFIG = { trigger: '#pauseTrigger' };</script>
 <script src="../pause-ui.js"></script>
+<script>
+/* 「中断」をポーズのパネルへ移す（「つづける」のすぐ下） */
+(function(){
+  function mv(){var q=document.getElementById('quit'),r=document.getElementById('pauseResumeBtn');if(q&&r)r.parentNode.insertBefore(q,r.nextSibling);}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mv);else mv();
+})();
+</script>
 </body>
 </html>
