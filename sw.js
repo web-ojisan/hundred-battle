@@ -112,6 +112,7 @@ const PRECACHE_URLS = [
   './games/img/chain18/water-eyes.webp',
   './games/img/chain18/light-boss.webp',
   './games/img/chain18/light-eyes.webp',
+  './games/img/chain18/light-atk.webp',
   './games/img/chain18/keisuke-body.webp',
   './games/img/chain18/keisuke-eyes.webp',
   './games/img/chain18/masami-body.webp',
