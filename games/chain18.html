@@ -3363,7 +3363,7 @@ $('prevSt').addEventListener('click',function(){ if(busy&&!S.over) return; goSta
 $('nextSt').addEventListener('click',function(){ if(busy&&!S.over) return; goStage(1); });
 window.addEventListener('resize',function(){ layout(); if(msgCur) showMsg(); });
 
-/* オープニング（プロローグ。文は素案、絵は仮）: 1場面＝ bg（全面の絵。pos で見せる位置、縦長の絵は顔が切れないように）＋ t（その上に流れる文のページ。\n で改行、\n\n で段落）。
+/* オープニング（プロローグ。文は素案）: 1場面＝ bg（全面の絵。pos で見せる位置、縦長の絵は顔が切れないように）＋ t（その上に流れる文のページ。\n で改行、\n\n で段落）。
    絵がフェードイン → 暗転して t[0] が流れる → タップで t[1] …… → 次の場面の絵。ページを足す・絵を差しかえるのは ここだけ。
    はじめて「はじめる」を押したときに流れる（localStorage 'chain18-op'）。タイトルの「オープニングを みる」で いつでも */
 var OPENING=[
@@ -3377,7 +3377,7 @@ var OPENING=[
   {bg:'img/chain18/op4.jpg',pos:'50% 45%',t:[
     '地図を頼りに進むと……ついた、ここか。\n\n向こうから、友達がふたり やってきた。ふたりとも、同じ地図を持っている。\n\n「あれ？ 久しぶり。君たちも 老人から頼まれたのかい？」\nふたりは、こくりとうなずく。',
     '「じゃあ、一緒に行こうか」\n\nなぜ3人が 同じ老人に同時に出会い、同じ地図をもらったのか……\n謎は深まるばかりだ。']},
-  {bg:'img/chain18/bg3.jpg',t:[
+  {bg:'img/chain18/op5.jpg',pos:'50% 70%',t:[
     '中に入ると、五色の魔法陣が 五芒星の形に並んでいる……\n\n君は 勇気を出して言った。\n\n「さぁ、出発だ！」']}
 ];
 var OP_WAIT=1500, OP_CH=45;   // 絵だけを見せる時間 / 1文字の間隔（ms）
